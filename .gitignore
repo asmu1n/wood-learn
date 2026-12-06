@@ -1,0 +1,42 @@
+# Local reference copy of yu-ai-learn
+/.github/
+/backend/
+/doc/
+/docs/
+/frontend/
+/openspec/
+/prototypes/
+/LICENSE
+/README.md
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+config.local.yml
+config.local.yaml
+*.local.http
+*.pem
+*.key
+wxcloudrun*.env.json
+
+# Build and test output
+/bin/
+/apps/*/bin/
+/apps/backend/server
+coverage.out
+*.test
+*.log
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+dist/
+.swc/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/

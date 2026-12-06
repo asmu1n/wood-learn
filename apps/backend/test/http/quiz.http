@@ -1,0 +1,49 @@
+@baseUrl = http://127.0.0.1:8080
+@taskId = 00000000-0000-4000-8000-000000000000
+@quizId = 00000000-0000-4000-8000-000000000000
+@submissionId = 00000000-0000-4000-8000-000000000000
+
+### 受理出题，预期 202 / code 0。将返回的 taskId 填入上方。
+POST {{baseUrl}}/api/quiz-tasks
+Content-Type: application/json
+
+{"topic":"Go 基础","questionCount":3,"difficulty":"easy"}
+
+### 轮询到 completed，预期 200 / code 0。将 result.quizId 填入上方。
+GET {{baseUrl}}/api/quiz-tasks/{{taskId}}
+
+### 根据题目修改所选选项，预期 201 / code 0。将 submissionId 填入上方。
+POST {{baseUrl}}/api/quizzes/{{quizId}}/submissions
+Content-Type: application/json
+
+{
+  "answers": [
+    {"questionId":"q1","selectedOptionIds":["A"]},
+    {"questionId":"q2","selectedOptionIds":["A"]},
+    {"questionId":"q3","selectedOptionIds":["B"]}
+  ]
+}
+
+### 轮询复盘，预期 200 / code 0。核对评分始终与上一步一致。
+GET {{baseUrl}}/api/submissions/{{submissionId}}/report
+
+### 空主题，预期 400 / code 40000
+POST {{baseUrl}}/api/quiz-tasks
+Content-Type: application/json
+
+{"topic":" ","questionCount":3}
+
+### 不存在的任务，预期 404 / code 40001
+GET {{baseUrl}}/api/quiz-tasks/00000000-0000-4000-8000-000000000000
+
+### 无效选项，预期 400 / code 40000
+POST {{baseUrl}}/api/quizzes/{{quizId}}/submissions
+Content-Type: application/json
+
+{
+  "answers": [
+    {"questionId":"q1","selectedOptionIds":["invalid-option"]},
+    {"questionId":"q2","selectedOptionIds":["A"]},
+    {"questionId":"q3","selectedOptionIds":["B"]}
+  ]
+}

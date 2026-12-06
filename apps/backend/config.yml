@@ -1,0 +1,8 @@
+http:
+  address: "127.0.0.1:8080"
+
+llm:
+  provider: siliconflow
+  base_url: "https://api.siliconflow.cn/v1"
+  model: "deepseek-ai/DeepSeek-V4.1-Flash"
+  timeout: 90s

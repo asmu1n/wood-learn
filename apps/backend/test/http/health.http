@@ -1,0 +1,9 @@
+@baseUrl = http://127.0.0.1:8080
+
+### 进程健康检查，预期 HTTP 200 和 {"status":"ok"}
+GET {{baseUrl}}/health
+Accept: application/json
+
+### 未注册的 API，预期 HTTP 404 和 {"code":40001,"data":null,"message":"数据不存在"}
+GET {{baseUrl}}/api/not-registered
+Accept: application/json
