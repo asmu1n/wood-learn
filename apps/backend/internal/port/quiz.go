@@ -7,6 +7,6 @@ import (
 )
 
 type QuizAI interface {
-	GenerateQuiz(context.Context, quiz.Request) (*quiz.Quiz, error)
+	GenerateQuiz(context.Context, quiz.Request, []string) (*quiz.Quiz, error)
 	GenerateFeedback(context.Context, quiz.Quiz, quiz.Score) (*quiz.Feedback, error)
 }

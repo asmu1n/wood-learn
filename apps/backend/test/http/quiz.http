@@ -1,24 +1,30 @@
 @baseUrl = http://127.0.0.1:8080
+@token = replace-with-login-token
+@idempotencyKey = a440f444-0bd7-4d4d-baa1-bedc562618f1
 @taskId = 00000000-0000-4000-8000-000000000000
 @quizId = 00000000-0000-4000-8000-000000000000
 @submissionId = 00000000-0000-4000-8000-000000000000
 
 ### 受理出题，预期 202 / code 0。将返回的 taskId 填入上方。
 POST {{baseUrl}}/api/quiz-tasks
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"topic":"Go 基础","questionCount":3,"difficulty":"easy"}
 
 ### 轮询到 completed，预期 200 / code 0。将 result.quizId 填入上方。
 GET {{baseUrl}}/api/quiz-tasks/{{taskId}}
+Authorization: Bearer {{token}}
 
-### 根据题目修改所选选项，预期 201 / code 0。将 submissionId 填入上方。
+### 根据题目修改所选选项。首次预期 201，保持相同请求和 Idempotency-Key 重发预期 200。将 submissionId 填入上方。
 POST {{baseUrl}}/api/quizzes/{{quizId}}/submissions
+Idempotency-Key: {{idempotencyKey}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
   "answers": [
-    {"questionId":"q1","selectedOptionIds":["A"]},
+    {"questionId":"q1","selectedOptionIds":["A"],"durationMs":1200},
     {"questionId":"q2","selectedOptionIds":["A"]},
     {"questionId":"q3","selectedOptionIds":["B"]}
   ]
@@ -26,18 +32,23 @@ Content-Type: application/json
 
 ### 轮询复盘，预期 200 / code 0。核对评分始终与上一步一致。
 GET {{baseUrl}}/api/submissions/{{submissionId}}/report
+Authorization: Bearer {{token}}
 
 ### 空主题，预期 400 / code 40000
 POST {{baseUrl}}/api/quiz-tasks
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"topic":" ","questionCount":3}
 
 ### 不存在的任务，预期 404 / code 40001
 GET {{baseUrl}}/api/quiz-tasks/00000000-0000-4000-8000-000000000000
+Authorization: Bearer {{token}}
 
 ### 无效选项，预期 400 / code 40000
 POST {{baseUrl}}/api/quizzes/{{quizId}}/submissions
+Idempotency-Key: {{idempotencyKey}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {

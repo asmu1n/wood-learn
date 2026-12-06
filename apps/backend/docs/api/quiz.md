@@ -1,12 +1,12 @@
 # 第一批 · 核心答题 API
 
-业务响应沿用 Echo 模板的 `{"code":0,"data":...,"message":"ok"}`。错误响应的 `data` 为 `null`。本批接口供本地验收，用户身份和作答归属将在第二批接入。
+业务响应沿用 Echo 模板的 `{"code":0,"data":...,"message":"ok"}`。错误响应的 `data` 为 `null`。所有答题接口需要微信登录后取得的 Bearer 令牌，任务和作答只对创建者可见。身份、历史和重试契约见[用户与学习记录 API](users.md)。
 
 | 请求 | 成功状态 | 响应内容 |
 | --- | --- | --- |
 | `POST /api/quiz-tasks` | `202` | `taskId`，`Location` 指向任务查询地址 |
 | `GET /api/quiz-tasks/{taskId}` | `200` | `taskId`、`status`，以及完成时的 `result` 或失败时的 `error` |
-| `POST /api/quizzes/{quizId}/submissions` | `201` | `submissionId`、`correctCount`、`questionCount` 和 `results`，`Location` 指向复盘地址 |
+| `POST /api/quizzes/{quizId}/submissions` | 首次 `201`，重试 `200` | `submissionId`、`quizId`、`correctCount`、`questionCount`、`results`、`experienceGained` 和 `createdAt`，`Location` 指向复盘地址 |
 | `GET /api/submissions/{submissionId}/report` | `200` | 评分字段和复盘 `status`，以及完成时的 `feedback` 或失败时的 `error` |
 
 ## 出题
@@ -15,7 +15,7 @@
 {"topic":"Go 基础","questionCount":3,"difficulty":"easy"}
 ```
 
-`topic` 在去除首尾空白后须包含 1 至 2000 个字符。必填的 `questionCount` 为 3 至 10 的整数。`difficulty` 支持 `easy`、`medium`、`hard` 和 `mixed`，省略时采用 `mixed`。
+`topic` 在去除首尾空白后须包含 1 至 2000 个字符。必填的 `questionCount` 为 3 至 10 的整数。`difficulty` 支持 `easy`、`medium`、`hard` 和 `mixed`，省略时采用 `mixed`。使用 `webSearch` 或 `sourceUrls` 可启用[联网增强出题](web-quiz.md)。使用 `documentId` 或 `generateImages` 可启用[私有文档出题或配图](knowledge-images.md)。
 
 查询以 `pending`、`running` 表示进行中，以 `completed`、`failed` 表示终态。完成后的 `result` 有 `quizId`、`title`、`summary` 和 `questions`。本批的任务 ID 同时作为完成后的测验 ID。作答前的题目包含 `id`、`type`、`stem`、`options`、`difficulty` 和 `knowledgePoint`。选项字段为 `id` 和 `text`。
 
@@ -26,16 +26,18 @@
 ```json
 {
   "answers": [
-    {"questionId":"q1","selectedOptionIds":["A"]},
+    {"questionId":"q1","selectedOptionIds":["A"],"durationMs":1200},
     {"questionId":"q2","selectedOptionIds":["C","A"]},
     {"questionId":"q3","selectedOptionIds":["B"]}
   ]
 }
 ```
 
-每题须提交一次。`single` 和 `judge` 只接收一个选项，`multiple` 接收一个或多个选项。选项须属于该题且不能重复。多选题仅在所选项与答案集合相同时得分，顺序无关。每次合法提交创建一条作答记录。
+每题须提交一次。`single` 和 `judge` 只接收一个选项，`multiple` 接收一个或多个选项。选项须属于该题且不能重复。多选题仅在所选项与答案集合相同时得分，顺序无关。提交必须携带 UUID 格式的 `Idempotency-Key`。同次作答用同一键重试，已保存的作答与经验值保持一致。
 
 `results` 按题目顺序返回，每条包含 `questionId`、`selectedOptionIds`、`correctOptionIds`、`correct` 和 `explanation`。服务端先保存评分，再异步生成复盘。复盘查询在所有状态都返回同一份评分。完成时，`feedback` 包含 `summary` 和 `recommendations`。
+
+每题可选填 `durationMs`，须为非负整数毫秒。该值按提交原样保存，并出现在逐题结果中。客户端重试同一次作答时应保留原始耗时值。
 
 | 失败场景 | HTTP 状态 | 业务码或任务状态 |
 | --- | --- | --- |

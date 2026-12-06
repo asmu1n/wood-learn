@@ -8,19 +8,23 @@ import (
 	"strings"
 	"time"
 
+	knowledgeapp "wood-learn/backend/internal/app/knowledge"
+	knowledgedomain "wood-learn/backend/internal/module/knowledge"
 	domain "wood-learn/backend/internal/module/quiz"
 	"wood-learn/backend/internal/port"
 )
 
 type Worker struct {
-	repo    domain.Repository
-	model   port.QuizAI
-	timeout time.Duration
-	log     *slog.Logger
+	repo      domain.Repository
+	model     port.QuizAI
+	timeout   time.Duration
+	log       *slog.Logger
+	knowledge *knowledgeapp.Service
+	images    *Images
 }
 
-func NewWorker(repo domain.Repository, model port.QuizAI, timeout time.Duration, log *slog.Logger) *Worker {
-	return &Worker{repo: repo, model: model, timeout: timeout, log: log}
+func NewWorker(repo domain.Repository, model port.QuizAI, knowledge *knowledgeapp.Service, images *Images, timeout time.Duration, log *slog.Logger) *Worker {
+	return &Worker{repo: repo, model: model, knowledge: knowledge, images: images, timeout: timeout, log: log}
 }
 
 func (w *Worker) Run(ctx context.Context) {
@@ -30,11 +34,11 @@ func (w *Worker) Run(ctx context.Context) {
 	for ctx.Err() == nil {
 		taskProcessed, err := w.processTask(ctx)
 		if err != nil && ctx.Err() == nil {
-			w.log.Error("process quiz task", "error", err)
+			w.log.ErrorContext(ctx, "quiz worker failed", "event", "quiz.task_worker_failed", "error_type", fmt.Sprintf("%T", err))
 		}
 		reportProcessed, err := w.processReport(ctx)
 		if err != nil && ctx.Err() == nil {
-			w.log.Error("process quiz report", "error", err)
+			w.log.ErrorContext(ctx, "quiz report worker failed", "event", "quiz.report_worker_failed", "error_type", fmt.Sprintf("%T", err))
 		}
 		if taskProcessed || reportProcessed {
 			continue
@@ -48,13 +52,31 @@ func (w *Worker) Run(ctx context.Context) {
 }
 
 func (w *Worker) processTask(ctx context.Context) (bool, error) {
-	task, err := w.repo.ClaimTask(ctx, w.timeout+30*time.Second)
+	lease := w.timeout + 30*time.Second
+	if w.images != nil {
+		lease += w.images.timeout
+	}
+	task, err := w.repo.ClaimTask(ctx, lease)
 	if err != nil || task == nil {
 		return false, err
 	}
 	modelCtx, cancel := context.WithTimeout(ctx, w.timeout)
 	defer cancel()
-	generated, err := w.model.GenerateQuiz(modelCtx, task.Request)
+	var references []string
+	var source *knowledgedomain.Source
+	if task.Request.DocumentID != "" {
+		doc, err := w.knowledge.ReadyDocument(modelCtx, task.OwnerID, task.Request.DocumentID)
+		if err != nil {
+			if ctx.Err() != nil {
+				return false, ctx.Err()
+			}
+			task.Status = domain.Failed
+			task.Error = "文档参考资料暂不可用"
+			return w.finishTask(ctx, task)
+		}
+		references, source = knowledgeapp.References(doc, task.Request.Topic)
+	}
+	generated, err := w.model.GenerateQuiz(modelCtx, task.Request, references)
 	if err == nil {
 		err = modelCtx.Err()
 	}
@@ -67,14 +89,33 @@ func (w *Worker) processTask(ctx context.Context) (bool, error) {
 
 	task.Status = domain.Completed
 	task.Quiz = generated
+	if err == nil {
+		generated.KnowledgeSource = source
+		cancel()
+		w.images.attach(ctx, task, generated)
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
+	}
 	if err != nil {
 		task.Status = domain.Failed
 		task.Quiz = nil
 		task.Error = modelError(err, modelCtx.Err(), "出题失败")
-		w.log.Warn("quiz generation failed", "task_id", task.ID, "reason", task.Error)
 	}
-	err = w.repo.FinishTask(ctx, *task)
-	return err == nil, err
+	return w.finishTask(ctx, task)
+}
+
+func (w *Worker) finishTask(ctx context.Context, task *domain.Task) (bool, error) {
+	if err := w.repo.FinishTask(ctx, *task); err != nil {
+		return false, err
+	}
+	log := w.log.With("task_id", task.ID, "status", task.Status)
+	if task.Status == domain.Failed {
+		log.WarnContext(ctx, "quiz generation failed", "event", "quiz.task_failed", "reason", task.Error)
+	} else {
+		log.InfoContext(ctx, "quiz generated", "event", "quiz.task_completed")
+	}
+	return true, nil
 }
 
 func (w *Worker) processReport(ctx context.Context) (bool, error) {
@@ -109,10 +150,17 @@ func (w *Worker) processReport(ctx context.Context) (bool, error) {
 		submission.Status = domain.Failed
 		submission.Feedback = nil
 		submission.Error = modelError(err, modelCtx.Err(), "复盘生成失败")
-		w.log.Warn("report generation failed", "submission_id", submission.ID, "reason", submission.Error)
 	}
-	err = w.repo.FinishSubmission(ctx, *submission)
-	return err == nil, err
+	if err := w.repo.FinishSubmission(ctx, *submission); err != nil {
+		return false, err
+	}
+	log := w.log.With("submission_id", submission.ID, "status", submission.Status)
+	if submission.Status == domain.Failed {
+		log.WarnContext(ctx, "quiz report generation failed", "event", "quiz.report_failed", "reason", submission.Error)
+	} else {
+		log.InfoContext(ctx, "quiz report generated", "event", "quiz.report_completed")
+	}
+	return true, nil
 }
 
 func modelError(err, ctxErr error, message string) string {

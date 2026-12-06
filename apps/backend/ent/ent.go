@@ -8,8 +8,12 @@ import (
 	"fmt"
 	"reflect"
 	"sync"
+	"wood-learn/backend/ent/imagegrant"
+	"wood-learn/backend/ent/knowledgedocument"
 	"wood-learn/backend/ent/quizsubmission"
 	"wood-learn/backend/ent/quiztask"
+	"wood-learn/backend/ent/user"
+	"wood-learn/backend/ent/usersession"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
@@ -74,8 +78,12 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			quizsubmission.Table: quizsubmission.ValidColumn,
-			quiztask.Table:       quiztask.ValidColumn,
+			imagegrant.Table:        imagegrant.ValidColumn,
+			knowledgedocument.Table: knowledgedocument.ValidColumn,
+			quizsubmission.Table:    quizsubmission.ValidColumn,
+			quiztask.Table:          quiztask.ValidColumn,
+			user.Table:              user.ValidColumn,
+			usersession.Table:       usersession.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

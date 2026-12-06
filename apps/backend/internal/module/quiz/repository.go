@@ -6,13 +6,15 @@ import (
 )
 
 type Repository interface {
-	CreateTask(context.Context, Request) (string, error)
+	CreateTask(ctx context.Context, ownerID string, request Request) (string, error)
 	Task(context.Context, string) (*Task, error)
+	OwnedTask(ctx context.Context, ownerID, id string) (*Task, error)
 	ClaimTask(context.Context, time.Duration) (*Task, error)
 	FinishTask(context.Context, Task) error
 
-	CreateSubmission(context.Context, string, Score) (string, error)
-	Submission(context.Context, string) (*Submission, error)
+	SaveSubmission(ctx context.Context, submission Submission) (saved *Submission, created bool, err error)
+	OwnedSubmission(ctx context.Context, ownerID, id string) (*Submission, error)
+	History(ctx context.Context, ownerID string, page, pageSize int) (HistoryPage, error)
 	ClaimSubmission(context.Context, time.Duration) (*Submission, error)
 	FinishSubmission(context.Context, Submission) error
 }

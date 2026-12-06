@@ -1,0 +1,32 @@
+@baseUrl = http://127.0.0.1:8080
+@wechatCode = replace-with-wx-login-code
+@token = replace-with-login-token
+@submissionId = 00000000-0000-4000-8000-000000000000
+
+### 微信登录，预期 200 / code 0。将 data.token 填入上方和 quiz.http。
+POST {{baseUrl}}/api/auth/wechat/login
+Content-Type: application/json
+
+{"code":"{{wechatCode}}"}
+
+### 匿名查询，预期 401 / code 40100
+GET {{baseUrl}}/api/me
+
+### 读取当前用户的统计和经验值，预期 200 / code 0
+GET {{baseUrl}}/api/me
+Authorization: Bearer {{token}}
+
+### 修改自己的昵称和头像，预期 200 / code 0
+PATCH {{baseUrl}}/api/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nickname":"学习者","avatarUrl":"https://example.org/avatar.png"}
+
+### 查询自己的闯关历史，预期 200 / code 0
+GET {{baseUrl}}/api/me/submissions?page=1&pageSize=10
+Authorization: Bearer {{token}}
+
+### 将历史条目的 submissionId 填入变量，查询题目、逐题耗时和复盘
+GET {{baseUrl}}/api/me/submissions/{{submissionId}}
+Authorization: Bearer {{token}}

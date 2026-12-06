@@ -15,6 +15,16 @@ const (
 	Label = "quiz_submission"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
+	// FieldOwnerID holds the string denoting the owner_id field in the database.
+	FieldOwnerID = "owner_id"
+	// FieldIdempotencyKey holds the string denoting the idempotency_key field in the database.
+	FieldIdempotencyKey = "idempotency_key"
+	// FieldExperienceGained holds the string denoting the experience_gained field in the database.
+	FieldExperienceGained = "experience_gained"
+	// FieldCorrectCount holds the string denoting the correct_count field in the database.
+	FieldCorrectCount = "correct_count"
+	// FieldQuestionCount holds the string denoting the question_count field in the database.
+	FieldQuestionCount = "question_count"
 	// FieldQuizID holds the string denoting the quiz_id field in the database.
 	FieldQuizID = "quiz_id"
 	// FieldStatus holds the string denoting the status field in the database.
@@ -29,10 +39,19 @@ const (
 	FieldErrorMessage = "error_message"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
+	// EdgeOwner holds the string denoting the owner edge name in mutations.
+	EdgeOwner = "owner"
 	// EdgeQuiz holds the string denoting the quiz edge name in mutations.
 	EdgeQuiz = "quiz"
 	// Table holds the table name of the quizsubmission in the database.
 	Table = "quiz_submissions"
+	// OwnerTable is the table that holds the owner relation/edge.
+	OwnerTable = "quiz_submissions"
+	// OwnerInverseTable is the table name for the User entity.
+	// It exists in this package in order to avoid circular dependency with the "user" package.
+	OwnerInverseTable = "users"
+	// OwnerColumn is the table column denoting the owner relation/edge.
+	OwnerColumn = "owner_id"
 	// QuizTable is the table that holds the quiz relation/edge.
 	QuizTable = "quiz_submissions"
 	// QuizInverseTable is the table name for the QuizTask entity.
@@ -45,6 +64,11 @@ const (
 // Columns holds all SQL columns for quizsubmission fields.
 var Columns = []string{
 	FieldID,
+	FieldOwnerID,
+	FieldIdempotencyKey,
+	FieldExperienceGained,
+	FieldCorrectCount,
+	FieldQuestionCount,
 	FieldQuizID,
 	FieldStatus,
 	FieldLeaseUntil,
@@ -65,6 +89,22 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// OwnerIDValidator is a validator for the "owner_id" field. It is called by the builders before save.
+	OwnerIDValidator func(string) error
+	// IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
+	IdempotencyKeyValidator func(string) error
+	// DefaultExperienceGained holds the default value on creation for the "experience_gained" field.
+	DefaultExperienceGained int
+	// ExperienceGainedValidator is a validator for the "experience_gained" field. It is called by the builders before save.
+	ExperienceGainedValidator func(int) error
+	// DefaultCorrectCount holds the default value on creation for the "correct_count" field.
+	DefaultCorrectCount int
+	// CorrectCountValidator is a validator for the "correct_count" field. It is called by the builders before save.
+	CorrectCountValidator func(int) error
+	// DefaultQuestionCount holds the default value on creation for the "question_count" field.
+	DefaultQuestionCount int
+	// QuestionCountValidator is a validator for the "question_count" field. It is called by the builders before save.
+	QuestionCountValidator func(int) error
 	// QuizIDValidator is a validator for the "quiz_id" field. It is called by the builders before save.
 	QuizIDValidator func(string) error
 	// DefaultLeaseUntil holds the default value on creation for the "lease_until" field.
@@ -115,6 +155,31 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
 }
 
+// ByOwnerID orders the results by the owner_id field.
+func ByOwnerID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOwnerID, opts...).ToFunc()
+}
+
+// ByIdempotencyKey orders the results by the idempotency_key field.
+func ByIdempotencyKey(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldIdempotencyKey, opts...).ToFunc()
+}
+
+// ByExperienceGained orders the results by the experience_gained field.
+func ByExperienceGained(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldExperienceGained, opts...).ToFunc()
+}
+
+// ByCorrectCount orders the results by the correct_count field.
+func ByCorrectCount(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCorrectCount, opts...).ToFunc()
+}
+
+// ByQuestionCount orders the results by the question_count field.
+func ByQuestionCount(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldQuestionCount, opts...).ToFunc()
+}
+
 // ByQuizID orders the results by the quiz_id field.
 func ByQuizID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldQuizID, opts...).ToFunc()
@@ -140,11 +205,25 @@ func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
 }
 
+// ByOwnerField orders the results by owner field.
+func ByOwnerField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newOwnerStep(), sql.OrderByField(field, opts...))
+	}
+}
+
 // ByQuizField orders the results by quiz field.
 func ByQuizField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newQuizStep(), sql.OrderByField(field, opts...))
 	}
+}
+func newOwnerStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(OwnerInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, OwnerTable, OwnerColumn),
+	)
 }
 func newQuizStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(

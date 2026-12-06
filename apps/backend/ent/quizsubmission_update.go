@@ -146,6 +146,9 @@ func (_u *QuizSubmissionUpdate) sqlSave(ctx context.Context) (_node int, err err
 			}
 		}
 	}
+	if _u.mutation.IdempotencyKeyCleared() {
+		_spec.ClearField(quizsubmission.FieldIdempotencyKey, field.TypeString)
+	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(quizsubmission.FieldStatus, field.TypeEnum, value)
 	}
@@ -331,6 +334,9 @@ func (_u *QuizSubmissionUpdateOne) sqlSave(ctx context.Context) (_node *QuizSubm
 				ps[i](selector)
 			}
 		}
+	}
+	if _u.mutation.IdempotencyKeyCleared() {
+		_spec.ClearField(quizsubmission.FieldIdempotencyKey, field.TypeString)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(quizsubmission.FieldStatus, field.TypeEnum, value)

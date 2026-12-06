@@ -4,31 +4,117 @@ package ent
 
 import (
 	"time"
+	"wood-learn/backend/ent/imagegrant"
+	"wood-learn/backend/ent/knowledgedocument"
 	"wood-learn/backend/ent/quizsubmission"
 	"wood-learn/backend/ent/quiztask"
 	"wood-learn/backend/ent/schema"
+	"wood-learn/backend/ent/user"
+	"wood-learn/backend/ent/usersession"
 )
 
 // The init function reads all schema descriptors with runtime code
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	imagegrantFields := schema.ImageGrant{}.Fields()
+	_ = imagegrantFields
+	// imagegrantDescOwnerID is the schema descriptor for owner_id field.
+	imagegrantDescOwnerID := imagegrantFields[1].Descriptor()
+	// imagegrant.OwnerIDValidator is a validator for the "owner_id" field. It is called by the builders before save.
+	imagegrant.OwnerIDValidator = imagegrantDescOwnerID.Validators[0].(func(string) error)
+	// imagegrantDescQuotaDay is the schema descriptor for quota_day field.
+	imagegrantDescQuotaDay := imagegrantFields[2].Descriptor()
+	// imagegrant.QuotaDayValidator is a validator for the "quota_day" field. It is called by the builders before save.
+	imagegrant.QuotaDayValidator = imagegrantDescQuotaDay.Validators[0].(func(string) error)
+	// imagegrantDescGranted is the schema descriptor for granted field.
+	imagegrantDescGranted := imagegrantFields[3].Descriptor()
+	// imagegrant.GrantedValidator is a validator for the "granted" field. It is called by the builders before save.
+	imagegrant.GrantedValidator = imagegrantDescGranted.Validators[0].(func(int) error)
+	// imagegrantDescID is the schema descriptor for id field.
+	imagegrantDescID := imagegrantFields[0].Descriptor()
+	// imagegrant.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	imagegrant.IDValidator = imagegrantDescID.Validators[0].(func(string) error)
+	knowledgedocumentFields := schema.KnowledgeDocument{}.Fields()
+	_ = knowledgedocumentFields
+	// knowledgedocumentDescOwnerID is the schema descriptor for owner_id field.
+	knowledgedocumentDescOwnerID := knowledgedocumentFields[1].Descriptor()
+	// knowledgedocument.OwnerIDValidator is a validator for the "owner_id" field. It is called by the builders before save.
+	knowledgedocument.OwnerIDValidator = knowledgedocumentDescOwnerID.Validators[0].(func(string) error)
+	// knowledgedocumentDescFileName is the schema descriptor for file_name field.
+	knowledgedocumentDescFileName := knowledgedocumentFields[2].Descriptor()
+	// knowledgedocument.FileNameValidator is a validator for the "file_name" field. It is called by the builders before save.
+	knowledgedocument.FileNameValidator = knowledgedocumentDescFileName.Validators[0].(func(string) error)
+	// knowledgedocumentDescSize is the schema descriptor for size field.
+	knowledgedocumentDescSize := knowledgedocumentFields[4].Descriptor()
+	// knowledgedocument.SizeValidator is a validator for the "size" field. It is called by the builders before save.
+	knowledgedocument.SizeValidator = knowledgedocumentDescSize.Validators[0].(func(int) error)
+	// knowledgedocumentDescChunkCount is the schema descriptor for chunk_count field.
+	knowledgedocumentDescChunkCount := knowledgedocumentFields[8].Descriptor()
+	// knowledgedocument.DefaultChunkCount holds the default value on creation for the chunk_count field.
+	knowledgedocument.DefaultChunkCount = knowledgedocumentDescChunkCount.Default.(int)
+	// knowledgedocument.ChunkCountValidator is a validator for the "chunk_count" field. It is called by the builders before save.
+	knowledgedocument.ChunkCountValidator = knowledgedocumentDescChunkCount.Validators[0].(func(int) error)
+	// knowledgedocumentDescLeaseUntil is the schema descriptor for lease_until field.
+	knowledgedocumentDescLeaseUntil := knowledgedocumentFields[9].Descriptor()
+	// knowledgedocument.DefaultLeaseUntil holds the default value on creation for the lease_until field.
+	knowledgedocument.DefaultLeaseUntil = knowledgedocumentDescLeaseUntil.Default.(int64)
+	// knowledgedocumentDescErrorMessage is the schema descriptor for error_message field.
+	knowledgedocumentDescErrorMessage := knowledgedocumentFields[10].Descriptor()
+	// knowledgedocument.DefaultErrorMessage holds the default value on creation for the error_message field.
+	knowledgedocument.DefaultErrorMessage = knowledgedocumentDescErrorMessage.Default.(string)
+	// knowledgedocumentDescCreatedAt is the schema descriptor for created_at field.
+	knowledgedocumentDescCreatedAt := knowledgedocumentFields[11].Descriptor()
+	// knowledgedocument.DefaultCreatedAt holds the default value on creation for the created_at field.
+	knowledgedocument.DefaultCreatedAt = knowledgedocumentDescCreatedAt.Default.(func() time.Time)
+	// knowledgedocumentDescID is the schema descriptor for id field.
+	knowledgedocumentDescID := knowledgedocumentFields[0].Descriptor()
+	// knowledgedocument.DefaultID holds the default value on creation for the id field.
+	knowledgedocument.DefaultID = knowledgedocumentDescID.Default.(func() string)
+	// knowledgedocument.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	knowledgedocument.IDValidator = knowledgedocumentDescID.Validators[0].(func(string) error)
 	quizsubmissionFields := schema.QuizSubmission{}.Fields()
 	_ = quizsubmissionFields
+	// quizsubmissionDescOwnerID is the schema descriptor for owner_id field.
+	quizsubmissionDescOwnerID := quizsubmissionFields[1].Descriptor()
+	// quizsubmission.OwnerIDValidator is a validator for the "owner_id" field. It is called by the builders before save.
+	quizsubmission.OwnerIDValidator = quizsubmissionDescOwnerID.Validators[0].(func(string) error)
+	// quizsubmissionDescIdempotencyKey is the schema descriptor for idempotency_key field.
+	quizsubmissionDescIdempotencyKey := quizsubmissionFields[2].Descriptor()
+	// quizsubmission.IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
+	quizsubmission.IdempotencyKeyValidator = quizsubmissionDescIdempotencyKey.Validators[0].(func(string) error)
+	// quizsubmissionDescExperienceGained is the schema descriptor for experience_gained field.
+	quizsubmissionDescExperienceGained := quizsubmissionFields[3].Descriptor()
+	// quizsubmission.DefaultExperienceGained holds the default value on creation for the experience_gained field.
+	quizsubmission.DefaultExperienceGained = quizsubmissionDescExperienceGained.Default.(int)
+	// quizsubmission.ExperienceGainedValidator is a validator for the "experience_gained" field. It is called by the builders before save.
+	quizsubmission.ExperienceGainedValidator = quizsubmissionDescExperienceGained.Validators[0].(func(int) error)
+	// quizsubmissionDescCorrectCount is the schema descriptor for correct_count field.
+	quizsubmissionDescCorrectCount := quizsubmissionFields[4].Descriptor()
+	// quizsubmission.DefaultCorrectCount holds the default value on creation for the correct_count field.
+	quizsubmission.DefaultCorrectCount = quizsubmissionDescCorrectCount.Default.(int)
+	// quizsubmission.CorrectCountValidator is a validator for the "correct_count" field. It is called by the builders before save.
+	quizsubmission.CorrectCountValidator = quizsubmissionDescCorrectCount.Validators[0].(func(int) error)
+	// quizsubmissionDescQuestionCount is the schema descriptor for question_count field.
+	quizsubmissionDescQuestionCount := quizsubmissionFields[5].Descriptor()
+	// quizsubmission.DefaultQuestionCount holds the default value on creation for the question_count field.
+	quizsubmission.DefaultQuestionCount = quizsubmissionDescQuestionCount.Default.(int)
+	// quizsubmission.QuestionCountValidator is a validator for the "question_count" field. It is called by the builders before save.
+	quizsubmission.QuestionCountValidator = quizsubmissionDescQuestionCount.Validators[0].(func(int) error)
 	// quizsubmissionDescQuizID is the schema descriptor for quiz_id field.
-	quizsubmissionDescQuizID := quizsubmissionFields[1].Descriptor()
+	quizsubmissionDescQuizID := quizsubmissionFields[6].Descriptor()
 	// quizsubmission.QuizIDValidator is a validator for the "quiz_id" field. It is called by the builders before save.
 	quizsubmission.QuizIDValidator = quizsubmissionDescQuizID.Validators[0].(func(string) error)
 	// quizsubmissionDescLeaseUntil is the schema descriptor for lease_until field.
-	quizsubmissionDescLeaseUntil := quizsubmissionFields[3].Descriptor()
+	quizsubmissionDescLeaseUntil := quizsubmissionFields[8].Descriptor()
 	// quizsubmission.DefaultLeaseUntil holds the default value on creation for the lease_until field.
 	quizsubmission.DefaultLeaseUntil = quizsubmissionDescLeaseUntil.Default.(int64)
 	// quizsubmissionDescErrorMessage is the schema descriptor for error_message field.
-	quizsubmissionDescErrorMessage := quizsubmissionFields[6].Descriptor()
+	quizsubmissionDescErrorMessage := quizsubmissionFields[11].Descriptor()
 	// quizsubmission.DefaultErrorMessage holds the default value on creation for the error_message field.
 	quizsubmission.DefaultErrorMessage = quizsubmissionDescErrorMessage.Default.(string)
 	// quizsubmissionDescCreatedAt is the schema descriptor for created_at field.
-	quizsubmissionDescCreatedAt := quizsubmissionFields[7].Descriptor()
+	quizsubmissionDescCreatedAt := quizsubmissionFields[12].Descriptor()
 	// quizsubmission.DefaultCreatedAt holds the default value on creation for the created_at field.
 	quizsubmission.DefaultCreatedAt = quizsubmissionDescCreatedAt.Default.(func() time.Time)
 	// quizsubmissionDescID is the schema descriptor for id field.
@@ -39,16 +125,20 @@ func init() {
 	quizsubmission.IDValidator = quizsubmissionDescID.Validators[0].(func(string) error)
 	quiztaskFields := schema.QuizTask{}.Fields()
 	_ = quiztaskFields
+	// quiztaskDescOwnerID is the schema descriptor for owner_id field.
+	quiztaskDescOwnerID := quiztaskFields[1].Descriptor()
+	// quiztask.OwnerIDValidator is a validator for the "owner_id" field. It is called by the builders before save.
+	quiztask.OwnerIDValidator = quiztaskDescOwnerID.Validators[0].(func(string) error)
 	// quiztaskDescLeaseUntil is the schema descriptor for lease_until field.
-	quiztaskDescLeaseUntil := quiztaskFields[3].Descriptor()
+	quiztaskDescLeaseUntil := quiztaskFields[4].Descriptor()
 	// quiztask.DefaultLeaseUntil holds the default value on creation for the lease_until field.
 	quiztask.DefaultLeaseUntil = quiztaskDescLeaseUntil.Default.(int64)
 	// quiztaskDescErrorMessage is the schema descriptor for error_message field.
-	quiztaskDescErrorMessage := quiztaskFields[5].Descriptor()
+	quiztaskDescErrorMessage := quiztaskFields[6].Descriptor()
 	// quiztask.DefaultErrorMessage holds the default value on creation for the error_message field.
 	quiztask.DefaultErrorMessage = quiztaskDescErrorMessage.Default.(string)
 	// quiztaskDescCreatedAt is the schema descriptor for created_at field.
-	quiztaskDescCreatedAt := quiztaskFields[6].Descriptor()
+	quiztaskDescCreatedAt := quiztaskFields[7].Descriptor()
 	// quiztask.DefaultCreatedAt holds the default value on creation for the created_at field.
 	quiztask.DefaultCreatedAt = quiztaskDescCreatedAt.Default.(func() time.Time)
 	// quiztaskDescID is the schema descriptor for id field.
@@ -57,4 +147,60 @@ func init() {
 	quiztask.DefaultID = quiztaskDescID.Default.(func() string)
 	// quiztask.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	quiztask.IDValidator = quiztaskDescID.Validators[0].(func(string) error)
+	userFields := schema.User{}.Fields()
+	_ = userFields
+	// userDescWechatSubject is the schema descriptor for wechat_subject field.
+	userDescWechatSubject := userFields[1].Descriptor()
+	// user.WechatSubjectValidator is a validator for the "wechat_subject" field. It is called by the builders before save.
+	user.WechatSubjectValidator = func() func(string) error {
+		validators := userDescWechatSubject.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(wechat_subject string) error {
+			for _, fn := range fns {
+				if err := fn(wechat_subject); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// userDescNickname is the schema descriptor for nickname field.
+	userDescNickname := userFields[2].Descriptor()
+	// user.DefaultNickname holds the default value on creation for the nickname field.
+	user.DefaultNickname = userDescNickname.Default.(string)
+	// user.NicknameValidator is a validator for the "nickname" field. It is called by the builders before save.
+	user.NicknameValidator = userDescNickname.Validators[0].(func(string) error)
+	// userDescAvatarURL is the schema descriptor for avatar_url field.
+	userDescAvatarURL := userFields[3].Descriptor()
+	// user.DefaultAvatarURL holds the default value on creation for the avatar_url field.
+	user.DefaultAvatarURL = userDescAvatarURL.Default.(string)
+	// user.AvatarURLValidator is a validator for the "avatar_url" field. It is called by the builders before save.
+	user.AvatarURLValidator = userDescAvatarURL.Validators[0].(func(string) error)
+	// userDescCreatedAt is the schema descriptor for created_at field.
+	userDescCreatedAt := userFields[4].Descriptor()
+	// user.DefaultCreatedAt holds the default value on creation for the created_at field.
+	user.DefaultCreatedAt = userDescCreatedAt.Default.(func() time.Time)
+	// userDescID is the schema descriptor for id field.
+	userDescID := userFields[0].Descriptor()
+	// user.DefaultID holds the default value on creation for the id field.
+	user.DefaultID = userDescID.Default.(func() string)
+	// user.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	user.IDValidator = userDescID.Validators[0].(func(string) error)
+	usersessionFields := schema.UserSession{}.Fields()
+	_ = usersessionFields
+	// usersessionDescUserID is the schema descriptor for user_id field.
+	usersessionDescUserID := usersessionFields[1].Descriptor()
+	// usersession.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	usersession.UserIDValidator = usersessionDescUserID.Validators[0].(func(string) error)
+	// usersessionDescCreatedAt is the schema descriptor for created_at field.
+	usersessionDescCreatedAt := usersessionFields[3].Descriptor()
+	// usersession.DefaultCreatedAt holds the default value on creation for the created_at field.
+	usersession.DefaultCreatedAt = usersessionDescCreatedAt.Default.(func() time.Time)
+	// usersessionDescID is the schema descriptor for id field.
+	usersessionDescID := usersessionFields[0].Descriptor()
+	// usersession.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	usersession.IDValidator = usersessionDescID.Validators[0].(func(string) error)
 }

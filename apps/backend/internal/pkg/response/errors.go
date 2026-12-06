@@ -21,6 +21,8 @@ var (
 	Success     = Code{HTTP: 200, Biz: 0, Message: "ok"}
 	ParamsError = Code{HTTP: 400, Biz: 40000, Message: "请求参数错误"}
 	NotFound    = Code{HTTP: 404, Biz: 40001, Message: "数据不存在"}
+	Conflict    = Code{HTTP: 409, Biz: 40900, Message: "请求冲突"}
+	Unavailable = Code{HTTP: 503, Biz: 50300, Message: "服务暂不可用"}
 	NotLogin    = Code{HTTP: 401, Biz: 40100, Message: "未登录"}
 	NoAuth      = Code{HTTP: 403, Biz: 40101, Message: "无权限"}
 	Forbidden   = Code{HTTP: 403, Biz: 40301, Message: "禁止操作"}

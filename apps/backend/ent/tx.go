@@ -12,10 +12,18 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// ImageGrant is the client for interacting with the ImageGrant builders.
+	ImageGrant *ImageGrantClient
+	// KnowledgeDocument is the client for interacting with the KnowledgeDocument builders.
+	KnowledgeDocument *KnowledgeDocumentClient
 	// QuizSubmission is the client for interacting with the QuizSubmission builders.
 	QuizSubmission *QuizSubmissionClient
 	// QuizTask is the client for interacting with the QuizTask builders.
 	QuizTask *QuizTaskClient
+	// User is the client for interacting with the User builders.
+	User *UserClient
+	// UserSession is the client for interacting with the UserSession builders.
+	UserSession *UserSessionClient
 
 	// lazily loaded.
 	client     *Client
@@ -147,8 +155,12 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.ImageGrant = NewImageGrantClient(tx.config)
+	tx.KnowledgeDocument = NewKnowledgeDocumentClient(tx.config)
 	tx.QuizSubmission = NewQuizSubmissionClient(tx.config)
 	tx.QuizTask = NewQuizTaskClient(tx.config)
+	tx.User = NewUserClient(tx.config)
+	tx.UserSession = NewUserSessionClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.
@@ -158,7 +170,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: QuizSubmission.QueryXXX(), the query will be executed
+// applies a query, for example: ImageGrant.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

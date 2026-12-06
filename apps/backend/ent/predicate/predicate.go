@@ -6,8 +6,20 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// ImageGrant is the predicate function for imagegrant builders.
+type ImageGrant func(*sql.Selector)
+
+// KnowledgeDocument is the predicate function for knowledgedocument builders.
+type KnowledgeDocument func(*sql.Selector)
+
 // QuizSubmission is the predicate function for quizsubmission builders.
 type QuizSubmission func(*sql.Selector)
 
 // QuizTask is the predicate function for quiztask builders.
 type QuizTask func(*sql.Selector)
+
+// User is the predicate function for user builders.
+type User func(*sql.Selector)
+
+// UserSession is the predicate function for usersession builders.
+type UserSession func(*sql.Selector)

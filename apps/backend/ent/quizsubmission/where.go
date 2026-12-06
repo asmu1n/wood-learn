@@ -65,6 +65,31 @@ func IDContainsFold(id string) predicate.QuizSubmission {
 	return predicate.QuizSubmission(sql.FieldContainsFold(FieldID, id))
 }
 
+// OwnerID applies equality check predicate on the "owner_id" field. It's identical to OwnerIDEQ.
+func OwnerID(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldEQ(FieldOwnerID, v))
+}
+
+// IdempotencyKey applies equality check predicate on the "idempotency_key" field. It's identical to IdempotencyKeyEQ.
+func IdempotencyKey(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldEQ(FieldIdempotencyKey, v))
+}
+
+// ExperienceGained applies equality check predicate on the "experience_gained" field. It's identical to ExperienceGainedEQ.
+func ExperienceGained(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldEQ(FieldExperienceGained, v))
+}
+
+// CorrectCount applies equality check predicate on the "correct_count" field. It's identical to CorrectCountEQ.
+func CorrectCount(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldEQ(FieldCorrectCount, v))
+}
+
+// QuestionCount applies equality check predicate on the "question_count" field. It's identical to QuestionCountEQ.
+func QuestionCount(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldEQ(FieldQuestionCount, v))
+}
+
 // QuizID applies equality check predicate on the "quiz_id" field. It's identical to QuizIDEQ.
 func QuizID(v string) predicate.QuizSubmission {
 	return predicate.QuizSubmission(sql.FieldEQ(FieldQuizID, v))
@@ -83,6 +108,276 @@ func ErrorMessage(v string) predicate.QuizSubmission {
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.QuizSubmission {
 	return predicate.QuizSubmission(sql.FieldEQ(FieldCreatedAt, v))
+}
+
+// OwnerIDEQ applies the EQ predicate on the "owner_id" field.
+func OwnerIDEQ(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldEQ(FieldOwnerID, v))
+}
+
+// OwnerIDNEQ applies the NEQ predicate on the "owner_id" field.
+func OwnerIDNEQ(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldNEQ(FieldOwnerID, v))
+}
+
+// OwnerIDIn applies the In predicate on the "owner_id" field.
+func OwnerIDIn(vs ...string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldIn(FieldOwnerID, vs...))
+}
+
+// OwnerIDNotIn applies the NotIn predicate on the "owner_id" field.
+func OwnerIDNotIn(vs ...string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldNotIn(FieldOwnerID, vs...))
+}
+
+// OwnerIDGT applies the GT predicate on the "owner_id" field.
+func OwnerIDGT(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldGT(FieldOwnerID, v))
+}
+
+// OwnerIDGTE applies the GTE predicate on the "owner_id" field.
+func OwnerIDGTE(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldGTE(FieldOwnerID, v))
+}
+
+// OwnerIDLT applies the LT predicate on the "owner_id" field.
+func OwnerIDLT(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldLT(FieldOwnerID, v))
+}
+
+// OwnerIDLTE applies the LTE predicate on the "owner_id" field.
+func OwnerIDLTE(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldLTE(FieldOwnerID, v))
+}
+
+// OwnerIDContains applies the Contains predicate on the "owner_id" field.
+func OwnerIDContains(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldContains(FieldOwnerID, v))
+}
+
+// OwnerIDHasPrefix applies the HasPrefix predicate on the "owner_id" field.
+func OwnerIDHasPrefix(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldHasPrefix(FieldOwnerID, v))
+}
+
+// OwnerIDHasSuffix applies the HasSuffix predicate on the "owner_id" field.
+func OwnerIDHasSuffix(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldHasSuffix(FieldOwnerID, v))
+}
+
+// OwnerIDIsNil applies the IsNil predicate on the "owner_id" field.
+func OwnerIDIsNil() predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldIsNull(FieldOwnerID))
+}
+
+// OwnerIDNotNil applies the NotNil predicate on the "owner_id" field.
+func OwnerIDNotNil() predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldNotNull(FieldOwnerID))
+}
+
+// OwnerIDEqualFold applies the EqualFold predicate on the "owner_id" field.
+func OwnerIDEqualFold(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldEqualFold(FieldOwnerID, v))
+}
+
+// OwnerIDContainsFold applies the ContainsFold predicate on the "owner_id" field.
+func OwnerIDContainsFold(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldContainsFold(FieldOwnerID, v))
+}
+
+// IdempotencyKeyEQ applies the EQ predicate on the "idempotency_key" field.
+func IdempotencyKeyEQ(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldEQ(FieldIdempotencyKey, v))
+}
+
+// IdempotencyKeyNEQ applies the NEQ predicate on the "idempotency_key" field.
+func IdempotencyKeyNEQ(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldNEQ(FieldIdempotencyKey, v))
+}
+
+// IdempotencyKeyIn applies the In predicate on the "idempotency_key" field.
+func IdempotencyKeyIn(vs ...string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldIn(FieldIdempotencyKey, vs...))
+}
+
+// IdempotencyKeyNotIn applies the NotIn predicate on the "idempotency_key" field.
+func IdempotencyKeyNotIn(vs ...string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldNotIn(FieldIdempotencyKey, vs...))
+}
+
+// IdempotencyKeyGT applies the GT predicate on the "idempotency_key" field.
+func IdempotencyKeyGT(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldGT(FieldIdempotencyKey, v))
+}
+
+// IdempotencyKeyGTE applies the GTE predicate on the "idempotency_key" field.
+func IdempotencyKeyGTE(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldGTE(FieldIdempotencyKey, v))
+}
+
+// IdempotencyKeyLT applies the LT predicate on the "idempotency_key" field.
+func IdempotencyKeyLT(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldLT(FieldIdempotencyKey, v))
+}
+
+// IdempotencyKeyLTE applies the LTE predicate on the "idempotency_key" field.
+func IdempotencyKeyLTE(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldLTE(FieldIdempotencyKey, v))
+}
+
+// IdempotencyKeyContains applies the Contains predicate on the "idempotency_key" field.
+func IdempotencyKeyContains(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldContains(FieldIdempotencyKey, v))
+}
+
+// IdempotencyKeyHasPrefix applies the HasPrefix predicate on the "idempotency_key" field.
+func IdempotencyKeyHasPrefix(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldHasPrefix(FieldIdempotencyKey, v))
+}
+
+// IdempotencyKeyHasSuffix applies the HasSuffix predicate on the "idempotency_key" field.
+func IdempotencyKeyHasSuffix(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldHasSuffix(FieldIdempotencyKey, v))
+}
+
+// IdempotencyKeyIsNil applies the IsNil predicate on the "idempotency_key" field.
+func IdempotencyKeyIsNil() predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldIsNull(FieldIdempotencyKey))
+}
+
+// IdempotencyKeyNotNil applies the NotNil predicate on the "idempotency_key" field.
+func IdempotencyKeyNotNil() predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldNotNull(FieldIdempotencyKey))
+}
+
+// IdempotencyKeyEqualFold applies the EqualFold predicate on the "idempotency_key" field.
+func IdempotencyKeyEqualFold(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldEqualFold(FieldIdempotencyKey, v))
+}
+
+// IdempotencyKeyContainsFold applies the ContainsFold predicate on the "idempotency_key" field.
+func IdempotencyKeyContainsFold(v string) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldContainsFold(FieldIdempotencyKey, v))
+}
+
+// ExperienceGainedEQ applies the EQ predicate on the "experience_gained" field.
+func ExperienceGainedEQ(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldEQ(FieldExperienceGained, v))
+}
+
+// ExperienceGainedNEQ applies the NEQ predicate on the "experience_gained" field.
+func ExperienceGainedNEQ(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldNEQ(FieldExperienceGained, v))
+}
+
+// ExperienceGainedIn applies the In predicate on the "experience_gained" field.
+func ExperienceGainedIn(vs ...int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldIn(FieldExperienceGained, vs...))
+}
+
+// ExperienceGainedNotIn applies the NotIn predicate on the "experience_gained" field.
+func ExperienceGainedNotIn(vs ...int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldNotIn(FieldExperienceGained, vs...))
+}
+
+// ExperienceGainedGT applies the GT predicate on the "experience_gained" field.
+func ExperienceGainedGT(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldGT(FieldExperienceGained, v))
+}
+
+// ExperienceGainedGTE applies the GTE predicate on the "experience_gained" field.
+func ExperienceGainedGTE(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldGTE(FieldExperienceGained, v))
+}
+
+// ExperienceGainedLT applies the LT predicate on the "experience_gained" field.
+func ExperienceGainedLT(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldLT(FieldExperienceGained, v))
+}
+
+// ExperienceGainedLTE applies the LTE predicate on the "experience_gained" field.
+func ExperienceGainedLTE(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldLTE(FieldExperienceGained, v))
+}
+
+// CorrectCountEQ applies the EQ predicate on the "correct_count" field.
+func CorrectCountEQ(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldEQ(FieldCorrectCount, v))
+}
+
+// CorrectCountNEQ applies the NEQ predicate on the "correct_count" field.
+func CorrectCountNEQ(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldNEQ(FieldCorrectCount, v))
+}
+
+// CorrectCountIn applies the In predicate on the "correct_count" field.
+func CorrectCountIn(vs ...int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldIn(FieldCorrectCount, vs...))
+}
+
+// CorrectCountNotIn applies the NotIn predicate on the "correct_count" field.
+func CorrectCountNotIn(vs ...int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldNotIn(FieldCorrectCount, vs...))
+}
+
+// CorrectCountGT applies the GT predicate on the "correct_count" field.
+func CorrectCountGT(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldGT(FieldCorrectCount, v))
+}
+
+// CorrectCountGTE applies the GTE predicate on the "correct_count" field.
+func CorrectCountGTE(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldGTE(FieldCorrectCount, v))
+}
+
+// CorrectCountLT applies the LT predicate on the "correct_count" field.
+func CorrectCountLT(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldLT(FieldCorrectCount, v))
+}
+
+// CorrectCountLTE applies the LTE predicate on the "correct_count" field.
+func CorrectCountLTE(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldLTE(FieldCorrectCount, v))
+}
+
+// QuestionCountEQ applies the EQ predicate on the "question_count" field.
+func QuestionCountEQ(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldEQ(FieldQuestionCount, v))
+}
+
+// QuestionCountNEQ applies the NEQ predicate on the "question_count" field.
+func QuestionCountNEQ(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldNEQ(FieldQuestionCount, v))
+}
+
+// QuestionCountIn applies the In predicate on the "question_count" field.
+func QuestionCountIn(vs ...int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldIn(FieldQuestionCount, vs...))
+}
+
+// QuestionCountNotIn applies the NotIn predicate on the "question_count" field.
+func QuestionCountNotIn(vs ...int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldNotIn(FieldQuestionCount, vs...))
+}
+
+// QuestionCountGT applies the GT predicate on the "question_count" field.
+func QuestionCountGT(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldGT(FieldQuestionCount, v))
+}
+
+// QuestionCountGTE applies the GTE predicate on the "question_count" field.
+func QuestionCountGTE(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldGTE(FieldQuestionCount, v))
+}
+
+// QuestionCountLT applies the LT predicate on the "question_count" field.
+func QuestionCountLT(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldLT(FieldQuestionCount, v))
+}
+
+// QuestionCountLTE applies the LTE predicate on the "question_count" field.
+func QuestionCountLTE(v int) predicate.QuizSubmission {
+	return predicate.QuizSubmission(sql.FieldLTE(FieldQuestionCount, v))
 }
 
 // QuizIDEQ applies the EQ predicate on the "quiz_id" field.
@@ -323,6 +618,29 @@ func CreatedAtLT(v time.Time) predicate.QuizSubmission {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.QuizSubmission {
 	return predicate.QuizSubmission(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// HasOwner applies the HasEdge predicate on the "owner" edge.
+func HasOwner() predicate.QuizSubmission {
+	return predicate.QuizSubmission(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, OwnerTable, OwnerColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasOwnerWith applies the HasEdge predicate on the "owner" edge with a given conditions (other predicates).
+func HasOwnerWith(preds ...predicate.User) predicate.QuizSubmission {
+	return predicate.QuizSubmission(func(s *sql.Selector) {
+		step := newOwnerStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // HasQuiz applies the HasEdge predicate on the "quiz" edge.

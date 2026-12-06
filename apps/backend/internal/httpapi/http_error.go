@@ -2,12 +2,14 @@ package httpapi
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 
 	"wood-learn/backend/internal/pkg/response"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/labstack/echo/v5"
+	"github.com/labstack/echo/v5/middleware"
 )
 
 // HTTPErrorHandler 是 Echo 全局错误出口：将 BizError / 绑定校验错误 / HTTPError / 未知错误
@@ -22,13 +24,9 @@ func HTTPErrorHandler(c *echo.Context, err error) {
 
 	httpStatus, body := mapError(err)
 
-	if !response.IsBizError(err) && httpStatus >= http.StatusInternalServerError {
-		c.Logger().Error("unhandled system error",
-			"event", "http.system_error",
-			"error", err,
-			"method", c.Request().Method,
-			"path", c.Request().URL.Path,
-		)
+	if httpStatus >= http.StatusInternalServerError && isSystemError(err) {
+		requestLogger(c).ErrorContext(c.Request().Context(), "unhandled HTTP error",
+			"event", "http.system_error", "status", httpStatus, "error_type", fmt.Sprintf("%T", err))
 	}
 
 	var writeErr error
@@ -38,11 +36,20 @@ func HTTPErrorHandler(c *echo.Context, err error) {
 		writeErr = c.JSON(httpStatus, body)
 	}
 	if writeErr != nil {
-		c.Logger().Error("failed to write error response", "error", writeErr)
+		requestLogger(c).ErrorContext(c.Request().Context(), "failed to write error response",
+			"event", "http.response_write_failed", "error_type", fmt.Sprintf("%T", writeErr))
 	}
 }
 
+func isPanic(err error) bool {
+	var panicErr *middleware.PanicStackError
+	return errors.As(err, &panicErr)
+}
+
 func mapError(err error) (int, *response.Response) {
+	if isPanic(err) {
+		return http.StatusInternalServerError, response.FailWithCode(response.SystemError, "")
+	}
 	// 1) 业务错误
 	var bizErr *response.BizError
 	if errors.As(err, &bizErr) {

@@ -10,8 +10,10 @@ import (
 	"wood-learn/backend/ent/predicate"
 	"wood-learn/backend/ent/quizsubmission"
 	"wood-learn/backend/ent/quiztask"
+	"wood-learn/backend/ent/user"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
@@ -25,6 +27,8 @@ type QuizTaskQuery struct {
 	inters          []Interceptor
 	predicates      []predicate.QuizTask
 	withSubmissions *QuizSubmissionQuery
+	withOwner       *UserQuery
+	modifiers       []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -76,6 +80,28 @@ func (_q *QuizTaskQuery) QuerySubmissions() *QuizSubmissionQuery {
 			sqlgraph.From(quiztask.Table, quiztask.FieldID, selector),
 			sqlgraph.To(quizsubmission.Table, quizsubmission.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, quiztask.SubmissionsTable, quiztask.SubmissionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryOwner chains the current query on the "owner" edge.
+func (_q *QuizTaskQuery) QueryOwner() *UserQuery {
+	query := (&UserClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(quiztask.Table, quiztask.FieldID, selector),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, quiztask.OwnerTable, quiztask.OwnerColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -276,6 +302,7 @@ func (_q *QuizTaskQuery) Clone() *QuizTaskQuery {
 		inters:          append([]Interceptor{}, _q.inters...),
 		predicates:      append([]predicate.QuizTask{}, _q.predicates...),
 		withSubmissions: _q.withSubmissions.Clone(),
+		withOwner:       _q.withOwner.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -293,18 +320,29 @@ func (_q *QuizTaskQuery) WithSubmissions(opts ...func(*QuizSubmissionQuery)) *Qu
 	return _q
 }
 
+// WithOwner tells the query-builder to eager-load the nodes that are connected to
+// the "owner" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *QuizTaskQuery) WithOwner(opts ...func(*UserQuery)) *QuizTaskQuery {
+	query := (&UserClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withOwner = query
+	return _q
+}
+
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
 //
 // Example:
 //
 //	var v []struct {
-//		Request quiz.Request `json:"request,omitempty"`
+//		OwnerID string `json:"owner_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.QuizTask.Query().
-//		GroupBy(quiztask.FieldRequest).
+//		GroupBy(quiztask.FieldOwnerID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *QuizTaskQuery) GroupBy(field string, fields ...string) *QuizTaskGroupBy {
@@ -322,11 +360,11 @@ func (_q *QuizTaskQuery) GroupBy(field string, fields ...string) *QuizTaskGroupB
 // Example:
 //
 //	var v []struct {
-//		Request quiz.Request `json:"request,omitempty"`
+//		OwnerID string `json:"owner_id,omitempty"`
 //	}
 //
 //	client.QuizTask.Query().
-//		Select(quiztask.FieldRequest).
+//		Select(quiztask.FieldOwnerID).
 //		Scan(ctx, &v)
 func (_q *QuizTaskQuery) Select(fields ...string) *QuizTaskSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -371,8 +409,9 @@ func (_q *QuizTaskQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Qui
 	var (
 		nodes       = []*QuizTask{}
 		_spec       = _q.querySpec()
-		loadedTypes = [1]bool{
+		loadedTypes = [2]bool{
 			_q.withSubmissions != nil,
+			_q.withOwner != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -383,6 +422,9 @@ func (_q *QuizTaskQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Qui
 		nodes = append(nodes, node)
 		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
+	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
 	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
@@ -397,6 +439,12 @@ func (_q *QuizTaskQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Qui
 		if err := _q.loadSubmissions(ctx, query, nodes,
 			func(n *QuizTask) { n.Edges.Submissions = []*QuizSubmission{} },
 			func(n *QuizTask, e *QuizSubmission) { n.Edges.Submissions = append(n.Edges.Submissions, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withOwner; query != nil {
+		if err := _q.loadOwner(ctx, query, nodes, nil,
+			func(n *QuizTask, e *User) { n.Edges.Owner = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -433,9 +481,41 @@ func (_q *QuizTaskQuery) loadSubmissions(ctx context.Context, query *QuizSubmiss
 	}
 	return nil
 }
+func (_q *QuizTaskQuery) loadOwner(ctx context.Context, query *UserQuery, nodes []*QuizTask, init func(*QuizTask), assign func(*QuizTask, *User)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*QuizTask)
+	for i := range nodes {
+		fk := nodes[i].OwnerID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(user.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "owner_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
 
 func (_q *QuizTaskQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -458,6 +538,9 @@ func (_q *QuizTaskQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != quiztask.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withOwner != nil {
+			_spec.Node.AddColumnOnce(quiztask.FieldOwnerID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -498,6 +581,9 @@ func (_q *QuizTaskQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -513,6 +599,32 @@ func (_q *QuizTaskQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *QuizTaskQuery) ForUpdate(opts ...sql.LockOption) *QuizTaskQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *QuizTaskQuery) ForShare(opts ...sql.LockOption) *QuizTaskQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
 }
 
 // QuizTaskGroupBy is the group-by builder for QuizTask entities.

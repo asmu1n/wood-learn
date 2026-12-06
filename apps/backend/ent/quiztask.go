@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 	"wood-learn/backend/ent/quiztask"
+	"wood-learn/backend/ent/user"
 	"wood-learn/backend/internal/module/quiz"
 
 	"entgo.io/ent"
@@ -19,6 +20,8 @@ type QuizTask struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
+	// OwnerID holds the value of the "owner_id" field.
+	OwnerID string `json:"owner_id,omitempty"`
 	// Request holds the value of the "request" field.
 	Request quiz.Request `json:"request,omitempty"`
 	// Status holds the value of the "status" field.
@@ -41,9 +44,11 @@ type QuizTask struct {
 type QuizTaskEdges struct {
 	// Submissions holds the value of the submissions edge.
 	Submissions []*QuizSubmission `json:"submissions,omitempty"`
+	// Owner holds the value of the owner edge.
+	Owner *User `json:"owner,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
 }
 
 // SubmissionsOrErr returns the Submissions value or an error if the edge
@@ -55,6 +60,17 @@ func (e QuizTaskEdges) SubmissionsOrErr() ([]*QuizSubmission, error) {
 	return nil, &NotLoadedError{edge: "submissions"}
 }
 
+// OwnerOrErr returns the Owner value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e QuizTaskEdges) OwnerOrErr() (*User, error) {
+	if e.Owner != nil {
+		return e.Owner, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: user.Label}
+	}
+	return nil, &NotLoadedError{edge: "owner"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*QuizTask) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
@@ -64,7 +80,7 @@ func (*QuizTask) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case quiztask.FieldLeaseUntil:
 			values[i] = new(sql.NullInt64)
-		case quiztask.FieldID, quiztask.FieldStatus, quiztask.FieldErrorMessage:
+		case quiztask.FieldID, quiztask.FieldOwnerID, quiztask.FieldStatus, quiztask.FieldErrorMessage:
 			values[i] = new(sql.NullString)
 		case quiztask.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -88,6 +104,12 @@ func (_m *QuizTask) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value.Valid {
 				_m.ID = value.String
+			}
+		case quiztask.FieldOwnerID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field owner_id", values[i])
+			} else if value.Valid {
+				_m.OwnerID = value.String
 			}
 		case quiztask.FieldRequest:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -147,6 +169,11 @@ func (_m *QuizTask) QuerySubmissions() *QuizSubmissionQuery {
 	return NewQuizTaskClient(_m.config).QuerySubmissions(_m)
 }
 
+// QueryOwner queries the "owner" edge of the QuizTask entity.
+func (_m *QuizTask) QueryOwner() *UserQuery {
+	return NewQuizTaskClient(_m.config).QueryOwner(_m)
+}
+
 // Update returns a builder for updating this QuizTask.
 // Note that you need to call QuizTask.Unwrap() before calling this method if this QuizTask
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -170,6 +197,9 @@ func (_m *QuizTask) String() string {
 	var builder strings.Builder
 	builder.WriteString("QuizTask(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("owner_id=")
+	builder.WriteString(_m.OwnerID)
+	builder.WriteString(", ")
 	builder.WriteString("request=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Request))
 	builder.WriteString(", ")

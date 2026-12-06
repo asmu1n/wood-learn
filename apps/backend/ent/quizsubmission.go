@@ -9,6 +9,7 @@ import (
 	"time"
 	"wood-learn/backend/ent/quizsubmission"
 	"wood-learn/backend/ent/quiztask"
+	"wood-learn/backend/ent/user"
 	"wood-learn/backend/internal/module/quiz"
 
 	"entgo.io/ent"
@@ -20,6 +21,16 @@ type QuizSubmission struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
+	// OwnerID holds the value of the "owner_id" field.
+	OwnerID string `json:"owner_id,omitempty"`
+	// IdempotencyKey holds the value of the "idempotency_key" field.
+	IdempotencyKey string `json:"idempotency_key,omitempty"`
+	// ExperienceGained holds the value of the "experience_gained" field.
+	ExperienceGained int `json:"experience_gained,omitempty"`
+	// CorrectCount holds the value of the "correct_count" field.
+	CorrectCount int `json:"correct_count,omitempty"`
+	// QuestionCount holds the value of the "question_count" field.
+	QuestionCount int `json:"question_count,omitempty"`
 	// QuizID holds the value of the "quiz_id" field.
 	QuizID string `json:"quiz_id,omitempty"`
 	// Status holds the value of the "status" field.
@@ -42,11 +53,24 @@ type QuizSubmission struct {
 
 // QuizSubmissionEdges holds the relations/edges for other nodes in the graph.
 type QuizSubmissionEdges struct {
+	// Owner holds the value of the owner edge.
+	Owner *User `json:"owner,omitempty"`
 	// Quiz holds the value of the quiz edge.
 	Quiz *QuizTask `json:"quiz,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
+}
+
+// OwnerOrErr returns the Owner value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e QuizSubmissionEdges) OwnerOrErr() (*User, error) {
+	if e.Owner != nil {
+		return e.Owner, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: user.Label}
+	}
+	return nil, &NotLoadedError{edge: "owner"}
 }
 
 // QuizOrErr returns the Quiz value or an error if the edge
@@ -54,7 +78,7 @@ type QuizSubmissionEdges struct {
 func (e QuizSubmissionEdges) QuizOrErr() (*QuizTask, error) {
 	if e.Quiz != nil {
 		return e.Quiz, nil
-	} else if e.loadedTypes[0] {
+	} else if e.loadedTypes[1] {
 		return nil, &NotFoundError{label: quiztask.Label}
 	}
 	return nil, &NotLoadedError{edge: "quiz"}
@@ -67,9 +91,9 @@ func (*QuizSubmission) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case quizsubmission.FieldScore, quizsubmission.FieldFeedback:
 			values[i] = new([]byte)
-		case quizsubmission.FieldLeaseUntil:
+		case quizsubmission.FieldExperienceGained, quizsubmission.FieldCorrectCount, quizsubmission.FieldQuestionCount, quizsubmission.FieldLeaseUntil:
 			values[i] = new(sql.NullInt64)
-		case quizsubmission.FieldID, quizsubmission.FieldQuizID, quizsubmission.FieldStatus, quizsubmission.FieldErrorMessage:
+		case quizsubmission.FieldID, quizsubmission.FieldOwnerID, quizsubmission.FieldIdempotencyKey, quizsubmission.FieldQuizID, quizsubmission.FieldStatus, quizsubmission.FieldErrorMessage:
 			values[i] = new(sql.NullString)
 		case quizsubmission.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -93,6 +117,36 @@ func (_m *QuizSubmission) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value.Valid {
 				_m.ID = value.String
+			}
+		case quizsubmission.FieldOwnerID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field owner_id", values[i])
+			} else if value.Valid {
+				_m.OwnerID = value.String
+			}
+		case quizsubmission.FieldIdempotencyKey:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field idempotency_key", values[i])
+			} else if value.Valid {
+				_m.IdempotencyKey = value.String
+			}
+		case quizsubmission.FieldExperienceGained:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field experience_gained", values[i])
+			} else if value.Valid {
+				_m.ExperienceGained = int(value.Int64)
+			}
+		case quizsubmission.FieldCorrectCount:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field correct_count", values[i])
+			} else if value.Valid {
+				_m.CorrectCount = int(value.Int64)
+			}
+		case quizsubmission.FieldQuestionCount:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field question_count", values[i])
+			} else if value.Valid {
+				_m.QuestionCount = int(value.Int64)
 			}
 		case quizsubmission.FieldQuizID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -153,6 +207,11 @@ func (_m *QuizSubmission) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryOwner queries the "owner" edge of the QuizSubmission entity.
+func (_m *QuizSubmission) QueryOwner() *UserQuery {
+	return NewQuizSubmissionClient(_m.config).QueryOwner(_m)
+}
+
 // QueryQuiz queries the "quiz" edge of the QuizSubmission entity.
 func (_m *QuizSubmission) QueryQuiz() *QuizTaskQuery {
 	return NewQuizSubmissionClient(_m.config).QueryQuiz(_m)
@@ -181,6 +240,21 @@ func (_m *QuizSubmission) String() string {
 	var builder strings.Builder
 	builder.WriteString("QuizSubmission(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("owner_id=")
+	builder.WriteString(_m.OwnerID)
+	builder.WriteString(", ")
+	builder.WriteString("idempotency_key=")
+	builder.WriteString(_m.IdempotencyKey)
+	builder.WriteString(", ")
+	builder.WriteString("experience_gained=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ExperienceGained))
+	builder.WriteString(", ")
+	builder.WriteString("correct_count=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CorrectCount))
+	builder.WriteString(", ")
+	builder.WriteString("question_count=")
+	builder.WriteString(fmt.Sprintf("%v", _m.QuestionCount))
+	builder.WriteString(", ")
 	builder.WriteString("quiz_id=")
 	builder.WriteString(_m.QuizID)
 	builder.WriteString(", ")

@@ -8,9 +8,82 @@ import (
 )
 
 var (
+	// ImageGrantsColumns holds the columns for the "image_grants" table.
+	ImageGrantsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 36},
+		{Name: "quota_day", Type: field.TypeString, Size: 10},
+		{Name: "granted", Type: field.TypeInt},
+		{Name: "owner_id", Type: field.TypeString, Size: 36},
+	}
+	// ImageGrantsTable holds the schema information for the "image_grants" table.
+	ImageGrantsTable = &schema.Table{
+		Name:       "image_grants",
+		Columns:    ImageGrantsColumns,
+		PrimaryKey: []*schema.Column{ImageGrantsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "image_grants_users_image_grants",
+				Columns:    []*schema.Column{ImageGrantsColumns[3]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "imagegrant_owner_id_quota_day",
+				Unique:  false,
+				Columns: []*schema.Column{ImageGrantsColumns[3], ImageGrantsColumns[1]},
+			},
+		},
+	}
+	// KnowledgeDocumentsColumns holds the columns for the "knowledge_documents" table.
+	KnowledgeDocumentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 36},
+		{Name: "file_name", Type: field.TypeString, Size: 255},
+		{Name: "file_type", Type: field.TypeEnum, Enums: []string{"txt", "md", "docx", "pdf"}},
+		{Name: "size", Type: field.TypeInt},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "processing", "ready", "failed"}, Default: "pending"},
+		{Name: "payload", Type: field.TypeBytes, Nullable: true, SchemaType: map[string]string{"mysql": "mediumblob"}},
+		{Name: "chunks", Type: field.TypeJSON, Nullable: true},
+		{Name: "chunk_count", Type: field.TypeInt, Default: 0},
+		{Name: "lease_until", Type: field.TypeInt64, Default: 0},
+		{Name: "error_message", Type: field.TypeString, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "owner_id", Type: field.TypeString, Size: 36},
+	}
+	// KnowledgeDocumentsTable holds the schema information for the "knowledge_documents" table.
+	KnowledgeDocumentsTable = &schema.Table{
+		Name:       "knowledge_documents",
+		Columns:    KnowledgeDocumentsColumns,
+		PrimaryKey: []*schema.Column{KnowledgeDocumentsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "knowledge_documents_users_documents",
+				Columns:    []*schema.Column{KnowledgeDocumentsColumns[11]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "knowledgedocument_owner_id_created_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{KnowledgeDocumentsColumns[11], KnowledgeDocumentsColumns[10], KnowledgeDocumentsColumns[0]},
+			},
+			{
+				Name:    "knowledgedocument_status_lease_until_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{KnowledgeDocumentsColumns[4], KnowledgeDocumentsColumns[8], KnowledgeDocumentsColumns[10]},
+			},
+		},
+	}
 	// QuizSubmissionsColumns holds the columns for the "quiz_submissions" table.
 	QuizSubmissionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString, Size: 36},
+		{Name: "idempotency_key", Type: field.TypeString, Nullable: true, Size: 36},
+		{Name: "experience_gained", Type: field.TypeInt, Default: 0},
+		{Name: "correct_count", Type: field.TypeInt, Default: 0},
+		{Name: "question_count", Type: field.TypeInt, Default: 0},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "running", "completed", "failed"}, Default: "pending"},
 		{Name: "lease_until", Type: field.TypeInt64, Default: 0},
 		{Name: "score", Type: field.TypeJSON},
@@ -18,6 +91,7 @@ var (
 		{Name: "error_message", Type: field.TypeString, Default: ""},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "quiz_id", Type: field.TypeString, Size: 36},
+		{Name: "owner_id", Type: field.TypeString, Nullable: true, Size: 36},
 	}
 	// QuizSubmissionsTable holds the schema information for the "quiz_submissions" table.
 	QuizSubmissionsTable = &schema.Table{
@@ -27,16 +101,32 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "quiz_submissions_quiz_tasks_submissions",
-				Columns:    []*schema.Column{QuizSubmissionsColumns[7]},
+				Columns:    []*schema.Column{QuizSubmissionsColumns[11]},
 				RefColumns: []*schema.Column{QuizTasksColumns[0]},
 				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "quiz_submissions_users_quiz_submissions",
+				Columns:    []*schema.Column{QuizSubmissionsColumns[12]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "quizsubmission_status_lease_until_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{QuizSubmissionsColumns[1], QuizSubmissionsColumns[2], QuizSubmissionsColumns[6]},
+				Columns: []*schema.Column{QuizSubmissionsColumns[5], QuizSubmissionsColumns[6], QuizSubmissionsColumns[10]},
+			},
+			{
+				Name:    "quizsubmission_owner_id_idempotency_key",
+				Unique:  true,
+				Columns: []*schema.Column{QuizSubmissionsColumns[12], QuizSubmissionsColumns[1]},
+			},
+			{
+				Name:    "quizsubmission_owner_id_created_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{QuizSubmissionsColumns[12], QuizSubmissionsColumns[10], QuizSubmissionsColumns[0]},
 			},
 		},
 	}
@@ -49,12 +139,21 @@ var (
 		{Name: "quiz", Type: field.TypeJSON, Nullable: true},
 		{Name: "error_message", Type: field.TypeString, Default: ""},
 		{Name: "created_at", Type: field.TypeTime},
+		{Name: "owner_id", Type: field.TypeString, Nullable: true, Size: 36},
 	}
 	// QuizTasksTable holds the schema information for the "quiz_tasks" table.
 	QuizTasksTable = &schema.Table{
 		Name:       "quiz_tasks",
 		Columns:    QuizTasksColumns,
 		PrimaryKey: []*schema.Column{QuizTasksColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "quiz_tasks_users_quiz_tasks",
+				Columns:    []*schema.Column{QuizTasksColumns[7]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "quiztask_status_lease_until_created_at",
@@ -63,13 +162,64 @@ var (
 			},
 		},
 	}
+	// UsersColumns holds the columns for the "users" table.
+	UsersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 36},
+		{Name: "wechat_subject", Type: field.TypeString, Size: 64},
+		{Name: "nickname", Type: field.TypeString, Size: 400, Default: ""},
+		{Name: "avatar_url", Type: field.TypeString, Size: 500, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// UsersTable holds the schema information for the "users" table.
+	UsersTable = &schema.Table{
+		Name:       "users",
+		Columns:    UsersColumns,
+		PrimaryKey: []*schema.Column{UsersColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "user_wechat_subject",
+				Unique:  true,
+				Columns: []*schema.Column{UsersColumns[1]},
+			},
+		},
+	}
+	// UserSessionsColumns holds the columns for the "user_sessions" table.
+	UserSessionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 64},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeString, Size: 36},
+	}
+	// UserSessionsTable holds the schema information for the "user_sessions" table.
+	UserSessionsTable = &schema.Table{
+		Name:       "user_sessions",
+		Columns:    UserSessionsColumns,
+		PrimaryKey: []*schema.Column{UserSessionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "user_sessions_users_sessions",
+				Columns:    []*schema.Column{UserSessionsColumns[3]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		ImageGrantsTable,
+		KnowledgeDocumentsTable,
 		QuizSubmissionsTable,
 		QuizTasksTable,
+		UsersTable,
+		UserSessionsTable,
 	}
 )
 
 func init() {
+	ImageGrantsTable.ForeignKeys[0].RefTable = UsersTable
+	KnowledgeDocumentsTable.ForeignKeys[0].RefTable = UsersTable
 	QuizSubmissionsTable.ForeignKeys[0].RefTable = QuizTasksTable
+	QuizSubmissionsTable.ForeignKeys[1].RefTable = UsersTable
+	QuizTasksTable.ForeignKeys[0].RefTable = UsersTable
+	UserSessionsTable.ForeignKeys[0].RefTable = UsersTable
 }

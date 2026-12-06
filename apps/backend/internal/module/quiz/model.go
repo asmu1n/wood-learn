@@ -1,5 +1,11 @@
 package quiz
 
+import (
+	"time"
+
+	"wood-learn/backend/internal/module/knowledge"
+)
+
 type Status string
 
 const (
@@ -10,9 +16,13 @@ const (
 )
 
 type Request struct {
-	Topic         string `json:"topic"`
-	QuestionCount int    `json:"questionCount"`
-	Difficulty    string `json:"difficulty"`
+	Topic          string   `json:"topic"`
+	QuestionCount  int      `json:"questionCount"`
+	Difficulty     string   `json:"difficulty"`
+	WebSearch      bool     `json:"webSearch,omitempty"`
+	SourceURLs     []string `json:"sourceUrls,omitempty"`
+	DocumentID     string   `json:"documentId,omitempty"`
+	GenerateImages bool     `json:"generateImages,omitempty"`
 }
 
 type Option struct {
@@ -35,13 +45,23 @@ type GradedQuestion struct {
 	Explanation      string   `json:"explanation"`
 }
 
-type Quiz struct {
+type QuizContent struct {
 	Title     string           `json:"title"`
 	Summary   string           `json:"summary"`
 	Questions []GradedQuestion `json:"questions"`
 }
 
+type Quiz struct {
+	QuizContent
+	Sources         []Source          `json:"sources,omitempty"`
+	WebNotices      []Notice          `json:"webNotices,omitempty"`
+	KnowledgeSource *knowledge.Source `json:"knowledgeSource,omitempty"`
+	ImageKeys       map[string]string `json:"imageKeys,omitempty"`
+	ImageNotices    []Notice          `json:"imageNotices,omitempty"`
+}
+
 type Task struct {
+	OwnerID string
 	ID      string
 	Request Request
 	Status  Status
@@ -53,6 +73,7 @@ type Task struct {
 type Answer struct {
 	QuestionID        string   `json:"questionId"`
 	SelectedOptionIDs []string `json:"selectedOptionIds"`
+	DurationMS        *int64   `json:"durationMs,omitempty"`
 }
 
 type AnswerResult struct {
@@ -74,11 +95,33 @@ type Feedback struct {
 }
 
 type Submission struct {
-	ID       string
-	QuizID   string
-	Status   Status
-	Lease    int64
-	Score    Score
-	Feedback *Feedback
-	Error    string
+	ID               string
+	OwnerID          string
+	QuizID           string
+	IdempotencyKey   string
+	ExperienceGained int
+	CreatedAt        time.Time
+	Status           Status
+	Lease            int64
+	Score            Score
+	Feedback         *Feedback
+	Error            string
+}
+
+type HistoryItem struct {
+	SubmissionID     string    `json:"submissionId"`
+	QuizID           string    `json:"quizId"`
+	Title            string    `json:"title"`
+	CorrectCount     int       `json:"correctCount"`
+	QuestionCount    int       `json:"questionCount"`
+	ExperienceGained int       `json:"experienceGained"`
+	ReportStatus     Status    `json:"reportStatus"`
+	CreatedAt        time.Time `json:"createdAt"`
+}
+
+type HistoryPage struct {
+	Items    []HistoryItem `json:"items"`
+	Page     int           `json:"page"`
+	PageSize int           `json:"pageSize"`
+	Total    int           `json:"total"`
 }

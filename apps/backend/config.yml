@@ -1,8 +1,55 @@
+app:
+  name: wood-learn
+  log_level: info
+  log_format: text
+
 http:
   address: "127.0.0.1:8080"
+
+database:
+  dsn: "${MYSQL_DSN}"
 
 llm:
   provider: siliconflow
   base_url: "https://api.siliconflow.cn/v1"
   model: "deepseek-ai/DeepSeek-V4.1-Flash"
   timeout: 90s
+  api_key: "${SILICONFLOW_API_KEY}"
+
+wechat:
+  app_id: ""
+  app_secret: "${WECHAT_APP_SECRET}"
+  code_to_session_url: "https://api.weixin.qq.com/sns/jscode2session"
+  timeout: 10s
+  session_ttl: 720h
+
+tavily:
+  enabled: true
+  base_url: "https://api.tavily.com"
+  api_key: "${TAVILY_API_KEY}"
+  timeout: 8s
+
+knowledge:
+  max_documents_per_user: 10
+  parse_timeout: 15s
+  pdf_command: pdftotext
+
+images:
+  enabled: true
+  endpoint: "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
+  model: "qwen-image-2.0"
+  api_key: "${DASHSCOPE_IMAGE_API_KEY}"
+  size: "1024*1024"
+  timeout: 60s
+  concurrency: 3
+  daily_limit: 20
+  download_hosts: ["aliyuncs.com", "alicdn.com"]
+
+r2:
+  account_id: ""
+  bucket: ""
+  access_key_id: "${APP_R2_ACCESS_KEY_ID}"
+  secret_access_key: "${APP_R2_SECRET_ACCESS_KEY}"
+  endpoint: ""
+  key_prefix: ""
+  timeout: 60s

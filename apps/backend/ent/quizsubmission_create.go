@@ -9,6 +9,7 @@ import (
 	"time"
 	"wood-learn/backend/ent/quizsubmission"
 	"wood-learn/backend/ent/quiztask"
+	"wood-learn/backend/ent/user"
 	"wood-learn/backend/internal/module/quiz"
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
@@ -20,6 +21,76 @@ type QuizSubmissionCreate struct {
 	config
 	mutation *QuizSubmissionMutation
 	hooks    []Hook
+}
+
+// SetOwnerID sets the "owner_id" field.
+func (_c *QuizSubmissionCreate) SetOwnerID(v string) *QuizSubmissionCreate {
+	_c.mutation.SetOwnerID(v)
+	return _c
+}
+
+// SetNillableOwnerID sets the "owner_id" field if the given value is not nil.
+func (_c *QuizSubmissionCreate) SetNillableOwnerID(v *string) *QuizSubmissionCreate {
+	if v != nil {
+		_c.SetOwnerID(*v)
+	}
+	return _c
+}
+
+// SetIdempotencyKey sets the "idempotency_key" field.
+func (_c *QuizSubmissionCreate) SetIdempotencyKey(v string) *QuizSubmissionCreate {
+	_c.mutation.SetIdempotencyKey(v)
+	return _c
+}
+
+// SetNillableIdempotencyKey sets the "idempotency_key" field if the given value is not nil.
+func (_c *QuizSubmissionCreate) SetNillableIdempotencyKey(v *string) *QuizSubmissionCreate {
+	if v != nil {
+		_c.SetIdempotencyKey(*v)
+	}
+	return _c
+}
+
+// SetExperienceGained sets the "experience_gained" field.
+func (_c *QuizSubmissionCreate) SetExperienceGained(v int) *QuizSubmissionCreate {
+	_c.mutation.SetExperienceGained(v)
+	return _c
+}
+
+// SetNillableExperienceGained sets the "experience_gained" field if the given value is not nil.
+func (_c *QuizSubmissionCreate) SetNillableExperienceGained(v *int) *QuizSubmissionCreate {
+	if v != nil {
+		_c.SetExperienceGained(*v)
+	}
+	return _c
+}
+
+// SetCorrectCount sets the "correct_count" field.
+func (_c *QuizSubmissionCreate) SetCorrectCount(v int) *QuizSubmissionCreate {
+	_c.mutation.SetCorrectCount(v)
+	return _c
+}
+
+// SetNillableCorrectCount sets the "correct_count" field if the given value is not nil.
+func (_c *QuizSubmissionCreate) SetNillableCorrectCount(v *int) *QuizSubmissionCreate {
+	if v != nil {
+		_c.SetCorrectCount(*v)
+	}
+	return _c
+}
+
+// SetQuestionCount sets the "question_count" field.
+func (_c *QuizSubmissionCreate) SetQuestionCount(v int) *QuizSubmissionCreate {
+	_c.mutation.SetQuestionCount(v)
+	return _c
+}
+
+// SetNillableQuestionCount sets the "question_count" field if the given value is not nil.
+func (_c *QuizSubmissionCreate) SetNillableQuestionCount(v *int) *QuizSubmissionCreate {
+	if v != nil {
+		_c.SetQuestionCount(*v)
+	}
+	return _c
 }
 
 // SetQuizID sets the "quiz_id" field.
@@ -110,6 +181,11 @@ func (_c *QuizSubmissionCreate) SetNillableID(v *string) *QuizSubmissionCreate {
 	return _c
 }
 
+// SetOwner sets the "owner" edge to the User entity.
+func (_c *QuizSubmissionCreate) SetOwner(v *User) *QuizSubmissionCreate {
+	return _c.SetOwnerID(v.ID)
+}
+
 // SetQuiz sets the "quiz" edge to the QuizTask entity.
 func (_c *QuizSubmissionCreate) SetQuiz(v *QuizTask) *QuizSubmissionCreate {
 	return _c.SetQuizID(v.ID)
@@ -150,6 +226,18 @@ func (_c *QuizSubmissionCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *QuizSubmissionCreate) defaults() {
+	if _, ok := _c.mutation.ExperienceGained(); !ok {
+		v := quizsubmission.DefaultExperienceGained
+		_c.mutation.SetExperienceGained(v)
+	}
+	if _, ok := _c.mutation.CorrectCount(); !ok {
+		v := quizsubmission.DefaultCorrectCount
+		_c.mutation.SetCorrectCount(v)
+	}
+	if _, ok := _c.mutation.QuestionCount(); !ok {
+		v := quizsubmission.DefaultQuestionCount
+		_c.mutation.SetQuestionCount(v)
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := quizsubmission.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -174,6 +262,40 @@ func (_c *QuizSubmissionCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *QuizSubmissionCreate) check() error {
+	if v, ok := _c.mutation.OwnerID(); ok {
+		if err := quizsubmission.OwnerIDValidator(v); err != nil {
+			return &ValidationError{Name: "owner_id", err: fmt.Errorf(`ent: validator failed for field "QuizSubmission.owner_id": %w`, err)}
+		}
+	}
+	if v, ok := _c.mutation.IdempotencyKey(); ok {
+		if err := quizsubmission.IdempotencyKeyValidator(v); err != nil {
+			return &ValidationError{Name: "idempotency_key", err: fmt.Errorf(`ent: validator failed for field "QuizSubmission.idempotency_key": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ExperienceGained(); !ok {
+		return &ValidationError{Name: "experience_gained", err: errors.New(`ent: missing required field "QuizSubmission.experience_gained"`)}
+	}
+	if v, ok := _c.mutation.ExperienceGained(); ok {
+		if err := quizsubmission.ExperienceGainedValidator(v); err != nil {
+			return &ValidationError{Name: "experience_gained", err: fmt.Errorf(`ent: validator failed for field "QuizSubmission.experience_gained": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.CorrectCount(); !ok {
+		return &ValidationError{Name: "correct_count", err: errors.New(`ent: missing required field "QuizSubmission.correct_count"`)}
+	}
+	if v, ok := _c.mutation.CorrectCount(); ok {
+		if err := quizsubmission.CorrectCountValidator(v); err != nil {
+			return &ValidationError{Name: "correct_count", err: fmt.Errorf(`ent: validator failed for field "QuizSubmission.correct_count": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.QuestionCount(); !ok {
+		return &ValidationError{Name: "question_count", err: errors.New(`ent: missing required field "QuizSubmission.question_count"`)}
+	}
+	if v, ok := _c.mutation.QuestionCount(); ok {
+		if err := quizsubmission.QuestionCountValidator(v); err != nil {
+			return &ValidationError{Name: "question_count", err: fmt.Errorf(`ent: validator failed for field "QuizSubmission.question_count": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.QuizID(); !ok {
 		return &ValidationError{Name: "quiz_id", err: errors.New(`ent: missing required field "QuizSubmission.quiz_id"`)}
 	}
@@ -245,6 +367,22 @@ func (_c *QuizSubmissionCreate) createSpec() (*QuizSubmission, *sqlgraph.CreateS
 		_node.ID = id
 		_spec.ID.Value = id
 	}
+	if value, ok := _c.mutation.IdempotencyKey(); ok {
+		_spec.SetField(quizsubmission.FieldIdempotencyKey, field.TypeString, value)
+		_node.IdempotencyKey = value
+	}
+	if value, ok := _c.mutation.ExperienceGained(); ok {
+		_spec.SetField(quizsubmission.FieldExperienceGained, field.TypeInt, value)
+		_node.ExperienceGained = value
+	}
+	if value, ok := _c.mutation.CorrectCount(); ok {
+		_spec.SetField(quizsubmission.FieldCorrectCount, field.TypeInt, value)
+		_node.CorrectCount = value
+	}
+	if value, ok := _c.mutation.QuestionCount(); ok {
+		_spec.SetField(quizsubmission.FieldQuestionCount, field.TypeInt, value)
+		_node.QuestionCount = value
+	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(quizsubmission.FieldStatus, field.TypeEnum, value)
 		_node.Status = value
@@ -268,6 +406,23 @@ func (_c *QuizSubmissionCreate) createSpec() (*QuizSubmission, *sqlgraph.CreateS
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(quizsubmission.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.OwnerIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   quizsubmission.OwnerTable,
+			Columns: []string{quizsubmission.OwnerColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.OwnerID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	if nodes := _c.mutation.QuizIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

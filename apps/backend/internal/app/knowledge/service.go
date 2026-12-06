@@ -1,0 +1,148 @@
+package knowledge
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path"
+	"sort"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	domain "wood-learn/backend/internal/module/knowledge"
+	"wood-learn/backend/internal/pkg/response"
+)
+
+type Service struct {
+	repo         domain.Repository
+	maxDocuments int
+}
+
+func NewService(repo domain.Repository, maxDocuments int) *Service {
+	return &Service{repo: repo, maxDocuments: maxDocuments}
+}
+
+func (s *Service) Upload(ctx context.Context, ownerID, name string, data []byte) (*domain.Document, error) {
+	name = strings.TrimSpace(path.Base(strings.ReplaceAll(name, "\\", "/")))
+	kind := strings.TrimPrefix(strings.ToLower(path.Ext(name)), ".")
+	switch kind {
+	case "txt", "md", "pdf", "docx":
+	default:
+		return nil, invalid("文档仅支持 TXT、Markdown、DOCX 和 PDF")
+	}
+	if len(name) > 255 || !utf8.ValidString(name) || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+		return nil, invalid("文档文件名无效或超过 255 字节")
+	}
+	if len(data) == 0 || len(data) > domain.MaxBytes {
+		return nil, invalid("文档大小必须大于 0 且不超过 10 MiB")
+	}
+	doc, err := s.repo.CreateDocument(ctx, ownerID, name, kind, data, s.maxDocuments)
+	if errors.Is(err, domain.ErrDocumentLimit) {
+		return nil, response.NewBizErrorWithDetail(response.Conflict, fmt.Sprintf("知识库最多保存 %d 篇文档，请先删除文档", s.maxDocuments))
+	}
+	return doc, err
+}
+
+func (s *Service) Document(ctx context.Context, ownerID, id string) (*domain.Document, error) {
+	doc, err := s.repo.OwnedDocument(ctx, ownerID, id)
+	if err != nil {
+		return nil, err
+	}
+	if doc == nil {
+		return nil, response.NewBizError(response.NotFound)
+	}
+	return doc, nil
+}
+
+func (s *Service) List(ctx context.Context, ownerID string, page, pageSize int) ([]domain.Document, error) {
+	if page < 1 || page > 1000000 || pageSize < 1 || pageSize > 50 {
+		return nil, invalid("page 必须介于 1 和 1000000 之间，pageSize 必须介于 1 和 50 之间")
+	}
+	return s.repo.ListDocuments(ctx, ownerID, page, pageSize)
+}
+
+func (s *Service) Delete(ctx context.Context, ownerID, id string) error {
+	err := s.repo.DeleteDocument(ctx, ownerID, id)
+	switch {
+	case errors.Is(err, domain.ErrDocumentMissing):
+		return response.NewBizError(response.NotFound)
+	case errors.Is(err, domain.ErrDocumentInUse):
+		return response.NewBizErrorWithDetail(response.Conflict, "文档正在用于出题，请等待任务结束")
+	default:
+		return err
+	}
+}
+
+func (s *Service) ReadyDocument(ctx context.Context, ownerID, id string) (*domain.Document, error) {
+	doc, err := s.Document(ctx, ownerID, id)
+	if err != nil {
+		return nil, err
+	}
+	if doc.Status != domain.Ready {
+		return nil, response.NewBizErrorWithDetail(response.Conflict, "文档尚未就绪")
+	}
+	return doc, nil
+}
+
+func References(doc *domain.Document, topic string) ([]string, *domain.Source) {
+	words := terms(topic)
+	type candidate struct {
+		text  string
+		score int
+	}
+	ranked := make([]candidate, 0, len(doc.Chunks))
+	for _, chunk := range doc.Chunks {
+		score := 0
+		for term := range terms(chunk) {
+			if words[term] {
+				score++
+			}
+		}
+		ranked = append(ranked, candidate{text: chunk, score: score})
+	}
+	sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].score > ranked[j].score })
+	chunks := make([]string, 0, min(4, len(ranked)))
+	for _, candidate := range ranked[:min(4, len(ranked))] {
+		if ranked[0].score > 0 && candidate.score == 0 {
+			break
+		}
+		chunks = append(chunks, candidate.text)
+	}
+	return chunks, &domain.Source{DocumentID: doc.ID, FileName: doc.FileName, ChunkCount: len(chunks)}
+}
+
+func terms(text string) map[string]bool {
+	result := make(map[string]bool)
+	var word strings.Builder
+	var previousHan rune
+	flush := func() {
+		if word.Len() > 0 {
+			result[word.String()] = true
+			word.Reset()
+		}
+	}
+	for _, r := range text {
+		if unicode.Is(unicode.Han, r) {
+			flush()
+			result[string(r)] = true
+			if previousHan != 0 {
+				result[string([]rune{previousHan, r})] = true
+			}
+			previousHan = r
+			continue
+		}
+		previousHan = 0
+		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+			word.WriteRune(unicode.ToLower(r))
+		} else {
+			flush()
+		}
+	}
+	flush()
+	return result
+}
+
+func invalid(message string) error {
+	return response.NewBizErrorWithDetail(response.ParamsError, message)
+}

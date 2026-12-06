@@ -9,6 +9,7 @@ import (
 	"time"
 	"wood-learn/backend/ent/quizsubmission"
 	"wood-learn/backend/ent/quiztask"
+	"wood-learn/backend/ent/user"
 	"wood-learn/backend/internal/module/quiz"
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
@@ -20,6 +21,20 @@ type QuizTaskCreate struct {
 	config
 	mutation *QuizTaskMutation
 	hooks    []Hook
+}
+
+// SetOwnerID sets the "owner_id" field.
+func (_c *QuizTaskCreate) SetOwnerID(v string) *QuizTaskCreate {
+	_c.mutation.SetOwnerID(v)
+	return _c
+}
+
+// SetNillableOwnerID sets the "owner_id" field if the given value is not nil.
+func (_c *QuizTaskCreate) SetNillableOwnerID(v *string) *QuizTaskCreate {
+	if v != nil {
+		_c.SetOwnerID(*v)
+	}
+	return _c
 }
 
 // SetRequest sets the "request" field.
@@ -119,6 +134,11 @@ func (_c *QuizTaskCreate) AddSubmissions(v ...*QuizSubmission) *QuizTaskCreate {
 	return _c.AddSubmissionIDs(ids...)
 }
 
+// SetOwner sets the "owner" edge to the User entity.
+func (_c *QuizTaskCreate) SetOwner(v *User) *QuizTaskCreate {
+	return _c.SetOwnerID(v.ID)
+}
+
 // Mutation returns the QuizTaskMutation object of the builder.
 func (_c *QuizTaskCreate) Mutation() *QuizTaskMutation {
 	return _c.mutation
@@ -178,6 +198,11 @@ func (_c *QuizTaskCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *QuizTaskCreate) check() error {
+	if v, ok := _c.mutation.OwnerID(); ok {
+		if err := quiztask.OwnerIDValidator(v); err != nil {
+			return &ValidationError{Name: "owner_id", err: fmt.Errorf(`ent: validator failed for field "QuizTask.owner_id": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.Request(); !ok {
 		return &ValidationError{Name: "request", err: errors.New(`ent: missing required field "QuizTask.request"`)}
 	}
@@ -276,6 +301,23 @@ func (_c *QuizTaskCreate) createSpec() (*QuizTask, *sqlgraph.CreateSpec) {
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.OwnerIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   quiztask.OwnerTable,
+			Columns: []string{quiztask.OwnerColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.OwnerID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

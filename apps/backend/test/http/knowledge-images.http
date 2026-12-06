@@ -1,0 +1,45 @@
+@baseUrl = http://127.0.0.1:8080
+@token = replace-with-login-token
+@documentId = 00000000-0000-4000-8000-000000000000
+@taskId = 00000000-0000-4000-8000-000000000000
+@imagePath = /api/quiz-tasks/00000000-0000-4000-8000-000000000000/images/q1
+
+### 上传 UTF-8 Markdown，预期 202；将 documentId 填到上方
+POST {{baseUrl}}/api/knowledge/documents
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=wood-learn-fixture
+
+--wood-learn-fixture
+Content-Disposition: form-data; name="file"; filename="wood-learn-fixture.md"
+Content-Type: text/markdown
+
+# 蓝桐账本
+蓝桐账本的档案编号是 J-921B。
+--wood-learn-fixture--
+
+### 查询文档直到 ready，预期 200
+GET {{baseUrl}}/api/knowledge/documents/{{documentId}}
+Authorization: Bearer {{token}}
+
+### 查询当前用户的文档列表
+GET {{baseUrl}}/api/knowledge/documents?page=1&pageSize=10
+Authorization: Bearer {{token}}
+
+### 基于文档创建出题任务并请求配图，预期 202；将 taskId 填到上方
+POST {{baseUrl}}/api/quiz-tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"topic":"蓝桐账本的档案编号","questionCount":3,"difficulty":"easy","documentId":"{{documentId}}","generateImages":true}
+
+### 轮询测验，查 knowledgeSource、imageUrl 或 imageNotices
+GET {{baseUrl}}/api/quiz-tasks/{{taskId}}
+Authorization: Bearer {{token}}
+
+### 将 question.imageUrl 填入 imagePath；成功时返回图片字节
+GET {{baseUrl}}{{imagePath}}
+Authorization: Bearer {{token}}
+
+### 删除上方示例流程上传的测试文档，预期 200
+DELETE {{baseUrl}}/api/knowledge/documents/{{documentId}}
+Authorization: Bearer {{token}}
