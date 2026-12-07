@@ -31,6 +31,7 @@ import (
 	"wood-learn/backend/internal/infra/quizai"
 	"wood-learn/backend/internal/infra/quizimage"
 	"wood-learn/backend/internal/infra/quizstore"
+	"wood-learn/backend/internal/infra/semantic"
 	"wood-learn/backend/internal/infra/tavily"
 	"wood-learn/backend/internal/infra/wechat"
 	"wood-learn/backend/internal/pkg/logger"
@@ -87,7 +88,18 @@ func run(ctx context.Context, configPath string) error {
 			lookup = tavily.New(cfg.Tavily)
 		}
 		model := quizai.New(ctx, cfg.LLM, lookup, cfg.Tavily.Timeout)
-		knowledge := knowledgeapp.NewService(store, cfg.Knowledge.MaxDocuments)
+		knowledgeLog := logger.Module(log, "knowledge", "job")
+		var index knowledgeapp.SemanticIndex
+		var retrievalTimeout time.Duration
+		if cfg.RAG.Enabled {
+			index = semantic.New(cfg.RAG)
+			if cfg.RAG.Embedding.APIKey != "" {
+				retrievalTimeout = cfg.RAG.Timeout
+			} else {
+				knowledgeLog.Warn("embedding key missing, using keyword retrieval", "event", "knowledge.embedding_key_missing")
+			}
+		}
+		knowledge := knowledgeapp.NewService(store, cfg.Knowledge.MaxDocuments, index, retrievalTimeout, knowledgeLog)
 		parser := document.Parser{PDFCommand: cfg.Knowledge.PDFCommand}
 		documentWorker := knowledgeapp.NewWorker(store, parser, cfg.Knowledge.Timeout, logger.Module(log, "knowledge", "job"))
 

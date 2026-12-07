@@ -24,7 +24,10 @@ func (h *Handler) RegisterRoutes(api *echo.Group) {
 	api.POST("/auth/wechat/login", h.login, middleware.BodyLimit(4096))
 	require := auth.Require(h.service)
 	api.GET("/me", h.profile, require)
-	api.PATCH("/me", h.updateProfile, require, middleware.BodyLimit(8192))
+	profileLimit := middleware.BodyLimit(8192)
+	api.PATCH("/me", h.updateProfile, require, profileLimit)
+	// wx.request does not expose PATCH. Keep the same validation and partial-update semantics.
+	api.POST("/me", h.updateProfile, require, profileLimit)
 }
 
 func (h *Handler) login(c *echo.Context) error {

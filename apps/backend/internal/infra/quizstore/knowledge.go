@@ -75,7 +75,7 @@ func (s *Store) ListDocuments(ctx context.Context, ownerID string, page, pageSiz
 	return result, nil
 }
 
-func (s *Store) DeleteDocument(ctx context.Context, ownerID, id string) error {
+func (s *Store) DeleteDocument(ctx context.Context, ownerID, id string, cleanup func(context.Context) error) error {
 	tx, err := s.client.Tx(ctx)
 	if err != nil {
 		return err
@@ -104,6 +104,11 @@ func (s *Store) DeleteDocument(ctx context.Context, ownerID, id string) error {
 	}
 	if active {
 		return knowledge.ErrDocumentInUse
+	}
+	if cleanup != nil {
+		if err := cleanup(ctx); err != nil {
+			return err
+		}
 	}
 	if err := tx.KnowledgeDocument.DeleteOneID(id).Where(knowledgedocument.OwnerIDEQ(ownerID)).Exec(ctx); err != nil {
 		return err

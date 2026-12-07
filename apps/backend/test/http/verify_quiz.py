@@ -343,14 +343,15 @@ def verify(binary, dsn, model_config):
         assert again.request("/api/me", 200)[0]["data"]["totalXp"] == 0
         nickname = "学" * 100
         avatar_url = "https://example.org/user-avatar.png"
-        anonymous.request("/api/me", 401, payload={"nickname": nickname}, code=40100, method="PATCH")
-        for patch in ({}, {"nickname": nickname + "超"}, {"avatarUrl": "javascript:alert(1)"}):
-            client.request("/api/me", 400, payload=patch, code=40000, method="PATCH")
+        for method in ("PATCH", "POST"):
+            anonymous.request("/api/me", 401, payload={"nickname": nickname}, code=40100, method=method)
+            for patch in ({}, {"nickname": nickname + "超"}, {"avatarUrl": "javascript:alert(1)"}):
+                client.request("/api/me", 400, payload=patch, code=40000, method=method)
         updated = client.request("/api/me", 200, payload={
             "nickname": nickname, "avatarUrl": avatar_url,
         }, method="PATCH")[0]["data"]
         assert updated["nickname"] == nickname and updated["avatarUrl"] == avatar_url
-        cleared = client.request("/api/me", 200, payload={"avatarUrl": ""}, method="PATCH")[0]["data"]
+        cleared = client.request("/api/me", 200, payload={"avatarUrl": ""}, method="POST")[0]["data"]
         assert cleared["avatarUrl"] == "" and cleared["nickname"] == nickname
         updated = client.request("/api/me", 200, payload={"avatarUrl": avatar_url}, method="PATCH")[0]["data"]
         assert updated["nickname"] == nickname and updated["avatarUrl"] == avatar_url

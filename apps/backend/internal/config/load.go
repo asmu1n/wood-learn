@@ -2,27 +2,31 @@ package config
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/spf13/viper"
+	"github.com/subosito/gotenv"
 	"go.yaml.in/yaml/v3"
 )
 
 var envReference = regexp.MustCompile(`^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$`)
 
 var sensitiveFields = map[string]struct{}{
-	"database.dsn":         {},
-	"llm.api_key":          {},
-	"wechat.app_secret":    {},
-	"tavily.api_key":       {},
-	"images.api_key":       {},
-	"r2.access_key_id":     {},
-	"r2.secret_access_key": {},
+	"database.dsn":          {},
+	"llm.api_key":           {},
+	"wechat.app_secret":     {},
+	"tavily.api_key":        {},
+	"images.api_key":        {},
+	"rag.embedding.api_key": {},
+	"r2.access_key_id":      {},
+	"r2.secret_access_key":  {},
 }
 
 type envReferences map[string]string
@@ -49,7 +53,13 @@ func Load(path string) (Config, error) {
 	if err := v.ReadConfig(bytes.NewReader(content)); err != nil {
 		return Config{}, fmt.Errorf("decode config: YAML must use string keys without duplicates")
 	}
-	refs, err := bindEnvironment(v)
+	envPath := filepath.Join(filepath.Dir(path), ".env")
+	localEnv, err := gotenv.Read(envPath)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		// The parser can include the original line, which may contain a secret.
+		return Config{}, fmt.Errorf("read %s: file is unreadable or has invalid .env syntax", envPath)
+	}
+	refs, err := bindEnvironment(v, localEnv)
 	if err != nil {
 		return Config{}, err
 	}
@@ -79,7 +89,7 @@ func singleYAMLDocument(content []byte) error {
 	return nil
 }
 
-func bindEnvironment(v *viper.Viper) (envReferences, error) {
+func bindEnvironment(v *viper.Viper, localEnv gotenv.Env) (envReferences, error) {
 	refs := make(envReferences)
 	for field := range sensitiveFields {
 		if raw := v.Get(field); raw != nil {
@@ -106,13 +116,15 @@ func bindEnvironment(v *viper.Viper) (envReferences, error) {
 		if err := v.BindEnv(field, name); err != nil {
 			return nil, fmt.Errorf("bind %s: %w", refs.describe(field), err)
 		}
-		if _, set := os.LookupEnv(name); !set {
-			if !sensitive {
-				return nil, fmt.Errorf("%s references an unset environment variable", refs.describe(field))
-			}
-			// Viper otherwise falls back to the unresolved placeholder in YAML.
-			v.Set(field, "")
+		if _, set := os.LookupEnv(name); set {
+			continue
 		}
+		value, set := localEnv[name]
+		if !set && !sensitive {
+			return nil, fmt.Errorf("%s references an unset environment variable", refs.describe(field))
+		}
+		// Resolve only explicit YAML references and avoid modifying process-wide env.
+		v.Set(field, value)
 	}
 	return refs, nil
 }

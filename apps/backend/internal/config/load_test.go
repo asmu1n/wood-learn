@@ -80,6 +80,54 @@ func TestLoadValidatesResolvedCredentials(t *testing.T) {
 	}
 }
 
+func TestLoadUsesDotEnvOnlyForReferencedVariables(t *testing.T) {
+	for _, name := range []string{"WOOD_TEST_DATABASE_DSN", "WOOD_TEST_MODEL_KEY", "WOOD_TEST_DOTENV_ADDR", "WOOD_TEST_DOTENV_UNUSED"} {
+		t.Setenv(name, "")
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	yaml := strings.Replace(baseTestConfig, "127.0.0.1:8080", "${WOOD_TEST_DOTENV_ADDR}", 1)
+	path := writeConfig(t, yaml)
+	dotenv := filepath.Join(filepath.Dir(path), ".env")
+	if err := os.WriteFile(dotenv, []byte("WOOD_TEST_DATABASE_DSN='dev:p#q$R@(localhost)/learn'\nWOOD_TEST_MODEL_KEY=local-model\nWOOD_TEST_DOTENV_ADDR=127.0.0.1:9090\nWOOD_TEST_DOTENV_UNUSED=ignored\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Database.DSN != "dev:p#q$R@(localhost)/learn" || cfg.LLM.APIKey != "local-model" || cfg.HTTP.Address != "127.0.0.1:9090" {
+		t.Fatal(".env values did not resolve through the YAML references")
+	}
+	if _, set := os.LookupEnv("WOOD_TEST_DOTENV_ADDR"); set {
+		t.Fatal(".env values leaked into the process environment")
+	}
+
+	t.Setenv("WOOD_TEST_DOTENV_ADDR", "127.0.0.1:9191")
+	t.Setenv("WOOD_TEST_DATABASE_DSN", "")
+	t.Setenv("WOOD_TEST_MODEL_KEY", "")
+	cfg, err = Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.HTTP.Address != "127.0.0.1:9191" || cfg.Database.DSN != "" || cfg.LLM.APIKey != "" {
+		t.Fatal("process environment did not override .env")
+	}
+}
+
+func TestLoadDoesNotExposeInvalidDotEnvContents(t *testing.T) {
+	path := writeConfig(t, baseTestConfig)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), ".env"), []byte("INVALID LINE fixture-private-content\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Load(path)
+	if err == nil || !strings.Contains(err.Error(), "invalid .env syntax") || strings.Contains(err.Error(), "fixture-private-content") {
+		t.Fatalf("unexpected .env error: %v", err)
+	}
+}
+
 func TestLoadLoggingConfig(t *testing.T) {
 	t.Setenv("WOOD_TEST_LOG_LEVEL", " WARN ")
 	t.Setenv("WOOD_TEST_DATABASE_DSN", "")
@@ -96,6 +144,37 @@ func TestLoadLoggingConfig(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "app."+field) {
 			t.Fatalf("expected validation of %s, got %v", field, err)
 		}
+	}
+}
+
+func TestLoadWeChatAppIDWithoutSecretInHealthMode(t *testing.T) {
+	t.Setenv("WOOD_TEST_DATABASE_DSN", "")
+	t.Setenv("WOOD_TEST_MODEL_KEY", "")
+	t.Setenv("WOOD_TEST_WECHAT_SECRET", "")
+	path := writeConfig(t, baseTestConfig+`
+wechat:
+  app_id: fixture-app
+  app_secret: "${WOOD_TEST_WECHAT_SECRET}"
+  code_to_session_url: "https://api.weixin.qq.com/sns/jscode2session"
+  timeout: 10s
+  session_ttl: 720h
+`)
+	cfg, err := Load(path)
+	if err != nil || cfg.WeChat.AppID != "fixture-app" || cfg.WeChat.AppSecret != "" {
+		t.Fatalf("expected health-only config with AppID and no secret, got error %v", err)
+	}
+
+	t.Setenv("WOOD_TEST_DATABASE_DSN", "fixture-dsn")
+	t.Setenv("WOOD_TEST_MODEL_KEY", "fixture-model-key")
+	_, err = Load(path)
+	if err == nil || !strings.Contains(err.Error(), "wechat.app_secret (${WOOD_TEST_WECHAT_SECRET})") {
+		t.Fatalf("expected missing AppSecret for quiz service, got %v", err)
+	}
+
+	t.Setenv("WOOD_TEST_WECHAT_SECRET", "fixture-wechat-secret")
+	cfg, err = Load(path)
+	if err != nil || cfg.WeChat.AppSecret != "fixture-wechat-secret" {
+		t.Fatalf("expected AppSecret to be injected, got error %v", err)
 	}
 }
 

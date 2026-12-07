@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"path"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -15,12 +17,26 @@ import (
 )
 
 type Service struct {
-	repo         domain.Repository
-	maxDocuments int
+	repo             domain.Repository
+	maxDocuments     int
+	semantic         SemanticIndex
+	retrievalTimeout time.Duration
+	log              *slog.Logger
 }
 
-func NewService(repo domain.Repository, maxDocuments int) *Service {
-	return &Service{repo: repo, maxDocuments: maxDocuments}
+const referenceLimit = 4
+
+type SemanticIndex interface {
+	Search(ctx context.Context, ownerID, documentID, query string, chunks []string, limit int) ([]int, error)
+	Delete(ctx context.Context, ownerID, documentID string) error
+}
+
+func NewService(repo domain.Repository, maxDocuments int, semantic SemanticIndex, timeout time.Duration, log *slog.Logger) *Service {
+	return &Service{repo: repo, maxDocuments: maxDocuments, semantic: semantic, retrievalTimeout: timeout, log: log}
+}
+
+func (s *Service) RetrievalTimeout() time.Duration {
+	return s.retrievalTimeout
 }
 
 func (s *Service) Upload(ctx context.Context, ownerID, name string, data []byte) (*domain.Document, error) {
@@ -63,7 +79,19 @@ func (s *Service) List(ctx context.Context, ownerID string, page, pageSize int) 
 }
 
 func (s *Service) Delete(ctx context.Context, ownerID, id string) error {
-	err := s.repo.DeleteDocument(ctx, ownerID, id)
+	var cleanup func(context.Context) error
+	if s.semantic != nil {
+		cleanup = func(ctx context.Context) error {
+			ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			defer cancel()
+			if err := s.semantic.Delete(ctx, ownerID, id); err != nil {
+				s.log.WarnContext(ctx, "document index deletion failed", "event", "knowledge.index_delete_failed", "error", err)
+				return response.NewBizErrorWithDetail(response.Unavailable, "文档索引暂不可用，请稍后重试删除")
+			}
+			return nil
+		}
+	}
+	err := s.repo.DeleteDocument(ctx, ownerID, id, cleanup)
 	switch {
 	case errors.Is(err, domain.ErrDocumentMissing):
 		return response.NewBizError(response.NotFound)
@@ -85,7 +113,27 @@ func (s *Service) ReadyDocument(ctx context.Context, ownerID, id string) (*domai
 	return doc, nil
 }
 
-func References(doc *domain.Document, topic string) ([]string, *domain.Source) {
+func (s *Service) References(ctx context.Context, ownerID string, doc *domain.Document, topic string) ([]string, *domain.Source) {
+	if s.retrievalTimeout > 0 {
+		searchCtx, cancel := context.WithTimeout(ctx, s.retrievalTimeout)
+		positions, err := s.semantic.Search(searchCtx, ownerID, doc.ID, topic, doc.Chunks, referenceLimit)
+		cancel()
+		if err == nil {
+			chunks := make([]string, 0, len(positions))
+			for _, position := range positions {
+				chunks = append(chunks, doc.Chunks[position])
+			}
+			s.log.InfoContext(ctx, "retrieved semantic document references", "event", "knowledge.semantic_retrieved", "chunk_count", len(chunks))
+			return chunks, &domain.Source{DocumentID: doc.ID, FileName: doc.FileName, ChunkCount: len(chunks)}
+		}
+		if ctx.Err() == nil {
+			s.log.WarnContext(ctx, "semantic retrieval fell back to keyword ranking", "event", "knowledge.semantic_fallback", "error", err)
+		}
+	}
+	return keywordReferences(doc, topic)
+}
+
+func keywordReferences(doc *domain.Document, topic string) ([]string, *domain.Source) {
 	words := terms(topic)
 	type candidate struct {
 		text  string
@@ -102,8 +150,8 @@ func References(doc *domain.Document, topic string) ([]string, *domain.Source) {
 		ranked = append(ranked, candidate{text: chunk, score: score})
 	}
 	sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].score > ranked[j].score })
-	chunks := make([]string, 0, min(4, len(ranked)))
-	for _, candidate := range ranked[:min(4, len(ranked))] {
+	chunks := make([]string, 0, min(referenceLimit, len(ranked)))
+	for _, candidate := range ranked[:min(referenceLimit, len(ranked))] {
 		if ranked[0].score > 0 && candidate.score == 0 {
 			break
 		}

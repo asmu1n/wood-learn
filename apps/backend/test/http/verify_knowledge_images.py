@@ -82,7 +82,7 @@ class Fixtures(FixtureProviders):
             self.send_error(401)
             return
         request = self.read_request()
-        assert request["model"] == "qwen-image-2.0"
+        assert request["model"] == "qwen-image-3.0"
         assert request["parameters"] == {"size": "1024*1024", "n": 1, "watermark": False}
         prompt = request["input"]["messages"][0]["content"][0]["text"]
         assert "J-921B" not in prompt
@@ -243,7 +243,7 @@ def server(binary, dsn, config, *, enable_images=True):
         "WECHAT_APP_SECRET": "fixture-wechat-secret",
         "SILICONFLOW_API_KEY": "fixture-key",
         "TAVILY_API_KEY": "",
-        "DASHSCOPE_IMAGE_API_KEY": "image-fixture-key" if enable_images else "",
+        "DASHSCOPE_API_KEY": "image-fixture-key" if enable_images else "",
         "APP_R2_ACCESS_KEY_ID": "fixture-r2-id",
         "APP_R2_SECRET_ACCESS_KEY": "fixture-r2-key",
     }
@@ -438,9 +438,9 @@ knowledge:
   pdf_command: {json.dumps(args.pdf_command)}
 images:
   enabled: true
-  api_key: "${{DASHSCOPE_IMAGE_API_KEY}}"
+  api_key: "${{DASHSCOPE_API_KEY}}"
   endpoint: "{url}/dashscope/generation"
-  model: qwen-image-2.0
+  model: qwen-image-3.0
   size: "1024*1024"
   timeout: 5s
   concurrency: 2

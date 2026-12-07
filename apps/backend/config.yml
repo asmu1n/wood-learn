@@ -17,7 +17,7 @@ llm:
   api_key: "${SILICONFLOW_API_KEY}"
 
 wechat:
-  app_id: ""
+  app_id: "wxdd9f434e1b877025"
   app_secret: "${WECHAT_APP_SECRET}"
   code_to_session_url: "https://api.weixin.qq.com/sns/jscode2session"
   timeout: 10s
@@ -34,11 +34,21 @@ knowledge:
   parse_timeout: 15s
   pdf_command: pdftotext
 
+rag:
+  enabled: true
+  chroma_url: "http://127.0.0.1:8000"
+  timeout: 60s
+  embedding:
+    base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    model: "text-embedding-v4"
+    dimensions: 1024
+    api_key: "${DASHSCOPE_API_KEY}"
+
 images:
   enabled: true
   endpoint: "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
-  model: "qwen-image-2.0"
-  api_key: "${DASHSCOPE_IMAGE_API_KEY}"
+  model: "qwen-image-3.0"
+  api_key: "${DASHSCOPE_API_KEY}"
   size: "1024*1024"
   timeout: 60s
   concurrency: 3
@@ -47,9 +57,9 @@ images:
 
 r2:
   account_id: ""
-  bucket: ""
+  bucket: "cloundfile"
   access_key_id: "${APP_R2_ACCESS_KEY_ID}"
   secret_access_key: "${APP_R2_SECRET_ACCESS_KEY}"
-  endpoint: ""
+  endpoint: "https://51ce6b303efe76db77199b02de31c1f1.r2.cloudflarestorage.com"
   key_prefix: ""
   timeout: 60s

@@ -15,6 +15,7 @@ type Config struct {
 		Address string `mapstructure:"address"`
 	} `mapstructure:"http"`
 	Knowledge Knowledge `mapstructure:"knowledge"`
+	RAG       RAG       `mapstructure:"rag"`
 	Images    Images    `mapstructure:"images"`
 	R2        R2        `mapstructure:"r2"`
 	Tavily    Tavily    `mapstructure:"tavily"`
@@ -62,6 +63,34 @@ type Knowledge struct {
 	MaxDocuments int           `mapstructure:"max_documents_per_user"`
 	Timeout      time.Duration `mapstructure:"parse_timeout"`
 	PDFCommand   string        `mapstructure:"pdf_command"`
+}
+
+type RAG struct {
+	Enabled   bool          `mapstructure:"enabled"`
+	ChromaURL string        `mapstructure:"chroma_url"`
+	Timeout   time.Duration `mapstructure:"timeout"`
+	Embedding struct {
+		BaseURL    string `mapstructure:"base_url"`
+		Model      string `mapstructure:"model"`
+		Dimensions int    `mapstructure:"dimensions"`
+		APIKey     string `mapstructure:"api_key"`
+	} `mapstructure:"embedding"`
+}
+
+func (cfg RAG) validate() error {
+	if !cfg.Enabled {
+		return nil
+	}
+	if cfg.Timeout <= 0 || cfg.Timeout > 2*time.Minute {
+		return fmt.Errorf("rag.timeout must be positive and at most 2m")
+	}
+	if strings.TrimSpace(cfg.Embedding.Model) == "" || cfg.Embedding.Dimensions < 1 || cfg.Embedding.Dimensions > 4096 {
+		return fmt.Errorf("rag.embedding requires a model and dimensions between 1 and 4096")
+	}
+	if err := validateEndpoint("rag.embedding.base_url", cfg.Embedding.BaseURL); err != nil {
+		return err
+	}
+	return validateEndpoint("rag.chroma_url", cfg.ChromaURL)
 }
 
 type Images struct {
@@ -134,6 +163,9 @@ func (cfg *Config) validate(refs envReferences) error {
 	if cfg.Knowledge.MaxDocuments < 1 {
 		return fmt.Errorf("knowledge.max_documents_per_user must be positive")
 	}
+	if err := cfg.RAG.validate(); err != nil {
+		return err
+	}
 	if err := cfg.Images.validate(); err != nil {
 		return err
 	}
@@ -152,16 +184,13 @@ func (cfg *Config) validate(refs envReferences) error {
 			return err
 		}
 	}
-	if err := cfg.WeChat.validate(refs); err != nil {
-		return err
-	}
 	if cfg.Database.DSN == "" && cfg.LLM.APIKey != "" {
 		return fmt.Errorf("%s is required when %s is set", refs.describe("database.dsn"), refs.describe("llm.api_key"))
 	}
 	if cfg.Database.DSN != "" && cfg.LLM.APIKey == "" {
 		return fmt.Errorf("%s is required when %s is set", refs.describe("llm.api_key"), refs.describe("database.dsn"))
 	}
-	return nil
+	return cfg.WeChat.validate(refs, cfg.Database.DSN == "")
 }
 
 func (cfg LLM) validate() error {
@@ -208,8 +237,8 @@ func (cfg Images) validate() error {
 	return validateEndpoint("images.endpoint", cfg.Endpoint)
 }
 
-func (cfg WeChat) validate(refs envReferences) error {
-	if cfg.AppID == "" && cfg.AppSecret == "" {
+func (cfg WeChat) validate(refs envReferences, healthOnly bool) error {
+	if cfg.AppSecret == "" && (cfg.AppID == "" || healthOnly) {
 		return nil
 	}
 	if cfg.AppID == "" || cfg.AppSecret == "" {

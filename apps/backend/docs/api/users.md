@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `POST /api/auth/wechat/login` | `200` | 输入 `{"code":"wx.login() 返回的一次性凭证"}`，取得 `userId`、`token`、`expiresAt` |
 | `GET /api/me` | `200` | `id`、`nickname`、`avatarUrl`、`totalXp`、`submissionCount`、`correctCount`、`questionCount`、`averageAccuracy` |
-| `PATCH /api/me` | `200` | 修改当前用户的 `nickname` 和/或 `avatarUrl`，返回完整档案 |
+| `PATCH /api/me` 或 `POST /api/me` | `200` | 修改当前用户的 `nickname` 和/或 `avatarUrl`，返回完整档案。小程序使用 `POST`。 |
 | `GET /api/me/submissions?page=1&pageSize=10` | `200` | `items`、`total`、`page`、`pageSize`；默认每页 10 条，最多 50 条 |
 | `GET /api/me/submissions/{submissionId}` | `200` | 原始 `topic`、含题干和选项的 `quiz`、含逐题结果与反馈的 `report`，有耗时时返回 `averageDurationMs` |
 | `GET /api/submissions/{submissionId}/report` | `200` | 对应作答的评分、逐题结果和复盘状态 |

@@ -29,11 +29,13 @@
 }
 ```
 
-在原有 `POST /api/quiz-tasks` 请求中选择 `documentId`。服务按主题对该文档片段进行词项匹配，优先使用相关度最高的至多四段；没有词项匹配时使用文档开头。Genkit 将选中的片段作为参考资料交给配置的模型。若同时启用联网出题，私有片段优先用于生成题目，Tavily 只接收请求中的主题或 URL。完成后，`result.knowledgeSource` 返回 `documentId`、`fileName` 和实际使用的 `chunkCount`。
+在原有 `POST /api/quiz-tasks` 请求中选择 `documentId`。配置语义检索后，服务用百炼生成主题向量，由 Chroma 在当前用户的指定文档中查找最相关的至多四段。新旧文档在首次引用时建立索引，`ready` 表示解析完成。缺少 Embedding 密钥或语义检索失败时，使用词项匹配；没有词项匹配时使用文档开头。Genkit 将选中的片段作为参考资料交给配置的模型。若同时启用联网出题，私有片段优先用于生成题目，Tavily 只接收请求中的主题或 URL。完成后，`result.knowledgeSource` 返回 `documentId`、`fileName` 和实际使用的 `chunkCount`。
+
+启用语义检索时，删除文档同时清理向量索引。Chroma 暂不可用时返回 `503 / 50300`，文档仍保留，可以在服务恢复后重试。
 
 ## 可选配图
 
-`generateImages` 省略时为 `false`。启用后，服务将已生成的题干和知识点用于 DashScope 生成图片，将成功结果保存为 R2 私有对象。已配图的题目返回 `imageUrl`，客户端须携带 Bearer 令牌访问该后端地址。接口成功时返回图片字节和对应的 `Content-Type`。用户无法通过该地址访问他人的图片。
+`generateImages` 省略时为 `false`。启用后，服务将已生成的题干和知识点交给百炼 `qwen-image-3.0` 生成图片，将成功结果保存为 R2 私有对象。已配图的题目返回 `imageUrl`，客户端须携带 Bearer 令牌访问该后端地址。接口成功时返回图片字节和对应的 `Content-Type`。用户无法通过该地址访问他人的图片。
 
 配图默认每个用户每天 20 次，以 UTC 自然日计。服务在请求上游之前为任务预留额度，同一个任务重跑沿用已预留的额度。上游或存储失败仍计入预留，以覆盖可能已提交的生成请求。
 

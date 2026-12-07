@@ -53,6 +53,9 @@ func (w *Worker) Run(ctx context.Context) {
 
 func (w *Worker) processTask(ctx context.Context) (bool, error) {
 	lease := w.timeout + 30*time.Second
+	if w.knowledge != nil {
+		lease += w.knowledge.RetrievalTimeout()
+	}
 	if w.images != nil {
 		lease += w.images.timeout
 	}
@@ -60,12 +63,12 @@ func (w *Worker) processTask(ctx context.Context) (bool, error) {
 	if err != nil || task == nil {
 		return false, err
 	}
-	modelCtx, cancel := context.WithTimeout(ctx, w.timeout)
-	defer cancel()
 	var references []string
 	var source *knowledgedomain.Source
 	if task.Request.DocumentID != "" {
-		doc, err := w.knowledge.ReadyDocument(modelCtx, task.OwnerID, task.Request.DocumentID)
+		loadCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		doc, err := w.knowledge.ReadyDocument(loadCtx, task.OwnerID, task.Request.DocumentID)
+		cancel()
 		if err != nil {
 			if ctx.Err() != nil {
 				return false, ctx.Err()
@@ -74,8 +77,13 @@ func (w *Worker) processTask(ctx context.Context) (bool, error) {
 			task.Error = "文档参考资料暂不可用"
 			return w.finishTask(ctx, task)
 		}
-		references, source = knowledgeapp.References(doc, task.Request.Topic)
+		references, source = w.knowledge.References(ctx, task.OwnerID, doc, task.Request.Topic)
 	}
+	if ctx.Err() != nil {
+		return false, ctx.Err()
+	}
+	modelCtx, cancel := context.WithTimeout(ctx, w.timeout)
+	defer cancel()
 	generated, err := w.model.GenerateQuiz(modelCtx, task.Request, references)
 	if err == nil {
 		err = modelCtx.Err()
