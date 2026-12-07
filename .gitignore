@@ -40,3 +40,6 @@ Thumbs.db
 Desktop.ini
 .vscode/
 .idea/
+
+# WeChat DevTools local overrides
+/apps/frontend/project.private.config.json
