@@ -18,3 +18,9 @@ type Repository interface {
 	ClaimSubmission(context.Context, time.Duration) (*Submission, error)
 	FinishSubmission(context.Context, Submission) error
 }
+
+type ImageGrants interface {
+	FindImageGrant(ctx context.Context, taskID string) (*ImageGrant, error)
+	UsedImageGrants(ctx context.Context, ownerID, day string) (int, error)
+	CreateImageGrant(ctx context.Context, grant ImageGrant) error
+}

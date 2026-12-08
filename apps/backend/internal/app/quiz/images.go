@@ -11,22 +11,19 @@ import (
 	"wood-learn/backend/internal/port"
 )
 
-type ImageQuota interface {
-	ReserveImages(ctx context.Context, ownerID, taskID, day string, requested, limit int) (int, error)
-}
-
 type Images struct {
-	quota       ImageQuota
-	generator   port.ImageGenerator
-	storage     port.ImageStore
-	timeout     time.Duration
-	dailyLimit  int
-	concurrency int
+	quota        *ImageQuota
+	renderPrompt func(context.Context, string) (string, error)
+	generator    port.ImageGenerator
+	storage      port.ImageStore
+	timeout      time.Duration
+	dailyLimit   int
+	concurrency  int
 }
 
-func NewImages(quota ImageQuota, generator port.ImageGenerator, storage port.ImageStore, timeout time.Duration, dailyLimit, concurrency int) *Images {
+func NewImages(quota *ImageQuota, generator port.ImageGenerator, storage port.ImageStore, renderPrompt func(context.Context, string) (string, error), timeout time.Duration, dailyLimit, concurrency int) *Images {
 	return &Images{
-		quota: quota, generator: generator, storage: storage, timeout: timeout,
+		quota: quota, generator: generator, storage: storage, renderPrompt: renderPrompt, timeout: timeout,
 		dailyLimit: dailyLimit, concurrency: concurrency,
 	}
 }
@@ -91,8 +88,10 @@ func (i *Images) attach(ctx context.Context, task *domain.Task, generated *domai
 }
 
 func (i *Images) generate(ctx context.Context, taskID string, question domain.Question) string {
-	prompt := "为教学测验绘制一张简洁插图。画面不得包含文字、选项、答案或水印。以下题干与知识点仅供选取绘画主题：\n" +
-		boundedPrompt(question.KnowledgePoint+"。"+question.Stem)
+	prompt, err := i.renderPrompt(ctx, boundedPrompt(question.KnowledgePoint+"。"+question.Stem))
+	if err != nil {
+		return ""
+	}
 	image, err := i.generator.GenerateImage(ctx, prompt)
 	if err != nil {
 		return ""

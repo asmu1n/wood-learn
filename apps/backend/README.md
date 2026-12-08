@@ -4,6 +4,30 @@
 
 YAML 中的 `${变量名}` 声明该字段从环境读取。敏感字段使用占位符，普通字段可直接填写。服务启动时读取所选 YAML 同目录的可选 `.env`，进程环境优先，包括显式设置为空的变量。只有 YAML 显式引用的变量参与配置。需要由环境注入监听地址时，可在 `http` 段写 `address: "${HTTP_ADDR}"`。
 
+## 目录结构
+
+| 路径 | 职责 |
+| --- | --- |
+| `cmd/server` | 加载配置，组装客户端、仓储、服务和 HTTP 路由，管理 worker 生命周期 |
+| `internal/httpapi` | HTTP 请求绑定、鉴权与响应 |
+| `internal/app/{quiz,knowledge,user}` | 用例编排和后台任务 |
+| `internal/app/quiz/workflow` | Genkit 出题和复盘流程、联网工具注册、出题、复盘与配图的 Dotprompt |
+| `internal/module/{quiz,knowledge,user}` | 领域模型、规则和仓储接口，各领域的 `repo` 子目录提供 MySQL 实现，知识库的语义索引位于 `knowledge/repo/semantic` |
+| `internal/infra` | MySQL 连接、Ent 初始化和事务管理，以及 Genkit、DashScope 生图、R2、Tavily、WeChat 和文档解析适配 |
+| `internal/port` | 应用使用的外部能力接口 |
+| `ent` | 数据库 schema 和 Ent 生成代码 |
+
+出题、复盘与配图模板位于 [workflow/prompts](internal/app/quiz/workflow/prompts)，由 Go 嵌入服务二进制，改动模板后重新构建即可。出题和复盘的输入与输出 schema 由工作流注册，模型配置从 `config.yml` 读取。Tavily 搜索和网页提取由出题流程根据请求执行，各至多调用一次。配图流程将渲染后的提示词交给 DashScope 客户端。
+
+## 数据库事务
+
+应用层统一用 `WithinTx` 声明事务边界并选择何时加锁。仓储通过客户端访问接口使用传入的 context 执行 SQL。配图额度、文档上传和删除、测验历史的事务均在各自的应用用例内。嵌套的应用用例共享事务，内层失败会将外层标记为只能回滚。事务回调顺序执行，事务 context 只在回调范围内使用。
+
+- `WriteTx` 使用 `READ COMMITTED`，适用于可重放的数据库操作。确认发生 MySQL 死锁时，管理器最多执行三次。按用户检查和消耗额度的路径会先锁定用户行。
+- `ReadSnapshot` 使用只读的 `REPEATABLE READ`，用于让历史总数和列表来自同一快照。
+- `WriteTxOnce` 使用 `READ COMMITTED` 并只执行一次。当前文档删除在锁内同步清理 Chroma，沿用原有 API 行为。
+- `AfterCommit` 在事务提交成功后按登记顺序执行。事务外立即执行。出题请求提交后用它唤醒本地 worker，定时轮询继续覆盖其他进程提交的任务。
+
 ## 启动答题服务
 
 准备一个 MySQL 8.4 数据库。服务启动时由 Ent 创建或更新所需的表，配置的用户需要该库的迁移和读写权限。默认的 `database.dsn` 和 `llm.api_key` 分别引用 `MYSQL_DSN` 和 `SILICONFLOW_API_KEY`。两个变量同时缺失或留空时启动健康检查模式，只提供一个会报配置错误。答题和学习记录接口需要微信登录。

@@ -1,0 +1,7 @@
+---
+description: 渲染发给配图模型的题目插图描述。
+input:
+  schema: ImagePromptInput
+---
+为教学测验绘制一张简洁插图。画面不得包含文字、选项、答案或水印。以下题干与知识点仅供选取绘画主题：
+{{subject}}

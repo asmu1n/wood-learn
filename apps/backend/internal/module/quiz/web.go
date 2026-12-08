@@ -14,17 +14,6 @@ var (
 	sharedIPv4   = netip.MustParsePrefix("100.64.0.0/10")
 )
 
-type Source struct {
-	URL   string `json:"url"`
-	Title string `json:"title,omitempty"`
-	Kind  string `json:"kind"`
-}
-
-type Notice struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
-}
-
 // NormalizeSourceURL keeps only links suitable for public web references.
 func NormalizeSourceURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)

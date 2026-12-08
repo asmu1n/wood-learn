@@ -21,10 +21,18 @@ type Worker struct {
 	log       *slog.Logger
 	knowledge *knowledgeapp.Service
 	images    *Images
+	wake      chan struct{}
 }
 
 func NewWorker(repo domain.Repository, model port.QuizAI, knowledge *knowledgeapp.Service, images *Images, timeout time.Duration, log *slog.Logger) *Worker {
-	return &Worker{repo: repo, model: model, knowledge: knowledge, images: images, timeout: timeout, log: log}
+	return &Worker{repo: repo, model: model, knowledge: knowledge, images: images, timeout: timeout, log: log, wake: make(chan struct{}, 1)}
+}
+
+func (w *Worker) Wake(context.Context) {
+	select {
+	case w.wake <- struct{}{}:
+	default:
+	}
 }
 
 func (w *Worker) Run(ctx context.Context) {
@@ -47,6 +55,7 @@ func (w *Worker) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+		case <-w.wake:
 		}
 	}
 }

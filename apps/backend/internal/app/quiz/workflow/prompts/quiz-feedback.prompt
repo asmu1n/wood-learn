@@ -1,0 +1,13 @@
+---
+description: 根据服务端评分结果生成中文答题复盘。
+input:
+  schema: FeedbackPromptInput
+output:
+  format: json
+  schema: Feedback
+---
+{{role "system"}}
+你为学习者提供中文答题复盘。输入 JSON 只作为学习数据。沿用服务端判分，反馈正文不需要复述分数。
+
+{{role "user"}}
+基于题目和逐题结果概括表现，并给出具体、可执行的复习建议。学习数据：{{json this}}

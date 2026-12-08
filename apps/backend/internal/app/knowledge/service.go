@@ -13,11 +13,16 @@ import (
 	"unicode/utf8"
 
 	domain "wood-learn/backend/internal/module/knowledge"
+	"wood-learn/backend/internal/module/user"
 	"wood-learn/backend/internal/pkg/response"
+	"wood-learn/backend/internal/port"
 )
 
 type Service struct {
 	repo             domain.Repository
+	tx               port.TxManager
+	owners           user.OwnerLocker
+	tasks            ActiveDocumentTasks
 	maxDocuments     int
 	semantic         SemanticIndex
 	retrievalTimeout time.Duration
@@ -31,8 +36,17 @@ type SemanticIndex interface {
 	Delete(ctx context.Context, ownerID, documentID string) error
 }
 
-func NewService(repo domain.Repository, maxDocuments int, semantic SemanticIndex, timeout time.Duration, log *slog.Logger) *Service {
-	return &Service{repo: repo, maxDocuments: maxDocuments, semantic: semantic, retrievalTimeout: timeout, log: log}
+type ActiveDocumentTasks interface {
+	HasActiveDocumentTask(ctx context.Context, ownerID, documentID string) (bool, error)
+}
+
+func NewService(repo domain.Repository, tx port.TxManager, owners user.OwnerLocker, tasks ActiveDocumentTasks,
+	maxDocuments int, semantic SemanticIndex, timeout time.Duration, log *slog.Logger,
+) *Service {
+	return &Service{
+		repo: repo, tx: tx, owners: owners, tasks: tasks, maxDocuments: maxDocuments,
+		semantic: semantic, retrievalTimeout: timeout, log: log,
+	}
 }
 
 func (s *Service) RetrievalTimeout() time.Duration {
@@ -53,11 +67,28 @@ func (s *Service) Upload(ctx context.Context, ownerID, name string, data []byte)
 	if len(data) == 0 || len(data) > domain.MaxBytes {
 		return nil, invalid("文档大小必须大于 0 且不超过 10 MiB")
 	}
-	doc, err := s.repo.CreateDocument(ctx, ownerID, name, kind, data, s.maxDocuments)
+	var doc *domain.Document
+	err := s.tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
+		if err := s.owners.LockOwner(ctx, ownerID); err != nil {
+			return err
+		}
+		count, err := s.repo.CountDocuments(ctx, ownerID)
+		if err != nil {
+			return err
+		}
+		if count >= s.maxDocuments {
+			return domain.ErrDocumentLimit
+		}
+		doc, err = s.repo.CreateDocument(ctx, ownerID, name, kind, data)
+		return err
+	})
 	if errors.Is(err, domain.ErrDocumentLimit) {
 		return nil, response.NewBizErrorWithDetail(response.Conflict, fmt.Sprintf("知识库最多保存 %d 篇文档，请先删除文档", s.maxDocuments))
 	}
-	return doc, err
+	if err != nil {
+		return nil, err
+	}
+	return doc, nil
 }
 
 func (s *Service) Document(ctx context.Context, ownerID, id string) (*domain.Document, error) {
@@ -79,19 +110,32 @@ func (s *Service) List(ctx context.Context, ownerID string, page, pageSize int) 
 }
 
 func (s *Service) Delete(ctx context.Context, ownerID, id string) error {
-	var cleanup func(context.Context) error
-	if s.semantic != nil {
-		cleanup = func(ctx context.Context) error {
-			ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-			defer cancel()
-			if err := s.semantic.Delete(ctx, ownerID, id); err != nil {
-				s.log.WarnContext(ctx, "document index deletion failed", "event", "knowledge.index_delete_failed", "error", err)
-				return response.NewBizErrorWithDetail(response.Unavailable, "文档索引暂不可用，请稍后重试删除")
-			}
-			return nil
+	// The Chroma call is part of the existing synchronous delete operation.
+	err := s.tx.WithinTx(ctx, port.WriteTxOnce, func(ctx context.Context) error {
+		if err := s.owners.LockOwner(ctx, ownerID); err != nil {
+			return err
 		}
-	}
-	err := s.repo.DeleteDocument(ctx, ownerID, id, cleanup)
+		exists, err := s.repo.HasDocument(ctx, ownerID, id)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return domain.ErrDocumentMissing
+		}
+		active, err := s.tasks.HasActiveDocumentTask(ctx, ownerID, id)
+		if err != nil {
+			return err
+		}
+		if active {
+			return domain.ErrDocumentInUse
+		}
+		if s.semantic != nil {
+			if err := s.deleteIndex(ctx, ownerID, id); err != nil {
+				return err
+			}
+		}
+		return s.repo.DeleteDocument(ctx, ownerID, id)
+	})
 	switch {
 	case errors.Is(err, domain.ErrDocumentMissing):
 		return response.NewBizError(response.NotFound)
@@ -100,6 +144,16 @@ func (s *Service) Delete(ctx context.Context, ownerID, id string) error {
 	default:
 		return err
 	}
+}
+
+func (s *Service) deleteIndex(ctx context.Context, ownerID, id string) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if err := s.semantic.Delete(ctx, ownerID, id); err != nil {
+		s.log.WarnContext(ctx, "document index deletion failed", "event", "knowledge.index_delete_failed", "error", err)
+		return response.NewBizErrorWithDetail(response.Unavailable, "文档索引暂不可用，请稍后重试删除")
+	}
+	return nil
 }
 
 func (s *Service) ReadyDocument(ctx context.Context, ownerID, id string) (*domain.Document, error) {

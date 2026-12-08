@@ -1,4 +1,4 @@
-package quizimage
+package imagegen
 
 import (
 	"bytes"

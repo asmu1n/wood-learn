@@ -14,17 +14,28 @@ import (
 
 	knowledgedomain "wood-learn/backend/internal/module/knowledge"
 	domain "wood-learn/backend/internal/module/quiz"
+	userdomain "wood-learn/backend/internal/module/user"
 	"wood-learn/backend/internal/pkg/response"
 	"wood-learn/backend/internal/port"
 )
 
-type Service struct {
-	repo    domain.Repository
-	storage port.ImageStore
+type DocumentReadiness interface {
+	RequireReadyDocument(ctx context.Context, ownerID, id string) error
 }
 
-func NewService(repo domain.Repository, storage port.ImageStore) *Service {
-	return &Service{repo: repo, storage: storage}
+type Service struct {
+	repo      domain.Repository
+	storage   port.ImageStore
+	tx        port.TxManager
+	owners    userdomain.OwnerLocker
+	documents DocumentReadiness
+	wake      func(context.Context)
+}
+
+func NewService(repo domain.Repository, storage port.ImageStore, tx port.TxManager, owners userdomain.OwnerLocker,
+	documents DocumentReadiness, wake func(context.Context),
+) *Service {
+	return &Service{repo: repo, storage: storage, tx: tx, owners: owners, documents: documents, wake: wake}
 }
 
 type PublicQuestion struct {
@@ -107,14 +118,33 @@ func (s *Service) CreateTask(ctx context.Context, ownerID string, req domain.Req
 		}
 		req.DocumentID = id.String()
 	}
-	id, err := s.repo.CreateTask(ctx, ownerID, req)
+	var id string
+	err := s.tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
+		if req.DocumentID != "" {
+			if err := s.owners.LockOwner(ctx, ownerID); err != nil {
+				return err
+			}
+			if err := s.documents.RequireReadyDocument(ctx, ownerID, req.DocumentID); err != nil {
+				return err
+			}
+		}
+		var err error
+		id, err = s.repo.CreateTask(ctx, ownerID, req)
+		if err != nil {
+			return err
+		}
+		s.tx.AfterCommit(ctx, s.wake)
+		return nil
+	})
 	switch {
 	case errors.Is(err, knowledgedomain.ErrDocumentMissing):
 		return "", response.NewBizError(response.NotFound)
 	case errors.Is(err, knowledgedomain.ErrDocumentNotReady):
 		return "", response.NewBizErrorWithDetail(response.Conflict, "文档尚未就绪")
+	case err != nil:
+		return "", err
 	default:
-		return id, err
+		return id, nil
 	}
 }
 
@@ -284,7 +314,16 @@ func (s *Service) History(ctx context.Context, ownerID string, page, pageSize in
 	if page < 1 || page > 1000000 || pageSize < 1 || pageSize > 50 {
 		return domain.HistoryPage{}, invalid("page 必须介于 1 和 1000000 之间，pageSize 必须介于 1 和 50 之间")
 	}
-	return s.repo.History(ctx, ownerID, page, pageSize)
+	var history domain.HistoryPage
+	err := s.tx.WithinTx(ctx, port.ReadSnapshot, func(ctx context.Context) error {
+		var err error
+		history, err = s.repo.History(ctx, ownerID, page, pageSize)
+		return err
+	})
+	if err != nil {
+		return domain.HistoryPage{}, err
+	}
+	return history, nil
 }
 
 func scoreResult(submission *domain.Submission) ScoreResult {

@@ -18,6 +18,7 @@ import (
 
 	knowledgeapp "wood-learn/backend/internal/app/knowledge"
 	quizapp "wood-learn/backend/internal/app/quiz"
+	quizworkflow "wood-learn/backend/internal/app/quiz/workflow"
 	userapp "wood-learn/backend/internal/app/user"
 	"wood-learn/backend/internal/config"
 	"wood-learn/backend/internal/httpapi"
@@ -26,14 +27,17 @@ import (
 	userapi "wood-learn/backend/internal/httpapi/api/user"
 	"wood-learn/backend/internal/httpapi/auth"
 	"wood-learn/backend/internal/httpapi/binding"
+	"wood-learn/backend/internal/infra/database"
 	"wood-learn/backend/internal/infra/document"
+	"wood-learn/backend/internal/infra/imagegen"
+	"wood-learn/backend/internal/infra/llm"
 	"wood-learn/backend/internal/infra/objectstore"
-	"wood-learn/backend/internal/infra/quizai"
-	"wood-learn/backend/internal/infra/quizimage"
-	"wood-learn/backend/internal/infra/quizstore"
-	"wood-learn/backend/internal/infra/semantic"
 	"wood-learn/backend/internal/infra/tavily"
 	"wood-learn/backend/internal/infra/wechat"
+	knowledgerepo "wood-learn/backend/internal/module/knowledge/repo"
+	"wood-learn/backend/internal/module/knowledge/repo/semantic"
+	quizrepo "wood-learn/backend/internal/module/quiz/repo"
+	userrepo "wood-learn/backend/internal/module/user/repo"
 	"wood-learn/backend/internal/pkg/logger"
 	"wood-learn/backend/internal/port"
 )
@@ -70,7 +74,7 @@ func run(ctx context.Context, configPath string) error {
 	var registrars []httpapi.RouteRegistrar
 	if cfg.Database.DSN != "" {
 		startupCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		store, err := quizstore.Open(startupCtx, cfg.Database.DSN)
+		db, err := database.OpenMySQL(startupCtx, cfg.Database.DSN)
 		cancel()
 		if err != nil {
 			cause := err
@@ -81,13 +85,22 @@ func run(ctx context.Context, configPath string) error {
 				"error_type", fmt.Sprintf("%T", cause))
 			return err
 		}
-		defer store.Close()
+		defer db.Close()
+		tx := database.NewManager(db)
+		userRepo := userrepo.NewUserRepository(tx)
+		quizRepo := quizrepo.NewQuizRepository(tx)
+		knowledgeRepo := knowledgerepo.NewKnowledgeRepository(tx)
 
 		var lookup port.WebLookup
 		if cfg.Tavily.Enabled && cfg.Tavily.APIKey != "" {
 			lookup = tavily.New(cfg.Tavily)
 		}
-		model := quizai.New(ctx, cfg.LLM, lookup, cfg.Tavily.Timeout)
+		runtime := llm.NewGenkit(ctx, cfg.LLM, quizworkflow.PromptFS)
+		flows, err := quizworkflow.NewFlows(runtime, lookup, cfg.Tavily.Timeout, llm.JSONObjectMode())
+		if err != nil {
+			serverLog.Error("failed to initialize quiz workflows", "event", "server.quiz_workflow_failed", "error", err)
+			return err
+		}
 		knowledgeLog := logger.Module(log, "knowledge", "job")
 		var index knowledgeapp.SemanticIndex
 		var retrievalTimeout time.Duration
@@ -99,9 +112,9 @@ func run(ctx context.Context, configPath string) error {
 				knowledgeLog.Warn("embedding key missing, using keyword retrieval", "event", "knowledge.embedding_key_missing")
 			}
 		}
-		knowledge := knowledgeapp.NewService(store, cfg.Knowledge.MaxDocuments, index, retrievalTimeout, knowledgeLog)
+		knowledge := knowledgeapp.NewService(knowledgeRepo, tx, userRepo, quizRepo, cfg.Knowledge.MaxDocuments, index, retrievalTimeout, knowledgeLog)
 		parser := document.Parser{PDFCommand: cfg.Knowledge.PDFCommand}
-		documentWorker := knowledgeapp.NewWorker(store, parser, cfg.Knowledge.Timeout, logger.Module(log, "knowledge", "job"))
+		documentWorker := knowledgeapp.NewWorker(knowledgeRepo, parser, cfg.Knowledge.Timeout, logger.Module(log, "knowledge", "job"))
 
 		var storage port.ImageStore
 		if cfg.R2.Configured() {
@@ -109,10 +122,11 @@ func run(ctx context.Context, configPath string) error {
 		}
 		var images *quizapp.Images
 		if cfg.Images.Enabled && cfg.Images.APIKey != "" && storage != nil {
-			images = quizapp.NewImages(store, quizimage.NewDashScope(cfg.Images), storage,
+			quota := quizapp.NewImageQuota(quizRepo, tx, userRepo)
+			images = quizapp.NewImages(quota, imagegen.NewDashScope(cfg.Images), storage, flows.RenderImagePrompt,
 				cfg.Images.Timeout, cfg.Images.DailyLimit, cfg.Images.Concurrency)
 		}
-		quizWorker := quizapp.NewWorker(store, model, knowledge, images, cfg.LLM.Timeout, logger.Module(log, "quiz", "job"))
+		quizWorker := quizapp.NewWorker(quizRepo, flows, knowledge, images, cfg.LLM.Timeout, logger.Module(log, "quiz", "job"))
 		workerCtx, stopWorker := context.WithCancel(ctx)
 		var workers sync.WaitGroup
 		workers.Go(func() { quizWorker.Run(workerCtx) })
@@ -122,11 +136,11 @@ func run(ctx context.Context, configPath string) error {
 			workers.Wait()
 		}()
 
-		users := userapp.NewService(store, wechat.New(cfg.WeChat), cfg.WeChat.SessionTTL)
+		users := userapp.NewService(userRepo, wechat.New(cfg.WeChat), cfg.WeChat.SessionTTL)
 		require := auth.Require(users)
 		registrars = append(registrars,
 			userapi.NewHandler(users),
-			quizapi.NewHandler(quizapp.NewService(store, storage), require),
+			quizapi.NewHandler(quizapp.NewService(quizRepo, storage, tx, userRepo, knowledgeRepo, quizWorker.Wake), require),
 			knowledgeapi.NewHandler(knowledge, require),
 		)
 	}
