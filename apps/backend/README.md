@@ -12,8 +12,8 @@ YAML 中的 `${变量名}` 声明该字段从环境读取。敏感字段使用�
 | `internal/httpapi` | HTTP 请求绑定、鉴权与响应 |
 | `internal/app/{quiz,knowledge,user}` | 用例编排和后台任务 |
 | `internal/app/quiz/workflow` | Genkit 出题和复盘流程、联网工具注册、出题、复盘与配图的 Dotprompt |
-| `internal/module/{quiz,knowledge,user}` | 领域模型、规则和仓储接口，各领域的 `repo` 子目录提供 MySQL 实现，知识库的语义索引位于 `knowledge/repo/semantic` |
-| `internal/infra` | MySQL 连接、Ent 初始化和事务管理，以及 Genkit、DashScope 生图、R2、Tavily、WeChat 和文档解析适配 |
+| `internal/module/{quiz,knowledge,user}` | 领域模型、规则和仓储接口，各领域的 `repo` 子目录提供 PostgreSQL 实现，知识库的语义索引位于 `knowledge/repo/semantic` |
+| `internal/infra` | PostgreSQL 连接、Ent 初始化和事务管理，以及 Genkit、DashScope 生图、R2、Tavily、WeChat 和文档解析适配 |
 | `internal/port` | 应用使用的外部能力接口 |
 | `ent` | 数据库 schema 和 Ent 生成代码 |
 
@@ -23,16 +23,25 @@ YAML 中的 `${变量名}` 声明该字段从环境读取。敏感字段使用�
 
 应用层统一用 `WithinTx` 声明事务边界并选择何时加锁。仓储通过客户端访问接口使用传入的 context 执行 SQL。配图额度、文档上传和删除、测验历史的事务均在各自的应用用例内。嵌套的应用用例共享事务，内层失败会将外层标记为只能回滚。事务回调顺序执行，事务 context 只在回调范围内使用。
 
-- `WriteTx` 使用 `READ COMMITTED`，适用于可重放的数据库操作。确认发生 MySQL 死锁时，管理器最多执行三次。按用户检查和消耗额度的路径会先锁定用户行。
+- `WriteTx` 使用 `READ COMMITTED`，适用于可重放的数据库操作。PostgreSQL 报告死锁或序列化失败时，管理器最多执行三次。按用户检查和消耗额度的路径会先锁定用户行。
 - `ReadSnapshot` 使用只读的 `REPEATABLE READ`，用于让历史总数和列表来自同一快照。
-- `WriteTxOnce` 使用 `READ COMMITTED` 并只执行一次。当前文档删除在锁内同步清理 Chroma，沿用原有 API 行为。
+- `WriteTxOnce` 使用 `READ COMMITTED` 并只执行一次。用于需要单次执行的写入。
 - `AfterCommit` 在事务提交成功后按登记顺序执行。事务外立即执行。出题请求提交后用它唤醒本地 worker，定时轮询继续覆盖其他进程提交的任务。
 
 ## 启动答题服务
 
-准备一个 MySQL 8.4 数据库。服务启动时由 Ent 创建或更新所需的表，配置的用户需要该库的迁移和读写权限。默认的 `database.dsn` 和 `llm.api_key` 分别引用 `MYSQL_DSN` 和 `SILICONFLOW_API_KEY`。两个变量同时缺失或留空时启动健康检查模式，只提供一个会报配置错误。答题和学习记录接口需要微信登录。
+准备一个安装了 pgvector 的 PostgreSQL 18 数据库。服务启动时启用 `vector` 扩展，并由 Ent 创建或更新所需的表。数据库用户需要迁移和读写权限。使用托管服务时，可以先由管理员启用扩展。默认的 `database.dsn` 和 `llm.api_key` 分别引用 `POSTGRES_DSN` 和 `SILICONFLOW_API_KEY`。两个变量同时缺失或留空时启动健康检查模式，只提供一个会报配置错误。答题和学习记录接口需要微信登录。
 
-`config.yml` 的 `wechat` 段包含小程序 AppID、微信登录地址、超时和令牌有效期。本地联调时，从 [环境变量模板](.env.example) 建立 `.env`，填入 MySQL 连接串、硅基流动 API Key 和微信 AppSecret。连接串或密钥含 `#`、`$` 等字符时，用单引号包裹整个值。
+本地可启动带 pgvector 的 PostgreSQL 容器。先在当前终端设置 `POSTGRES_PASSWORD`，再执行：
+
+```sh
+docker run -d --name wood-learn-postgres \
+  -p 127.0.0.1:5432:5432 \
+  -e POSTGRES_USER=wood -e POSTGRES_PASSWORD -e POSTGRES_DB=wood_learn \
+  -v wood-learn-postgres-data:/var/lib/postgresql pgvector/pgvector:pg18
+```
+
+`config.yml` 的 `wechat` 段包含小程序 AppID、微信登录地址、超时和令牌有效期。本地联调时，从 [环境变量模板](.env.example) 建立 `.env`，填入 PostgreSQL 连接串、硅基流动 API Key 和微信 AppSecret。连接串或密钥含 `#`、`$` 等字符时，用单引号包裹整个值。
 
 ```sh
 if [ ! -f .env ]; then (umask 077; cp .env.example .env); fi
@@ -41,7 +50,7 @@ go run ./cmd/server
 
 | 配置字段 | 默认引用 | 用途 |
 | --- | --- | --- |
-| `database.dsn` | `MYSQL_DSN` | MySQL 驱动连接串，须包含数据库名 |
+| `database.dsn` | `POSTGRES_DSN` | PostgreSQL 连接串，示例见 `.env.example` |
 | `llm.api_key` | `SILICONFLOW_API_KEY` | 硅基流动 API Key |
 | `wechat.app_secret` | `WECHAT_APP_SECRET` | 启用微信登录的答题服务时注入 |
 | `tavily.api_key` | `TAVILY_API_KEY` | 可选，Tavily 搜索和网页提取凭证 |
@@ -62,21 +71,13 @@ go run ./cmd/server
 
 如果出现 `compile: version ... does not match go tool version ...`，且 `GOROOT` 指向另一套 Go 安装，可用 `env -u GOROOT go run ./cmd/server` 启动。
 
-出题和复盘由进程内 worker 从 MySQL 领取。执行中的任务可在租约过期后重新领取。修改 `ent/schema` 后运行 `go generate ./ent` 更新生成代码。
+出题和复盘由进程内 worker 从 PostgreSQL 领取。执行中的任务可在租约过期后重新领取。修改 `ent/schema` 后运行 `go generate ./ent` 更新生成代码。
 
 ## 文档语义检索
 
-`rag` 段配置 Chroma 地址、检索预算和百炼 Embedding 参数。默认使用 `text-embedding-v4` 和 1024 维向量。通过后端同目录的 `.env` 注入 `DASHSCOPE_API_KEY`，用下面的命令启动本地 Chroma。
+`rag` 段配置检索预算和百炼 Embedding 参数。默认使用 `text-embedding-v4`，向量维度固定为 1024。通过后端同目录的 `.env` 注入 `DASHSCOPE_API_KEY`。
 
-```sh
-docker run -d --name wood-learn-chroma \
-  -p 127.0.0.1:8000:8000 \
-  -v wood-learn-chroma-data:/data chromadb/chroma:1.5.3
-```
-
-已有同名容器时用 `docker start wood-learn-chroma`。Chroma 保存在 Docker 数据卷中，服务端口仅对本机开放。百炼地址可按控制台提供的地域或业务空间配置。[Chroma 部署说明](https://cookbook.chromadb.dev/running/running-chroma/) · [百炼 Embedding 接口](https://help.aliyun.com/zh/model-studio/embedding-interfaces-compatible-with-openai/)
-
-新旧文档在首次用于出题时按需建立索引。Go 后端将文档片段和查询主题发送给百炼向量化，Chroma 保存向量与片段位置，MySQL 保存正文。之后只对新查询向量化，再从同一用户的同一份文档取回最多四段。切换 Embedding 地址、模型或维度后，下次使用文档时会重建对应索引。检索达到独立的 `rag.timeout` 预算、上游调用失败或未配置密钥时，任务会使用词项匹配。删除已配置语义检索的文档时会同时清理 Chroma 索引，Chroma 不可用时删除返回 503，等待恢复后可重试。
+文档首次用于出题时按需生成片段向量。PostgreSQL 保存片段位置、Embedding 指纹和向量，检索限定在当前用户的指定文档内，按精确余弦距离取最多四段。切换 Embedding 地址或模型会产生新的指纹并按需重新索引。检索超过 `rag.timeout`、供应商调用失败或缺少密钥时，使用词项匹配。删除文档时，PostgreSQL 在同一事务中级联删除该文档的向量。
 
 ## 日志
 
@@ -98,13 +99,15 @@ docker run -d --name wood-learn-chroma \
 - 来源字段和降级语义见 [联网增强出题 API](docs/api/web-quiz.md)，可用 [web-quiz.http](test/http/web-quiz.http) 验证搜索和提取。
 - 私有文档、配图地址和额度规则见 [知识库与配图 API](docs/api/knowledge-images.md)，可用 [knowledge-images.http](test/http/knowledge-images.http) 重放完整流程。
 
-自动验收使用一个独立的临时 MySQL 数据库。脚本启动实际服务和上游替身，包括配图用例的 DashScope 与 R2，并打印实际 HTTP 响应。运行会向测试库写入用户、文档和作答记录。
+自动验收使用一个独立的临时 PostgreSQL 数据库。脚本启动实际服务和上游替身，包括配图用例的 DashScope 与 R2，并打印实际 HTTP 响应。运行会向测试库写入用户、文档和作答记录。
 
 ```sh
 go build -o /tmp/wood-learn-server ./cmd/server
-WOOD_TEST_MYSQL_DSN='wood:your-password@tcp(127.0.0.1:3306)/wood_learn_test' \
+WOOD_TEST_POSTGRES_DSN='postgres://wood:your-password@127.0.0.1:5432/wood_learn_test?sslmode=disable' \
+  go test ./internal/infra/database -count=1
+WOOD_TEST_POSTGRES_DSN='postgres://wood:your-password@127.0.0.1:5432/wood_learn_test?sslmode=disable' \
   python3 test/http/verify_quiz.py /tmp/wood-learn-server
-WOOD_TEST_MYSQL_DSN='wood:your-password@tcp(127.0.0.1:3306)/wood_learn_test' \
+WOOD_TEST_POSTGRES_DSN='postgres://wood:your-password@127.0.0.1:5432/wood_learn_test?sslmode=disable' \
   python3 test/http/verify_knowledge_images.py /tmp/wood-learn-server
 ```
 

@@ -560,6 +560,29 @@ func CreatedAtLTE(v time.Time) predicate.KnowledgeDocument {
 	return predicate.KnowledgeDocument(sql.FieldLTE(FieldCreatedAt, v))
 }
 
+// HasEmbeddings applies the HasEdge predicate on the "embeddings" edge.
+func HasEmbeddings() predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, EmbeddingsTable, EmbeddingsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasEmbeddingsWith applies the HasEdge predicate on the "embeddings" edge with a given conditions (other predicates).
+func HasEmbeddingsWith(preds ...predicate.DocumentEmbedding) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(func(s *sql.Selector) {
+		step := newEmbeddingsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasOwner applies the HasEdge predicate on the "owner" edge.
 func HasOwner() predicate.KnowledgeDocument {
 	return predicate.KnowledgeDocument(func(s *sql.Selector) {

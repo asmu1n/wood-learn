@@ -9,31 +9,35 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-sql-driver/mysql"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
+	"wood-learn/backend/ent/documentembedding"
 	userent "wood-learn/backend/ent/user"
 	knowledgeapp "wood-learn/backend/internal/app/knowledge"
 	quizapp "wood-learn/backend/internal/app/quiz"
 	"wood-learn/backend/internal/infra/database"
+	knowledgedomain "wood-learn/backend/internal/module/knowledge"
 	knowledgerepo "wood-learn/backend/internal/module/knowledge/repo"
+	"wood-learn/backend/internal/module/knowledge/repo/semantic"
+	quizdomain "wood-learn/backend/internal/module/quiz"
 	quizrepo "wood-learn/backend/internal/module/quiz/repo"
 	"wood-learn/backend/internal/module/user"
 	userrepo "wood-learn/backend/internal/module/user/repo"
 	"wood-learn/backend/internal/port"
 )
 
-// WOOD_TEST_MYSQL_DSN must point to a disposable MySQL database.
-func TestMySQLTransactions(t *testing.T) {
-	dsn := os.Getenv("WOOD_TEST_MYSQL_DSN")
+// WOOD_TEST_POSTGRES_DSN must point to a disposable Postgres database.
+func TestPostgresTransactions(t *testing.T) {
+	dsn := os.Getenv("WOOD_TEST_POSTGRES_DSN")
 	if dsn == "" {
-		t.Skip("WOOD_TEST_MYSQL_DSN is not set")
+		t.Skip("WOOD_TEST_POSTGRES_DSN is not set")
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	open := func() *database.Manager {
 		t.Helper()
-		client, err := database.OpenMySQL(ctx, dsn)
+		client, err := database.OpenPostgres(ctx, dsn)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -103,7 +107,7 @@ func TestMySQLTransactions(t *testing.T) {
 				}
 			})
 			if attempts == 1 {
-				return &mysql.MySQLError{Number: 1213, Message: "simulated deadlock"}
+				return &pgconn.PgError{Code: "40P01", Message: "simulated deadlock"}
 			}
 			return tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
 				tx.AfterCommit(ctx, func(context.Context) { order = append(order, 2) })
@@ -170,6 +174,73 @@ func TestMySQLTransactions(t *testing.T) {
 		grant, err := otherQuota.ReserveImages(ctx, owner, ids[winner], "2026-01-01", 1, 1)
 		if err != nil || grant != 1 {
 			t.Fatalf("repeated grant = %d, err = %v", grant, err)
+		}
+	})
+
+	t.Run("submission conflict keeps write transaction usable", func(t *testing.T) {
+		err := tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
+			owner, err := users.FindOrCreateUser(ctx, user.WeChatIdentity{AppID: "test", OpenID: uuid.NewString()})
+			if err != nil {
+				return err
+			}
+			task, err := quizzes.CreateTask(ctx, owner, quizdomain.Request{Topic: "fixture"})
+			if err != nil {
+				return err
+			}
+			submission := quizdomain.Submission{OwnerID: owner, QuizID: task, IdempotencyKey: uuid.NewString()}
+			first, created, err := quizzes.SaveSubmission(ctx, submission)
+			if err != nil {
+				return err
+			}
+			if !created {
+				t.Error("first submission was not created")
+			}
+			again, created, err := quizzes.SaveSubmission(ctx, submission)
+			if err != nil {
+				return err
+			}
+			if created || again.ID != first.ID {
+				t.Errorf("replayed submission = %q, created = %v", again.ID, created)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("cosine ranking ownership and cascade", func(t *testing.T) {
+		owner, err := users.FindOrCreateUser(ctx, user.WeChatIdentity{AppID: "test", OpenID: uuid.NewString()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := knowledge.Upload(ctx, owner, "vectors.txt", []byte("example"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		index := semantic.New(tx)
+		a, b := make([]float32, knowledgedomain.EmbeddingDimensions), make([]float32, knowledgedomain.EmbeddingDimensions)
+		a[0], b[1] = 1, 1
+		batch := []knowledgedomain.ChunkEmbedding{{Position: 0, Values: a}, {Position: 1, Values: b}}
+		for range 2 {
+			if err := index.Save(ctx, owner, doc.ID, "fixture", batch); err != nil {
+				t.Fatal(err)
+			}
+		}
+		positions, err := index.Nearest(ctx, owner, doc.ID, "fixture", b, 2)
+		if err != nil || !reflect.DeepEqual(positions, []int{1, 0}) {
+			t.Fatalf("ranking = %v, err = %v", positions, err)
+		}
+		positions, err = index.Nearest(ctx, uuid.NewString(), doc.ID, "fixture", b, 2)
+		if err != nil || len(positions) != 0 {
+			t.Fatalf("foreign ranking = %v, err = %v", positions, err)
+		}
+		if err := knowledge.Delete(ctx, owner, doc.ID); err != nil {
+			t.Fatal(err)
+		}
+		remaining, err := tx.Cli(ctx).DocumentEmbedding.Query().Where(documentembedding.DocumentIDEQ(doc.ID)).Count(ctx)
+		if err != nil || remaining != 0 {
+			t.Fatalf("embeddings after deletion = %d, err = %v", remaining, err)
 		}
 	})
 }

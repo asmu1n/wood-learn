@@ -21,10 +21,6 @@ func (index testIndex) Search(_ context.Context, _, _, _ string, _ []string, _ i
 	return index.positions, index.err
 }
 
-func (index testIndex) Delete(_ context.Context, _, _ string) error {
-	return nil
-}
-
 func TestReferencesUseSemanticRankingWithKeywordFallback(t *testing.T) {
 	doc := &domain.Document{ID: "doc-1", FileName: "commute.txt",
 		Chunks: []string{"commuting surveys", "cycling cuts carbon emissions", "motorways"}}

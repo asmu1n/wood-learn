@@ -7,9 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"wood-learn/backend/ent/documentembedding"
 	"wood-learn/backend/ent/knowledgedocument"
 	"wood-learn/backend/ent/user"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 )
@@ -19,6 +22,7 @@ type KnowledgeDocumentCreate struct {
 	config
 	mutation *KnowledgeDocumentMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOwnerID sets the "owner_id" field.
@@ -139,6 +143,21 @@ func (_c *KnowledgeDocumentCreate) SetNillableID(v *string) *KnowledgeDocumentCr
 		_c.SetID(*v)
 	}
 	return _c
+}
+
+// AddEmbeddingIDs adds the "embeddings" edge to the DocumentEmbedding entity by IDs.
+func (_c *KnowledgeDocumentCreate) AddEmbeddingIDs(ids ...int) *KnowledgeDocumentCreate {
+	_c.mutation.AddEmbeddingIDs(ids...)
+	return _c
+}
+
+// AddEmbeddings adds the "embeddings" edges to the DocumentEmbedding entity.
+func (_c *KnowledgeDocumentCreate) AddEmbeddings(v ...*DocumentEmbedding) *KnowledgeDocumentCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddEmbeddingIDs(ids...)
 }
 
 // SetOwner sets the "owner" edge to the User entity.
@@ -305,6 +324,7 @@ func (_c *KnowledgeDocumentCreate) createSpec() (*KnowledgeDocument, *sqlgraph.C
 		_node = &KnowledgeDocument{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(knowledgedocument.Table, sqlgraph.NewFieldSpec(knowledgedocument.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -349,6 +369,22 @@ func (_c *KnowledgeDocumentCreate) createSpec() (*KnowledgeDocument, *sqlgraph.C
 		_spec.SetField(knowledgedocument.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
 	}
+	if nodes := _c.mutation.EmbeddingsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   knowledgedocument.EmbeddingsTable,
+			Columns: []string{knowledgedocument.EmbeddingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	if nodes := _c.mutation.OwnerIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
@@ -369,11 +405,370 @@ func (_c *KnowledgeDocumentCreate) createSpec() (*KnowledgeDocument, *sqlgraph.C
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.KnowledgeDocument.Create().
+//		SetOwnerID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.KnowledgeDocumentUpsert) {
+//			SetOwnerID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *KnowledgeDocumentCreate) OnConflict(opts ...sql.ConflictOption) *KnowledgeDocumentUpsertOne {
+	_c.conflict = opts
+	return &KnowledgeDocumentUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.KnowledgeDocument.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *KnowledgeDocumentCreate) OnConflictColumns(columns ...string) *KnowledgeDocumentUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &KnowledgeDocumentUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// KnowledgeDocumentUpsertOne is the builder for "upsert"-ing
+	//  one KnowledgeDocument node.
+	KnowledgeDocumentUpsertOne struct {
+		create *KnowledgeDocumentCreate
+	}
+
+	// KnowledgeDocumentUpsert is the "OnConflict" setter.
+	KnowledgeDocumentUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *KnowledgeDocumentUpsert) SetStatus(v knowledgedocument.Status) *KnowledgeDocumentUpsert {
+	u.Set(knowledgedocument.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsert) UpdateStatus() *KnowledgeDocumentUpsert {
+	u.SetExcluded(knowledgedocument.FieldStatus)
+	return u
+}
+
+// SetPayload sets the "payload" field.
+func (u *KnowledgeDocumentUpsert) SetPayload(v []byte) *KnowledgeDocumentUpsert {
+	u.Set(knowledgedocument.FieldPayload, v)
+	return u
+}
+
+// UpdatePayload sets the "payload" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsert) UpdatePayload() *KnowledgeDocumentUpsert {
+	u.SetExcluded(knowledgedocument.FieldPayload)
+	return u
+}
+
+// ClearPayload clears the value of the "payload" field.
+func (u *KnowledgeDocumentUpsert) ClearPayload() *KnowledgeDocumentUpsert {
+	u.SetNull(knowledgedocument.FieldPayload)
+	return u
+}
+
+// SetChunks sets the "chunks" field.
+func (u *KnowledgeDocumentUpsert) SetChunks(v []string) *KnowledgeDocumentUpsert {
+	u.Set(knowledgedocument.FieldChunks, v)
+	return u
+}
+
+// UpdateChunks sets the "chunks" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsert) UpdateChunks() *KnowledgeDocumentUpsert {
+	u.SetExcluded(knowledgedocument.FieldChunks)
+	return u
+}
+
+// ClearChunks clears the value of the "chunks" field.
+func (u *KnowledgeDocumentUpsert) ClearChunks() *KnowledgeDocumentUpsert {
+	u.SetNull(knowledgedocument.FieldChunks)
+	return u
+}
+
+// SetChunkCount sets the "chunk_count" field.
+func (u *KnowledgeDocumentUpsert) SetChunkCount(v int) *KnowledgeDocumentUpsert {
+	u.Set(knowledgedocument.FieldChunkCount, v)
+	return u
+}
+
+// UpdateChunkCount sets the "chunk_count" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsert) UpdateChunkCount() *KnowledgeDocumentUpsert {
+	u.SetExcluded(knowledgedocument.FieldChunkCount)
+	return u
+}
+
+// AddChunkCount adds v to the "chunk_count" field.
+func (u *KnowledgeDocumentUpsert) AddChunkCount(v int) *KnowledgeDocumentUpsert {
+	u.Add(knowledgedocument.FieldChunkCount, v)
+	return u
+}
+
+// SetLeaseUntil sets the "lease_until" field.
+func (u *KnowledgeDocumentUpsert) SetLeaseUntil(v int64) *KnowledgeDocumentUpsert {
+	u.Set(knowledgedocument.FieldLeaseUntil, v)
+	return u
+}
+
+// UpdateLeaseUntil sets the "lease_until" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsert) UpdateLeaseUntil() *KnowledgeDocumentUpsert {
+	u.SetExcluded(knowledgedocument.FieldLeaseUntil)
+	return u
+}
+
+// AddLeaseUntil adds v to the "lease_until" field.
+func (u *KnowledgeDocumentUpsert) AddLeaseUntil(v int64) *KnowledgeDocumentUpsert {
+	u.Add(knowledgedocument.FieldLeaseUntil, v)
+	return u
+}
+
+// SetErrorMessage sets the "error_message" field.
+func (u *KnowledgeDocumentUpsert) SetErrorMessage(v string) *KnowledgeDocumentUpsert {
+	u.Set(knowledgedocument.FieldErrorMessage, v)
+	return u
+}
+
+// UpdateErrorMessage sets the "error_message" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsert) UpdateErrorMessage() *KnowledgeDocumentUpsert {
+	u.SetExcluded(knowledgedocument.FieldErrorMessage)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.KnowledgeDocument.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(knowledgedocument.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *KnowledgeDocumentUpsertOne) UpdateNewValues() *KnowledgeDocumentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(knowledgedocument.FieldID)
+		}
+		if _, exists := u.create.mutation.OwnerID(); exists {
+			s.SetIgnore(knowledgedocument.FieldOwnerID)
+		}
+		if _, exists := u.create.mutation.FileName(); exists {
+			s.SetIgnore(knowledgedocument.FieldFileName)
+		}
+		if _, exists := u.create.mutation.FileType(); exists {
+			s.SetIgnore(knowledgedocument.FieldFileType)
+		}
+		if _, exists := u.create.mutation.Size(); exists {
+			s.SetIgnore(knowledgedocument.FieldSize)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(knowledgedocument.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.KnowledgeDocument.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *KnowledgeDocumentUpsertOne) Ignore() *KnowledgeDocumentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *KnowledgeDocumentUpsertOne) DoNothing() *KnowledgeDocumentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the KnowledgeDocumentCreate.OnConflict
+// documentation for more info.
+func (u *KnowledgeDocumentUpsertOne) Update(set func(*KnowledgeDocumentUpsert)) *KnowledgeDocumentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&KnowledgeDocumentUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *KnowledgeDocumentUpsertOne) SetStatus(v knowledgedocument.Status) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertOne) UpdateStatus() *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetPayload sets the "payload" field.
+func (u *KnowledgeDocumentUpsertOne) SetPayload(v []byte) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetPayload(v)
+	})
+}
+
+// UpdatePayload sets the "payload" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertOne) UpdatePayload() *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdatePayload()
+	})
+}
+
+// ClearPayload clears the value of the "payload" field.
+func (u *KnowledgeDocumentUpsertOne) ClearPayload() *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.ClearPayload()
+	})
+}
+
+// SetChunks sets the "chunks" field.
+func (u *KnowledgeDocumentUpsertOne) SetChunks(v []string) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetChunks(v)
+	})
+}
+
+// UpdateChunks sets the "chunks" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertOne) UpdateChunks() *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateChunks()
+	})
+}
+
+// ClearChunks clears the value of the "chunks" field.
+func (u *KnowledgeDocumentUpsertOne) ClearChunks() *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.ClearChunks()
+	})
+}
+
+// SetChunkCount sets the "chunk_count" field.
+func (u *KnowledgeDocumentUpsertOne) SetChunkCount(v int) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetChunkCount(v)
+	})
+}
+
+// AddChunkCount adds v to the "chunk_count" field.
+func (u *KnowledgeDocumentUpsertOne) AddChunkCount(v int) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.AddChunkCount(v)
+	})
+}
+
+// UpdateChunkCount sets the "chunk_count" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertOne) UpdateChunkCount() *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateChunkCount()
+	})
+}
+
+// SetLeaseUntil sets the "lease_until" field.
+func (u *KnowledgeDocumentUpsertOne) SetLeaseUntil(v int64) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetLeaseUntil(v)
+	})
+}
+
+// AddLeaseUntil adds v to the "lease_until" field.
+func (u *KnowledgeDocumentUpsertOne) AddLeaseUntil(v int64) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.AddLeaseUntil(v)
+	})
+}
+
+// UpdateLeaseUntil sets the "lease_until" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertOne) UpdateLeaseUntil() *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateLeaseUntil()
+	})
+}
+
+// SetErrorMessage sets the "error_message" field.
+func (u *KnowledgeDocumentUpsertOne) SetErrorMessage(v string) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetErrorMessage(v)
+	})
+}
+
+// UpdateErrorMessage sets the "error_message" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertOne) UpdateErrorMessage() *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateErrorMessage()
+	})
+}
+
+// Exec executes the query.
+func (u *KnowledgeDocumentUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for KnowledgeDocumentCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *KnowledgeDocumentUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *KnowledgeDocumentUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: KnowledgeDocumentUpsertOne.ID is not supported by MySQL driver. Use KnowledgeDocumentUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *KnowledgeDocumentUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // KnowledgeDocumentCreateBulk is the builder for creating many KnowledgeDocument entities in bulk.
 type KnowledgeDocumentCreateBulk struct {
 	config
 	err      error
 	builders []*KnowledgeDocumentCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the KnowledgeDocument entities in the database.
@@ -403,6 +798,7 @@ func (_c *KnowledgeDocumentCreateBulk) Save(ctx context.Context) ([]*KnowledgeDo
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -449,6 +845,247 @@ func (_c *KnowledgeDocumentCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *KnowledgeDocumentCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.KnowledgeDocument.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.KnowledgeDocumentUpsert) {
+//			SetOwnerID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *KnowledgeDocumentCreateBulk) OnConflict(opts ...sql.ConflictOption) *KnowledgeDocumentUpsertBulk {
+	_c.conflict = opts
+	return &KnowledgeDocumentUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.KnowledgeDocument.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *KnowledgeDocumentCreateBulk) OnConflictColumns(columns ...string) *KnowledgeDocumentUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &KnowledgeDocumentUpsertBulk{
+		create: _c,
+	}
+}
+
+// KnowledgeDocumentUpsertBulk is the builder for "upsert"-ing
+// a bulk of KnowledgeDocument nodes.
+type KnowledgeDocumentUpsertBulk struct {
+	create *KnowledgeDocumentCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.KnowledgeDocument.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(knowledgedocument.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *KnowledgeDocumentUpsertBulk) UpdateNewValues() *KnowledgeDocumentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(knowledgedocument.FieldID)
+			}
+			if _, exists := b.mutation.OwnerID(); exists {
+				s.SetIgnore(knowledgedocument.FieldOwnerID)
+			}
+			if _, exists := b.mutation.FileName(); exists {
+				s.SetIgnore(knowledgedocument.FieldFileName)
+			}
+			if _, exists := b.mutation.FileType(); exists {
+				s.SetIgnore(knowledgedocument.FieldFileType)
+			}
+			if _, exists := b.mutation.Size(); exists {
+				s.SetIgnore(knowledgedocument.FieldSize)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(knowledgedocument.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.KnowledgeDocument.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *KnowledgeDocumentUpsertBulk) Ignore() *KnowledgeDocumentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *KnowledgeDocumentUpsertBulk) DoNothing() *KnowledgeDocumentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the KnowledgeDocumentCreateBulk.OnConflict
+// documentation for more info.
+func (u *KnowledgeDocumentUpsertBulk) Update(set func(*KnowledgeDocumentUpsert)) *KnowledgeDocumentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&KnowledgeDocumentUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *KnowledgeDocumentUpsertBulk) SetStatus(v knowledgedocument.Status) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertBulk) UpdateStatus() *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetPayload sets the "payload" field.
+func (u *KnowledgeDocumentUpsertBulk) SetPayload(v []byte) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetPayload(v)
+	})
+}
+
+// UpdatePayload sets the "payload" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertBulk) UpdatePayload() *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdatePayload()
+	})
+}
+
+// ClearPayload clears the value of the "payload" field.
+func (u *KnowledgeDocumentUpsertBulk) ClearPayload() *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.ClearPayload()
+	})
+}
+
+// SetChunks sets the "chunks" field.
+func (u *KnowledgeDocumentUpsertBulk) SetChunks(v []string) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetChunks(v)
+	})
+}
+
+// UpdateChunks sets the "chunks" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertBulk) UpdateChunks() *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateChunks()
+	})
+}
+
+// ClearChunks clears the value of the "chunks" field.
+func (u *KnowledgeDocumentUpsertBulk) ClearChunks() *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.ClearChunks()
+	})
+}
+
+// SetChunkCount sets the "chunk_count" field.
+func (u *KnowledgeDocumentUpsertBulk) SetChunkCount(v int) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetChunkCount(v)
+	})
+}
+
+// AddChunkCount adds v to the "chunk_count" field.
+func (u *KnowledgeDocumentUpsertBulk) AddChunkCount(v int) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.AddChunkCount(v)
+	})
+}
+
+// UpdateChunkCount sets the "chunk_count" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertBulk) UpdateChunkCount() *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateChunkCount()
+	})
+}
+
+// SetLeaseUntil sets the "lease_until" field.
+func (u *KnowledgeDocumentUpsertBulk) SetLeaseUntil(v int64) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetLeaseUntil(v)
+	})
+}
+
+// AddLeaseUntil adds v to the "lease_until" field.
+func (u *KnowledgeDocumentUpsertBulk) AddLeaseUntil(v int64) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.AddLeaseUntil(v)
+	})
+}
+
+// UpdateLeaseUntil sets the "lease_until" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertBulk) UpdateLeaseUntil() *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateLeaseUntil()
+	})
+}
+
+// SetErrorMessage sets the "error_message" field.
+func (u *KnowledgeDocumentUpsertBulk) SetErrorMessage(v string) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetErrorMessage(v)
+	})
+}
+
+// UpdateErrorMessage sets the "error_message" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertBulk) UpdateErrorMessage() *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateErrorMessage()
+	})
+}
+
+// Exec executes the query.
+func (u *KnowledgeDocumentUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the KnowledgeDocumentCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for KnowledgeDocumentCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *KnowledgeDocumentUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

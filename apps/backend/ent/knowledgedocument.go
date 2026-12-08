@@ -49,11 +49,22 @@ type KnowledgeDocument struct {
 
 // KnowledgeDocumentEdges holds the relations/edges for other nodes in the graph.
 type KnowledgeDocumentEdges struct {
+	// Embeddings holds the value of the embeddings edge.
+	Embeddings []*DocumentEmbedding `json:"embeddings,omitempty"`
 	// Owner holds the value of the owner edge.
 	Owner *User `json:"owner,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
+}
+
+// EmbeddingsOrErr returns the Embeddings value or an error if the edge
+// was not loaded in eager-loading.
+func (e KnowledgeDocumentEdges) EmbeddingsOrErr() ([]*DocumentEmbedding, error) {
+	if e.loadedTypes[0] {
+		return e.Embeddings, nil
+	}
+	return nil, &NotLoadedError{edge: "embeddings"}
 }
 
 // OwnerOrErr returns the Owner value or an error if the edge
@@ -61,7 +72,7 @@ type KnowledgeDocumentEdges struct {
 func (e KnowledgeDocumentEdges) OwnerOrErr() (*User, error) {
 	if e.Owner != nil {
 		return e.Owner, nil
-	} else if e.loadedTypes[0] {
+	} else if e.loadedTypes[1] {
 		return nil, &NotFoundError{label: user.Label}
 	}
 	return nil, &NotLoadedError{edge: "owner"}
@@ -180,6 +191,11 @@ func (_m *KnowledgeDocument) assignValues(columns []string, values []any) error 
 // This includes values selected through modifiers, order, etc.
 func (_m *KnowledgeDocument) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryEmbeddings queries the "embeddings" edge of the KnowledgeDocument entity.
+func (_m *KnowledgeDocument) QueryEmbeddings() *DocumentEmbeddingQuery {
+	return NewKnowledgeDocumentClient(_m.config).QueryEmbeddings(_m)
 }
 
 // QueryOwner queries the "owner" edge of the KnowledgeDocument entity.

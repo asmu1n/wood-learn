@@ -31,6 +31,9 @@ class Fixtures(FixtureProviders):
     requests = []
 
     def do_POST(self):
+        if self.path == "/embedding/embeddings":
+            self.embed()
+            return
         if self.path == "/dashscope/generation":
             self.generate_image()
             return
@@ -76,6 +79,20 @@ class Fixtures(FixtureProviders):
                 "message": {"role": "assistant", "content": json.dumps({**PAPER, "questions": questions}, ensure_ascii=False)},
             }],
         })
+
+    def embed(self):
+        if self.headers.get("Authorization") != "Bearer image-fixture-key":
+            self.send_error(401)
+            return
+        request = self.read_request()
+        assert request["dimensions"] == 1024
+        assert request["model"] == "text-embedding-v4"
+        data = []
+        for index, value in enumerate(request["input"]):
+            relevant = PRIVATE_FACT in value or "semantic-signal" in value
+            direction = [0, 1] if relevant else [1, 0]
+            data.append({"index": index, "embedding": direction + [0] * 1022})
+        self.write_json({"data": list(reversed(data))})
 
     def generate_image(self):
         if self.headers.get("Authorization") != "Bearer image-fixture-key":
@@ -239,7 +256,7 @@ def server(binary, dsn, config, *, enable_images=True):
     env = {
         **os.environ,
         "HTTP_ADDR": f"127.0.0.1:{port}",
-        "MYSQL_DSN": dsn,
+        "POSTGRES_DSN": dsn,
         "WECHAT_APP_SECRET": "fixture-wechat-secret",
         "SILICONFLOW_API_KEY": "fixture-key",
         "TAVILY_API_KEY": "",
@@ -320,7 +337,7 @@ def verify(binary, dsn, config):
         assert len(items) == 5 and all("payload" not in item and "chunks" not in item for item in items)
 
         start_calls = len(Fixtures.requests)
-        quiz_path = create_quiz(owner, "qa-kb-doc 蓝桐账本 档案编号", documentId=doc["documentId"], generateImages=True)
+        quiz_path = create_quiz(owner, "qa-kb-doc semantic-signal", documentId=doc["documentId"], generateImages=True)
         quiz = owner.poll(quiz_path, "completed")["result"]
         assert quiz["questions"][0]["options"][0]["text"] == "J-921B"
         assert quiz["knowledgeSource"]["documentId"] == doc["documentId"]
@@ -405,9 +422,9 @@ def main():
     parser.add_argument("binary", type=Path)
     parser.add_argument("--pdf-command", default="pdftotext")
     args = parser.parse_args()
-    dsn = os.environ.get("WOOD_TEST_MYSQL_DSN")
+    dsn = os.environ.get("WOOD_TEST_POSTGRES_DSN")
     if not dsn:
-        parser.error("WOOD_TEST_MYSQL_DSN must point to a disposable MySQL database")
+        parser.error("WOOD_TEST_POSTGRES_DSN must point to a disposable PostgreSQL database")
     fixtures = ThreadingHTTPServer(("127.0.0.1", 0), Fixtures)
     thread = Thread(target=fixtures.serve_forever, daemon=True)
     thread.start()
@@ -419,7 +436,7 @@ def main():
 http:
   address: "${{HTTP_ADDR}}"
 database:
-  dsn: "${{MYSQL_DSN}}"
+  dsn: "${{POSTGRES_DSN}}"
 llm:
   provider: fixture
   api_key: "${{SILICONFLOW_API_KEY}}"
@@ -436,6 +453,14 @@ knowledge:
   max_documents_per_user: 10
   parse_timeout: 8s
   pdf_command: {json.dumps(args.pdf_command)}
+rag:
+  enabled: true
+  timeout: 2s
+  embedding:
+    base_url: "{url}/embedding"
+    model: text-embedding-v4
+    dimensions: 1024
+    api_key: "${{DASHSCOPE_API_KEY}}"
 images:
   enabled: true
   api_key: "${{DASHSCOPE_API_KEY}}"

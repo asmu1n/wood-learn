@@ -3,8 +3,10 @@ package repo
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
@@ -39,11 +41,13 @@ func (s *UserRepository) FindOrCreateUser(ctx context.Context, identity user.WeC
 	if !ent.IsNotFound(err) {
 		return id, err
 	}
-	row, err := s.db.Cli(ctx).User.Create().SetWechatSubject(subject).Save(ctx)
+	id, err = s.db.Cli(ctx).User.Create().SetWechatSubject(subject).
+		OnConflict(entsql.ConflictColumns(userent.FieldWechatSubject), entsql.DoNothing()).
+		ID(ctx)
 	if err == nil {
-		return row.ID, nil
+		return id, nil
 	}
-	if !database.IsDuplicateKey(err) {
+	if !errors.Is(err, sql.ErrNoRows) {
 		return "", err
 	}
 	return query.OnlyID(ctx)

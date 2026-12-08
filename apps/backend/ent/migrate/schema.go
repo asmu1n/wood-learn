@@ -8,6 +8,35 @@ import (
 )
 
 var (
+	// DocumentEmbeddingsColumns holds the columns for the "document_embeddings" table.
+	DocumentEmbeddingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "fingerprint", Type: field.TypeString, Size: 64},
+		{Name: "position", Type: field.TypeInt},
+		{Name: "embedding", Type: field.TypeOther, SchemaType: map[string]string{"postgres": "vector(1024)"}},
+		{Name: "document_id", Type: field.TypeString, Size: 36},
+	}
+	// DocumentEmbeddingsTable holds the schema information for the "document_embeddings" table.
+	DocumentEmbeddingsTable = &schema.Table{
+		Name:       "document_embeddings",
+		Columns:    DocumentEmbeddingsColumns,
+		PrimaryKey: []*schema.Column{DocumentEmbeddingsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "document_embeddings_knowledge_documents_embeddings",
+				Columns:    []*schema.Column{DocumentEmbeddingsColumns[4]},
+				RefColumns: []*schema.Column{KnowledgeDocumentsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "documentembedding_document_id_fingerprint_position",
+				Unique:  true,
+				Columns: []*schema.Column{DocumentEmbeddingsColumns[4], DocumentEmbeddingsColumns[1], DocumentEmbeddingsColumns[2]},
+			},
+		},
+	}
 	// ImageGrantsColumns holds the columns for the "image_grants" table.
 	ImageGrantsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString, Size: 36},
@@ -43,7 +72,7 @@ var (
 		{Name: "file_type", Type: field.TypeEnum, Enums: []string{"txt", "md", "docx", "pdf"}},
 		{Name: "size", Type: field.TypeInt},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "processing", "ready", "failed"}, Default: "pending"},
-		{Name: "payload", Type: field.TypeBytes, Nullable: true, SchemaType: map[string]string{"mysql": "mediumblob"}},
+		{Name: "payload", Type: field.TypeBytes, Nullable: true},
 		{Name: "chunks", Type: field.TypeJSON, Nullable: true},
 		{Name: "chunk_count", Type: field.TypeInt, Default: 0},
 		{Name: "lease_until", Type: field.TypeInt64, Default: 0},
@@ -206,6 +235,7 @@ var (
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		DocumentEmbeddingsTable,
 		ImageGrantsTable,
 		KnowledgeDocumentsTable,
 		QuizSubmissionsTable,
@@ -216,6 +246,7 @@ var (
 )
 
 func init() {
+	DocumentEmbeddingsTable.ForeignKeys[0].RefTable = KnowledgeDocumentsTable
 	ImageGrantsTable.ForeignKeys[0].RefTable = UsersTable
 	KnowledgeDocumentsTable.ForeignKeys[0].RefTable = UsersTable
 	QuizSubmissionsTable.ForeignKeys[0].RefTable = QuizTasksTable

@@ -4,8 +4,10 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
 	"fmt"
 	"math"
+	"wood-learn/backend/ent/documentembedding"
 	"wood-learn/backend/ent/knowledgedocument"
 	"wood-learn/backend/ent/predicate"
 	"wood-learn/backend/ent/user"
@@ -20,12 +22,13 @@ import (
 // KnowledgeDocumentQuery is the builder for querying KnowledgeDocument entities.
 type KnowledgeDocumentQuery struct {
 	config
-	ctx        *QueryContext
-	order      []knowledgedocument.OrderOption
-	inters     []Interceptor
-	predicates []predicate.KnowledgeDocument
-	withOwner  *UserQuery
-	modifiers  []func(*sql.Selector)
+	ctx            *QueryContext
+	order          []knowledgedocument.OrderOption
+	inters         []Interceptor
+	predicates     []predicate.KnowledgeDocument
+	withEmbeddings *DocumentEmbeddingQuery
+	withOwner      *UserQuery
+	modifiers      []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -60,6 +63,28 @@ func (_q *KnowledgeDocumentQuery) Unique(unique bool) *KnowledgeDocumentQuery {
 func (_q *KnowledgeDocumentQuery) Order(o ...knowledgedocument.OrderOption) *KnowledgeDocumentQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryEmbeddings chains the current query on the "embeddings" edge.
+func (_q *KnowledgeDocumentQuery) QueryEmbeddings() *DocumentEmbeddingQuery {
+	query := (&DocumentEmbeddingClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(knowledgedocument.Table, knowledgedocument.FieldID, selector),
+			sqlgraph.To(documentembedding.Table, documentembedding.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, knowledgedocument.EmbeddingsTable, knowledgedocument.EmbeddingsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // QueryOwner chains the current query on the "owner" edge.
@@ -271,16 +296,28 @@ func (_q *KnowledgeDocumentQuery) Clone() *KnowledgeDocumentQuery {
 		return nil
 	}
 	return &KnowledgeDocumentQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]knowledgedocument.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.KnowledgeDocument{}, _q.predicates...),
-		withOwner:  _q.withOwner.Clone(),
+		config:         _q.config,
+		ctx:            _q.ctx.Clone(),
+		order:          append([]knowledgedocument.OrderOption{}, _q.order...),
+		inters:         append([]Interceptor{}, _q.inters...),
+		predicates:     append([]predicate.KnowledgeDocument{}, _q.predicates...),
+		withEmbeddings: _q.withEmbeddings.Clone(),
+		withOwner:      _q.withOwner.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
 	}
+}
+
+// WithEmbeddings tells the query-builder to eager-load the nodes that are connected to
+// the "embeddings" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *KnowledgeDocumentQuery) WithEmbeddings(opts ...func(*DocumentEmbeddingQuery)) *KnowledgeDocumentQuery {
+	query := (&DocumentEmbeddingClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withEmbeddings = query
+	return _q
 }
 
 // WithOwner tells the query-builder to eager-load the nodes that are connected to
@@ -372,7 +409,8 @@ func (_q *KnowledgeDocumentQuery) sqlAll(ctx context.Context, hooks ...queryHook
 	var (
 		nodes       = []*KnowledgeDocument{}
 		_spec       = _q.querySpec()
-		loadedTypes = [1]bool{
+		loadedTypes = [2]bool{
+			_q.withEmbeddings != nil,
 			_q.withOwner != nil,
 		}
 	)
@@ -397,6 +435,13 @@ func (_q *KnowledgeDocumentQuery) sqlAll(ctx context.Context, hooks ...queryHook
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withEmbeddings; query != nil {
+		if err := _q.loadEmbeddings(ctx, query, nodes,
+			func(n *KnowledgeDocument) { n.Edges.Embeddings = []*DocumentEmbedding{} },
+			func(n *KnowledgeDocument, e *DocumentEmbedding) { n.Edges.Embeddings = append(n.Edges.Embeddings, e) }); err != nil {
+			return nil, err
+		}
+	}
 	if query := _q.withOwner; query != nil {
 		if err := _q.loadOwner(ctx, query, nodes, nil,
 			func(n *KnowledgeDocument, e *User) { n.Edges.Owner = e }); err != nil {
@@ -406,6 +451,36 @@ func (_q *KnowledgeDocumentQuery) sqlAll(ctx context.Context, hooks ...queryHook
 	return nodes, nil
 }
 
+func (_q *KnowledgeDocumentQuery) loadEmbeddings(ctx context.Context, query *DocumentEmbeddingQuery, nodes []*KnowledgeDocument, init func(*KnowledgeDocument), assign func(*KnowledgeDocument, *DocumentEmbedding)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*KnowledgeDocument)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(documentembedding.FieldDocumentID)
+	}
+	query.Where(predicate.DocumentEmbedding(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(knowledgedocument.EmbeddingsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.DocumentID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "document_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
 func (_q *KnowledgeDocumentQuery) loadOwner(ctx context.Context, query *UserQuery, nodes []*KnowledgeDocument, init func(*KnowledgeDocument), assign func(*KnowledgeDocument, *User)) error {
 	ids := make([]string, 0, len(nodes))
 	nodeids := make(map[string][]*KnowledgeDocument)

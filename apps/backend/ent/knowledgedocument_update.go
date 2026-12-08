@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"wood-learn/backend/ent/documentembedding"
 	"wood-learn/backend/ent/knowledgedocument"
 	"wood-learn/backend/ent/predicate"
 
@@ -128,9 +129,45 @@ func (_u *KnowledgeDocumentUpdate) SetNillableErrorMessage(v *string) *Knowledge
 	return _u
 }
 
+// AddEmbeddingIDs adds the "embeddings" edge to the DocumentEmbedding entity by IDs.
+func (_u *KnowledgeDocumentUpdate) AddEmbeddingIDs(ids ...int) *KnowledgeDocumentUpdate {
+	_u.mutation.AddEmbeddingIDs(ids...)
+	return _u
+}
+
+// AddEmbeddings adds the "embeddings" edges to the DocumentEmbedding entity.
+func (_u *KnowledgeDocumentUpdate) AddEmbeddings(v ...*DocumentEmbedding) *KnowledgeDocumentUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddEmbeddingIDs(ids...)
+}
+
 // Mutation returns the KnowledgeDocumentMutation object of the builder.
 func (_u *KnowledgeDocumentUpdate) Mutation() *KnowledgeDocumentMutation {
 	return _u.mutation
+}
+
+// ClearEmbeddings clears all "embeddings" edges to the DocumentEmbedding entity.
+func (_u *KnowledgeDocumentUpdate) ClearEmbeddings() *KnowledgeDocumentUpdate {
+	_u.mutation.ClearEmbeddings()
+	return _u
+}
+
+// RemoveEmbeddingIDs removes the "embeddings" edge to DocumentEmbedding entities by IDs.
+func (_u *KnowledgeDocumentUpdate) RemoveEmbeddingIDs(ids ...int) *KnowledgeDocumentUpdate {
+	_u.mutation.RemoveEmbeddingIDs(ids...)
+	return _u
+}
+
+// RemoveEmbeddings removes "embeddings" edges to DocumentEmbedding entities.
+func (_u *KnowledgeDocumentUpdate) RemoveEmbeddings(v ...*DocumentEmbedding) *KnowledgeDocumentUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveEmbeddingIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -224,6 +261,51 @@ func (_u *KnowledgeDocumentUpdate) sqlSave(ctx context.Context) (_node int, err 
 	}
 	if value, ok := _u.mutation.ErrorMessage(); ok {
 		_spec.SetField(knowledgedocument.FieldErrorMessage, field.TypeString, value)
+	}
+	if _u.mutation.EmbeddingsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   knowledgedocument.EmbeddingsTable,
+			Columns: []string{knowledgedocument.EmbeddingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedEmbeddingsIDs(); len(nodes) > 0 && !_u.mutation.EmbeddingsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   knowledgedocument.EmbeddingsTable,
+			Columns: []string{knowledgedocument.EmbeddingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.EmbeddingsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   knowledgedocument.EmbeddingsTable,
+			Columns: []string{knowledgedocument.EmbeddingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -345,9 +427,45 @@ func (_u *KnowledgeDocumentUpdateOne) SetNillableErrorMessage(v *string) *Knowle
 	return _u
 }
 
+// AddEmbeddingIDs adds the "embeddings" edge to the DocumentEmbedding entity by IDs.
+func (_u *KnowledgeDocumentUpdateOne) AddEmbeddingIDs(ids ...int) *KnowledgeDocumentUpdateOne {
+	_u.mutation.AddEmbeddingIDs(ids...)
+	return _u
+}
+
+// AddEmbeddings adds the "embeddings" edges to the DocumentEmbedding entity.
+func (_u *KnowledgeDocumentUpdateOne) AddEmbeddings(v ...*DocumentEmbedding) *KnowledgeDocumentUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddEmbeddingIDs(ids...)
+}
+
 // Mutation returns the KnowledgeDocumentMutation object of the builder.
 func (_u *KnowledgeDocumentUpdateOne) Mutation() *KnowledgeDocumentMutation {
 	return _u.mutation
+}
+
+// ClearEmbeddings clears all "embeddings" edges to the DocumentEmbedding entity.
+func (_u *KnowledgeDocumentUpdateOne) ClearEmbeddings() *KnowledgeDocumentUpdateOne {
+	_u.mutation.ClearEmbeddings()
+	return _u
+}
+
+// RemoveEmbeddingIDs removes the "embeddings" edge to DocumentEmbedding entities by IDs.
+func (_u *KnowledgeDocumentUpdateOne) RemoveEmbeddingIDs(ids ...int) *KnowledgeDocumentUpdateOne {
+	_u.mutation.RemoveEmbeddingIDs(ids...)
+	return _u
+}
+
+// RemoveEmbeddings removes "embeddings" edges to DocumentEmbedding entities.
+func (_u *KnowledgeDocumentUpdateOne) RemoveEmbeddings(v ...*DocumentEmbedding) *KnowledgeDocumentUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveEmbeddingIDs(ids...)
 }
 
 // Where appends a list predicates to the KnowledgeDocumentUpdate builder.
@@ -471,6 +589,51 @@ func (_u *KnowledgeDocumentUpdateOne) sqlSave(ctx context.Context) (_node *Knowl
 	}
 	if value, ok := _u.mutation.ErrorMessage(); ok {
 		_spec.SetField(knowledgedocument.FieldErrorMessage, field.TypeString, value)
+	}
+	if _u.mutation.EmbeddingsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   knowledgedocument.EmbeddingsTable,
+			Columns: []string{knowledgedocument.EmbeddingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedEmbeddingsIDs(); len(nodes) > 0 && !_u.mutation.EmbeddingsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   knowledgedocument.EmbeddingsTable,
+			Columns: []string{knowledgedocument.EmbeddingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.EmbeddingsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   knowledgedocument.EmbeddingsTable,
+			Columns: []string{knowledgedocument.EmbeddingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_node = &KnowledgeDocument{config: _u.config}
 	_spec.Assign = _node.assignValues

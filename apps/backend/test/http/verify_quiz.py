@@ -1,4 +1,4 @@
-"""Run the quiz, user, and web retrieval HTTP acceptance cases against a disposable MySQL database."""
+"""Run the quiz, user, and web retrieval HTTP acceptance cases against a disposable PostgreSQL database."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -260,7 +260,7 @@ def run_server(binary, dsn, model_config, *, tavily_key="fixture-tavily-key"):
     env = {
         **os.environ,
         "HTTP_ADDR": f"127.0.0.1:{port}",
-        "MYSQL_DSN": dsn,
+        "POSTGRES_DSN": dsn,
         "SILICONFLOW_API_KEY": "fixture-key",
         "WECHAT_APP_SECRET": "fixture-wechat-secret",
         "TAVILY_API_KEY": tavily_key,
@@ -559,9 +559,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     args = parser.parse_args()
-    dsn = os.environ.get("WOOD_TEST_MYSQL_DSN")
+    dsn = os.environ.get("WOOD_TEST_POSTGRES_DSN")
     if not dsn:
-        parser.error("WOOD_TEST_MYSQL_DSN must point to a disposable MySQL database")
+        parser.error("WOOD_TEST_POSTGRES_DSN must point to a disposable PostgreSQL database")
 
     model = ThreadingHTTPServer(("127.0.0.1", 0), FixtureProviders)
     thread = Thread(target=model.serve_forever, daemon=True)
@@ -573,7 +573,7 @@ def main():
 http:
   address: "${{HTTP_ADDR}}"
 database:
-  dsn: "${{MYSQL_DSN}}"
+  dsn: "${{POSTGRES_DSN}}"
 llm:
   provider: fixture
   api_key: "${{SILICONFLOW_API_KEY}}"

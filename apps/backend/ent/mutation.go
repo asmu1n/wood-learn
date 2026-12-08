@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sync"
 	"time"
+	"wood-learn/backend/ent/documentembedding"
 	"wood-learn/backend/ent/imagegrant"
 	"wood-learn/backend/ent/knowledgedocument"
 	"wood-learn/backend/ent/predicate"
@@ -19,6 +20,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	pgvector "github.com/pgvector/pgvector-go"
 )
 
 const (
@@ -30,6 +32,7 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
+	TypeDocumentEmbedding = "DocumentEmbedding"
 	TypeImageGrant        = "ImageGrant"
 	TypeKnowledgeDocument = "KnowledgeDocument"
 	TypeQuizSubmission    = "QuizSubmission"
@@ -37,6 +40,584 @@ const (
 	TypeUser              = "User"
 	TypeUserSession       = "UserSession"
 )
+
+// DocumentEmbeddingMutation represents an operation that mutates the DocumentEmbedding nodes in the graph.
+type DocumentEmbeddingMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *int
+	fingerprint     *string
+	position        *int
+	addposition     *int
+	embedding       *pgvector.Vector
+	clearedFields   map[string]struct{}
+	document        *string
+	cleareddocument bool
+	done            bool
+	oldValue        func(context.Context) (*DocumentEmbedding, error)
+	predicates      []predicate.DocumentEmbedding
+}
+
+var _ ent.Mutation = (*DocumentEmbeddingMutation)(nil)
+
+// documentembeddingOption allows management of the mutation configuration using functional options.
+type documentembeddingOption func(*DocumentEmbeddingMutation)
+
+// newDocumentEmbeddingMutation creates new mutation for the DocumentEmbedding entity.
+func newDocumentEmbeddingMutation(c config, op Op, opts ...documentembeddingOption) *DocumentEmbeddingMutation {
+	m := &DocumentEmbeddingMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDocumentEmbedding,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDocumentEmbeddingID sets the ID field of the mutation.
+func withDocumentEmbeddingID(id int) documentembeddingOption {
+	return func(m *DocumentEmbeddingMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DocumentEmbedding
+		)
+		m.oldValue = func(ctx context.Context) (*DocumentEmbedding, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DocumentEmbedding.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDocumentEmbedding sets the old DocumentEmbedding of the mutation.
+func withDocumentEmbedding(node *DocumentEmbedding) documentembeddingOption {
+	return func(m *DocumentEmbeddingMutation) {
+		m.oldValue = func(context.Context) (*DocumentEmbedding, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DocumentEmbeddingMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DocumentEmbeddingMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DocumentEmbeddingMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DocumentEmbeddingMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DocumentEmbedding.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetDocumentID sets the "document_id" field.
+func (m *DocumentEmbeddingMutation) SetDocumentID(s string) {
+	m.document = &s
+}
+
+// DocumentID returns the value of the "document_id" field in the mutation.
+func (m *DocumentEmbeddingMutation) DocumentID() (r string, exists bool) {
+	v := m.document
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDocumentID returns the old "document_id" field's value of the DocumentEmbedding entity.
+// If the DocumentEmbedding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocumentEmbeddingMutation) OldDocumentID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDocumentID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDocumentID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDocumentID: %w", err)
+	}
+	return oldValue.DocumentID, nil
+}
+
+// ResetDocumentID resets all changes to the "document_id" field.
+func (m *DocumentEmbeddingMutation) ResetDocumentID() {
+	m.document = nil
+}
+
+// SetFingerprint sets the "fingerprint" field.
+func (m *DocumentEmbeddingMutation) SetFingerprint(s string) {
+	m.fingerprint = &s
+}
+
+// Fingerprint returns the value of the "fingerprint" field in the mutation.
+func (m *DocumentEmbeddingMutation) Fingerprint() (r string, exists bool) {
+	v := m.fingerprint
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFingerprint returns the old "fingerprint" field's value of the DocumentEmbedding entity.
+// If the DocumentEmbedding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocumentEmbeddingMutation) OldFingerprint(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFingerprint is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFingerprint requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFingerprint: %w", err)
+	}
+	return oldValue.Fingerprint, nil
+}
+
+// ResetFingerprint resets all changes to the "fingerprint" field.
+func (m *DocumentEmbeddingMutation) ResetFingerprint() {
+	m.fingerprint = nil
+}
+
+// SetPosition sets the "position" field.
+func (m *DocumentEmbeddingMutation) SetPosition(i int) {
+	m.position = &i
+	m.addposition = nil
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *DocumentEmbeddingMutation) Position() (r int, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the DocumentEmbedding entity.
+// If the DocumentEmbedding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocumentEmbeddingMutation) OldPosition(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// AddPosition adds i to the "position" field.
+func (m *DocumentEmbeddingMutation) AddPosition(i int) {
+	if m.addposition != nil {
+		*m.addposition += i
+	} else {
+		m.addposition = &i
+	}
+}
+
+// AddedPosition returns the value that was added to the "position" field in this mutation.
+func (m *DocumentEmbeddingMutation) AddedPosition() (r int, exists bool) {
+	v := m.addposition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *DocumentEmbeddingMutation) ResetPosition() {
+	m.position = nil
+	m.addposition = nil
+}
+
+// SetEmbedding sets the "embedding" field.
+func (m *DocumentEmbeddingMutation) SetEmbedding(pg pgvector.Vector) {
+	m.embedding = &pg
+}
+
+// Embedding returns the value of the "embedding" field in the mutation.
+func (m *DocumentEmbeddingMutation) Embedding() (r pgvector.Vector, exists bool) {
+	v := m.embedding
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEmbedding returns the old "embedding" field's value of the DocumentEmbedding entity.
+// If the DocumentEmbedding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocumentEmbeddingMutation) OldEmbedding(ctx context.Context) (v pgvector.Vector, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEmbedding is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEmbedding requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEmbedding: %w", err)
+	}
+	return oldValue.Embedding, nil
+}
+
+// ResetEmbedding resets all changes to the "embedding" field.
+func (m *DocumentEmbeddingMutation) ResetEmbedding() {
+	m.embedding = nil
+}
+
+// ClearDocument clears the "document" edge to the KnowledgeDocument entity.
+func (m *DocumentEmbeddingMutation) ClearDocument() {
+	m.cleareddocument = true
+	m.clearedFields[documentembedding.FieldDocumentID] = struct{}{}
+}
+
+// DocumentCleared reports if the "document" edge to the KnowledgeDocument entity was cleared.
+func (m *DocumentEmbeddingMutation) DocumentCleared() bool {
+	return m.cleareddocument
+}
+
+// DocumentIDs returns the "document" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// DocumentID instead. It exists only for internal usage by the builders.
+func (m *DocumentEmbeddingMutation) DocumentIDs() (ids []string) {
+	if id := m.document; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetDocument resets all changes to the "document" edge.
+func (m *DocumentEmbeddingMutation) ResetDocument() {
+	m.document = nil
+	m.cleareddocument = false
+}
+
+// Where appends a list predicates to the DocumentEmbeddingMutation builder.
+func (m *DocumentEmbeddingMutation) Where(ps ...predicate.DocumentEmbedding) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DocumentEmbeddingMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DocumentEmbeddingMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DocumentEmbedding, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DocumentEmbeddingMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DocumentEmbeddingMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DocumentEmbedding).
+func (m *DocumentEmbeddingMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DocumentEmbeddingMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.document != nil {
+		fields = append(fields, documentembedding.FieldDocumentID)
+	}
+	if m.fingerprint != nil {
+		fields = append(fields, documentembedding.FieldFingerprint)
+	}
+	if m.position != nil {
+		fields = append(fields, documentembedding.FieldPosition)
+	}
+	if m.embedding != nil {
+		fields = append(fields, documentembedding.FieldEmbedding)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DocumentEmbeddingMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case documentembedding.FieldDocumentID:
+		return m.DocumentID()
+	case documentembedding.FieldFingerprint:
+		return m.Fingerprint()
+	case documentembedding.FieldPosition:
+		return m.Position()
+	case documentembedding.FieldEmbedding:
+		return m.Embedding()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DocumentEmbeddingMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case documentembedding.FieldDocumentID:
+		return m.OldDocumentID(ctx)
+	case documentembedding.FieldFingerprint:
+		return m.OldFingerprint(ctx)
+	case documentembedding.FieldPosition:
+		return m.OldPosition(ctx)
+	case documentembedding.FieldEmbedding:
+		return m.OldEmbedding(ctx)
+	}
+	return nil, fmt.Errorf("unknown DocumentEmbedding field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DocumentEmbeddingMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case documentembedding.FieldDocumentID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDocumentID(v)
+		return nil
+	case documentembedding.FieldFingerprint:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFingerprint(v)
+		return nil
+	case documentembedding.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
+	case documentembedding.FieldEmbedding:
+		v, ok := value.(pgvector.Vector)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEmbedding(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DocumentEmbedding field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DocumentEmbeddingMutation) AddedFields() []string {
+	var fields []string
+	if m.addposition != nil {
+		fields = append(fields, documentembedding.FieldPosition)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DocumentEmbeddingMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case documentembedding.FieldPosition:
+		return m.AddedPosition()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DocumentEmbeddingMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case documentembedding.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPosition(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DocumentEmbedding numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DocumentEmbeddingMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DocumentEmbeddingMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DocumentEmbeddingMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown DocumentEmbedding nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DocumentEmbeddingMutation) ResetField(name string) error {
+	switch name {
+	case documentembedding.FieldDocumentID:
+		m.ResetDocumentID()
+		return nil
+	case documentembedding.FieldFingerprint:
+		m.ResetFingerprint()
+		return nil
+	case documentembedding.FieldPosition:
+		m.ResetPosition()
+		return nil
+	case documentembedding.FieldEmbedding:
+		m.ResetEmbedding()
+		return nil
+	}
+	return fmt.Errorf("unknown DocumentEmbedding field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DocumentEmbeddingMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.document != nil {
+		edges = append(edges, documentembedding.EdgeDocument)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DocumentEmbeddingMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case documentembedding.EdgeDocument:
+		if id := m.document; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DocumentEmbeddingMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DocumentEmbeddingMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DocumentEmbeddingMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareddocument {
+		edges = append(edges, documentembedding.EdgeDocument)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DocumentEmbeddingMutation) EdgeCleared(name string) bool {
+	switch name {
+	case documentembedding.EdgeDocument:
+		return m.cleareddocument
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DocumentEmbeddingMutation) ClearEdge(name string) error {
+	switch name {
+	case documentembedding.EdgeDocument:
+		m.ClearDocument()
+		return nil
+	}
+	return fmt.Errorf("unknown DocumentEmbedding unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DocumentEmbeddingMutation) ResetEdge(name string) error {
+	switch name {
+	case documentembedding.EdgeDocument:
+		m.ResetDocument()
+		return nil
+	}
+	return fmt.Errorf("unknown DocumentEmbedding edge %s", name)
+}
 
 // ImageGrantMutation represents an operation that mutates the ImageGrant nodes in the graph.
 type ImageGrantMutation struct {
@@ -571,29 +1152,32 @@ func (m *ImageGrantMutation) ResetEdge(name string) error {
 // KnowledgeDocumentMutation represents an operation that mutates the KnowledgeDocument nodes in the graph.
 type KnowledgeDocumentMutation struct {
 	config
-	op             Op
-	typ            string
-	id             *string
-	file_name      *string
-	file_type      *knowledgedocument.FileType
-	size           *int
-	addsize        *int
-	status         *knowledgedocument.Status
-	payload        *[]byte
-	chunks         *[]string
-	appendchunks   []string
-	chunk_count    *int
-	addchunk_count *int
-	lease_until    *int64
-	addlease_until *int64
-	error_message  *string
-	created_at     *time.Time
-	clearedFields  map[string]struct{}
-	owner          *string
-	clearedowner   bool
-	done           bool
-	oldValue       func(context.Context) (*KnowledgeDocument, error)
-	predicates     []predicate.KnowledgeDocument
+	op                Op
+	typ               string
+	id                *string
+	file_name         *string
+	file_type         *knowledgedocument.FileType
+	size              *int
+	addsize           *int
+	status            *knowledgedocument.Status
+	payload           *[]byte
+	chunks            *[]string
+	appendchunks      []string
+	chunk_count       *int
+	addchunk_count    *int
+	lease_until       *int64
+	addlease_until    *int64
+	error_message     *string
+	created_at        *time.Time
+	clearedFields     map[string]struct{}
+	embeddings        map[int]struct{}
+	removedembeddings map[int]struct{}
+	clearedembeddings bool
+	owner             *string
+	clearedowner      bool
+	done              bool
+	oldValue          func(context.Context) (*KnowledgeDocument, error)
+	predicates        []predicate.KnowledgeDocument
 }
 
 var _ ent.Mutation = (*KnowledgeDocumentMutation)(nil)
@@ -1198,6 +1782,60 @@ func (m *KnowledgeDocumentMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// AddEmbeddingIDs adds the "embeddings" edge to the DocumentEmbedding entity by ids.
+func (m *KnowledgeDocumentMutation) AddEmbeddingIDs(ids ...int) {
+	if m.embeddings == nil {
+		m.embeddings = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.embeddings[ids[i]] = struct{}{}
+	}
+}
+
+// ClearEmbeddings clears the "embeddings" edge to the DocumentEmbedding entity.
+func (m *KnowledgeDocumentMutation) ClearEmbeddings() {
+	m.clearedembeddings = true
+}
+
+// EmbeddingsCleared reports if the "embeddings" edge to the DocumentEmbedding entity was cleared.
+func (m *KnowledgeDocumentMutation) EmbeddingsCleared() bool {
+	return m.clearedembeddings
+}
+
+// RemoveEmbeddingIDs removes the "embeddings" edge to the DocumentEmbedding entity by IDs.
+func (m *KnowledgeDocumentMutation) RemoveEmbeddingIDs(ids ...int) {
+	if m.removedembeddings == nil {
+		m.removedembeddings = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.embeddings, ids[i])
+		m.removedembeddings[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedEmbeddings returns the removed IDs of the "embeddings" edge to the DocumentEmbedding entity.
+func (m *KnowledgeDocumentMutation) RemovedEmbeddingsIDs() (ids []int) {
+	for id := range m.removedembeddings {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// EmbeddingsIDs returns the "embeddings" edge IDs in the mutation.
+func (m *KnowledgeDocumentMutation) EmbeddingsIDs() (ids []int) {
+	for id := range m.embeddings {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetEmbeddings resets all changes to the "embeddings" edge.
+func (m *KnowledgeDocumentMutation) ResetEmbeddings() {
+	m.embeddings = nil
+	m.clearedembeddings = false
+	m.removedembeddings = nil
+}
+
 // ClearOwner clears the "owner" edge to the User entity.
 func (m *KnowledgeDocumentMutation) ClearOwner() {
 	m.clearedowner = true
@@ -1582,7 +2220,10 @@ func (m *KnowledgeDocumentMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *KnowledgeDocumentMutation) AddedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
+	if m.embeddings != nil {
+		edges = append(edges, knowledgedocument.EdgeEmbeddings)
+	}
 	if m.owner != nil {
 		edges = append(edges, knowledgedocument.EdgeOwner)
 	}
@@ -1593,6 +2234,12 @@ func (m *KnowledgeDocumentMutation) AddedEdges() []string {
 // name in this mutation.
 func (m *KnowledgeDocumentMutation) AddedIDs(name string) []ent.Value {
 	switch name {
+	case knowledgedocument.EdgeEmbeddings:
+		ids := make([]ent.Value, 0, len(m.embeddings))
+		for id := range m.embeddings {
+			ids = append(ids, id)
+		}
+		return ids
 	case knowledgedocument.EdgeOwner:
 		if id := m.owner; id != nil {
 			return []ent.Value{*id}
@@ -1603,19 +2250,33 @@ func (m *KnowledgeDocumentMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *KnowledgeDocumentMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
+	if m.removedembeddings != nil {
+		edges = append(edges, knowledgedocument.EdgeEmbeddings)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *KnowledgeDocumentMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case knowledgedocument.EdgeEmbeddings:
+		ids := make([]ent.Value, 0, len(m.removedembeddings))
+		for id := range m.removedembeddings {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *KnowledgeDocumentMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
+	if m.clearedembeddings {
+		edges = append(edges, knowledgedocument.EdgeEmbeddings)
+	}
 	if m.clearedowner {
 		edges = append(edges, knowledgedocument.EdgeOwner)
 	}
@@ -1626,6 +2287,8 @@ func (m *KnowledgeDocumentMutation) ClearedEdges() []string {
 // was cleared in this mutation.
 func (m *KnowledgeDocumentMutation) EdgeCleared(name string) bool {
 	switch name {
+	case knowledgedocument.EdgeEmbeddings:
+		return m.clearedembeddings
 	case knowledgedocument.EdgeOwner:
 		return m.clearedowner
 	}
@@ -1647,6 +2310,9 @@ func (m *KnowledgeDocumentMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *KnowledgeDocumentMutation) ResetEdge(name string) error {
 	switch name {
+	case knowledgedocument.EdgeEmbeddings:
+		m.ResetEmbeddings()
+		return nil
 	case knowledgedocument.EdgeOwner:
 		m.ResetOwner()
 		return nil

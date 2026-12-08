@@ -11,7 +11,7 @@ import (
 func TestLoadBindsOnlyReferencedEnvironmentVariables(t *testing.T) {
 	t.Setenv("HTTP_ADDR", "127.0.0.1:9555")
 	t.Setenv("APP_HTTP_ADDRESS", "127.0.0.1:9666")
-	t.Setenv("MYSQL_DSN", "unreferenced-dsn")
+	t.Setenv("POSTGRES_DSN", "unreferenced-dsn")
 	t.Setenv("SILICONFLOW_API_KEY", "unreferenced-model-key")
 	for _, name := range []string{"WOOD_TEST_DATABASE_DSN", "WOOD_TEST_MODEL_KEY"} {
 		t.Setenv(name, "")

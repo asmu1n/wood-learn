@@ -6,6 +6,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// DocumentEmbedding is the predicate function for documentembedding builders.
+type DocumentEmbedding func(*sql.Selector)
+
 // ImageGrant is the predicate function for imagegrant builders.
 type ImageGrant func(*sql.Selector)
 

@@ -33,7 +33,6 @@ const referenceLimit = 4
 
 type SemanticIndex interface {
 	Search(ctx context.Context, ownerID, documentID, query string, chunks []string, limit int) ([]int, error)
-	Delete(ctx context.Context, ownerID, documentID string) error
 }
 
 type ActiveDocumentTasks interface {
@@ -110,8 +109,7 @@ func (s *Service) List(ctx context.Context, ownerID string, page, pageSize int) 
 }
 
 func (s *Service) Delete(ctx context.Context, ownerID, id string) error {
-	// The Chroma call is part of the existing synchronous delete operation.
-	err := s.tx.WithinTx(ctx, port.WriteTxOnce, func(ctx context.Context) error {
+	err := s.tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
 		if err := s.owners.LockOwner(ctx, ownerID); err != nil {
 			return err
 		}
@@ -129,11 +127,6 @@ func (s *Service) Delete(ctx context.Context, ownerID, id string) error {
 		if active {
 			return domain.ErrDocumentInUse
 		}
-		if s.semantic != nil {
-			if err := s.deleteIndex(ctx, ownerID, id); err != nil {
-				return err
-			}
-		}
 		return s.repo.DeleteDocument(ctx, ownerID, id)
 	})
 	switch {
@@ -144,16 +137,6 @@ func (s *Service) Delete(ctx context.Context, ownerID, id string) error {
 	default:
 		return err
 	}
-}
-
-func (s *Service) deleteIndex(ctx context.Context, ownerID, id string) error {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if err := s.semantic.Delete(ctx, ownerID, id); err != nil {
-		s.log.WarnContext(ctx, "document index deletion failed", "event", "knowledge.index_delete_failed", "error", err)
-		return response.NewBizErrorWithDetail(response.Unavailable, "文档索引暂不可用，请稍后重试删除")
-	}
-	return nil
 }
 
 func (s *Service) ReadyDocument(ctx context.Context, ownerID, id string) (*domain.Document, error) {

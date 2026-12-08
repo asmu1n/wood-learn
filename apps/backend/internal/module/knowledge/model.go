@@ -34,3 +34,10 @@ type Source struct {
 	FileName   string `json:"fileName"`
 	ChunkCount int    `json:"chunkCount"`
 }
+
+const EmbeddingDimensions = 1024
+
+type ChunkEmbedding struct {
+	Position int
+	Values   []float32
+}

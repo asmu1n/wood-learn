@@ -8,6 +8,18 @@ import (
 	"wood-learn/backend/ent"
 )
 
+// The DocumentEmbeddingFunc type is an adapter to allow the use of ordinary
+// function as DocumentEmbedding mutator.
+type DocumentEmbeddingFunc func(context.Context, *ent.DocumentEmbeddingMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DocumentEmbeddingFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DocumentEmbeddingMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DocumentEmbeddingMutation", m)
+}
+
 // The ImageGrantFunc type is an adapter to allow the use of ordinary
 // function as ImageGrant mutator.
 type ImageGrantFunc func(context.Context, *ent.ImageGrantMutation) (ent.Value, error)

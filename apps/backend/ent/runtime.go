@@ -4,6 +4,7 @@ package ent
 
 import (
 	"time"
+	"wood-learn/backend/ent/documentembedding"
 	"wood-learn/backend/ent/imagegrant"
 	"wood-learn/backend/ent/knowledgedocument"
 	"wood-learn/backend/ent/quizsubmission"
@@ -17,6 +18,20 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	documentembeddingFields := schema.DocumentEmbedding{}.Fields()
+	_ = documentembeddingFields
+	// documentembeddingDescDocumentID is the schema descriptor for document_id field.
+	documentembeddingDescDocumentID := documentembeddingFields[0].Descriptor()
+	// documentembedding.DocumentIDValidator is a validator for the "document_id" field. It is called by the builders before save.
+	documentembedding.DocumentIDValidator = documentembeddingDescDocumentID.Validators[0].(func(string) error)
+	// documentembeddingDescFingerprint is the schema descriptor for fingerprint field.
+	documentembeddingDescFingerprint := documentembeddingFields[1].Descriptor()
+	// documentembedding.FingerprintValidator is a validator for the "fingerprint" field. It is called by the builders before save.
+	documentembedding.FingerprintValidator = documentembeddingDescFingerprint.Validators[0].(func(string) error)
+	// documentembeddingDescPosition is the schema descriptor for position field.
+	documentembeddingDescPosition := documentembeddingFields[2].Descriptor()
+	// documentembedding.PositionValidator is a validator for the "position" field. It is called by the builders before save.
+	documentembedding.PositionValidator = documentembeddingDescPosition.Validators[0].(func(int) error)
 	imagegrantFields := schema.ImageGrant{}.Fields()
 	_ = imagegrantFields
 	// imagegrantDescOwnerID is the schema descriptor for owner_id field.

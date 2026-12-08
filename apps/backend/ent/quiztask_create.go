@@ -12,6 +12,8 @@ import (
 	"wood-learn/backend/ent/user"
 	"wood-learn/backend/internal/module/quiz"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 )
@@ -21,6 +23,7 @@ type QuizTaskCreate struct {
 	config
 	mutation *QuizTaskMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOwnerID sets the "owner_id" field.
@@ -259,6 +262,7 @@ func (_c *QuizTaskCreate) createSpec() (*QuizTask, *sqlgraph.CreateSpec) {
 		_node = &QuizTask{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(quiztask.Table, sqlgraph.NewFieldSpec(quiztask.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -323,11 +327,286 @@ func (_c *QuizTaskCreate) createSpec() (*QuizTask, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.QuizTask.Create().
+//		SetOwnerID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.QuizTaskUpsert) {
+//			SetOwnerID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *QuizTaskCreate) OnConflict(opts ...sql.ConflictOption) *QuizTaskUpsertOne {
+	_c.conflict = opts
+	return &QuizTaskUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.QuizTask.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *QuizTaskCreate) OnConflictColumns(columns ...string) *QuizTaskUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &QuizTaskUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// QuizTaskUpsertOne is the builder for "upsert"-ing
+	//  one QuizTask node.
+	QuizTaskUpsertOne struct {
+		create *QuizTaskCreate
+	}
+
+	// QuizTaskUpsert is the "OnConflict" setter.
+	QuizTaskUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *QuizTaskUpsert) SetStatus(v quiztask.Status) *QuizTaskUpsert {
+	u.Set(quiztask.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *QuizTaskUpsert) UpdateStatus() *QuizTaskUpsert {
+	u.SetExcluded(quiztask.FieldStatus)
+	return u
+}
+
+// SetLeaseUntil sets the "lease_until" field.
+func (u *QuizTaskUpsert) SetLeaseUntil(v int64) *QuizTaskUpsert {
+	u.Set(quiztask.FieldLeaseUntil, v)
+	return u
+}
+
+// UpdateLeaseUntil sets the "lease_until" field to the value that was provided on create.
+func (u *QuizTaskUpsert) UpdateLeaseUntil() *QuizTaskUpsert {
+	u.SetExcluded(quiztask.FieldLeaseUntil)
+	return u
+}
+
+// AddLeaseUntil adds v to the "lease_until" field.
+func (u *QuizTaskUpsert) AddLeaseUntil(v int64) *QuizTaskUpsert {
+	u.Add(quiztask.FieldLeaseUntil, v)
+	return u
+}
+
+// SetQuiz sets the "quiz" field.
+func (u *QuizTaskUpsert) SetQuiz(v *quiz.Quiz) *QuizTaskUpsert {
+	u.Set(quiztask.FieldQuiz, v)
+	return u
+}
+
+// UpdateQuiz sets the "quiz" field to the value that was provided on create.
+func (u *QuizTaskUpsert) UpdateQuiz() *QuizTaskUpsert {
+	u.SetExcluded(quiztask.FieldQuiz)
+	return u
+}
+
+// ClearQuiz clears the value of the "quiz" field.
+func (u *QuizTaskUpsert) ClearQuiz() *QuizTaskUpsert {
+	u.SetNull(quiztask.FieldQuiz)
+	return u
+}
+
+// SetErrorMessage sets the "error_message" field.
+func (u *QuizTaskUpsert) SetErrorMessage(v string) *QuizTaskUpsert {
+	u.Set(quiztask.FieldErrorMessage, v)
+	return u
+}
+
+// UpdateErrorMessage sets the "error_message" field to the value that was provided on create.
+func (u *QuizTaskUpsert) UpdateErrorMessage() *QuizTaskUpsert {
+	u.SetExcluded(quiztask.FieldErrorMessage)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.QuizTask.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(quiztask.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *QuizTaskUpsertOne) UpdateNewValues() *QuizTaskUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(quiztask.FieldID)
+		}
+		if _, exists := u.create.mutation.OwnerID(); exists {
+			s.SetIgnore(quiztask.FieldOwnerID)
+		}
+		if _, exists := u.create.mutation.Request(); exists {
+			s.SetIgnore(quiztask.FieldRequest)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(quiztask.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.QuizTask.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *QuizTaskUpsertOne) Ignore() *QuizTaskUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *QuizTaskUpsertOne) DoNothing() *QuizTaskUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the QuizTaskCreate.OnConflict
+// documentation for more info.
+func (u *QuizTaskUpsertOne) Update(set func(*QuizTaskUpsert)) *QuizTaskUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&QuizTaskUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *QuizTaskUpsertOne) SetStatus(v quiztask.Status) *QuizTaskUpsertOne {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *QuizTaskUpsertOne) UpdateStatus() *QuizTaskUpsertOne {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetLeaseUntil sets the "lease_until" field.
+func (u *QuizTaskUpsertOne) SetLeaseUntil(v int64) *QuizTaskUpsertOne {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.SetLeaseUntil(v)
+	})
+}
+
+// AddLeaseUntil adds v to the "lease_until" field.
+func (u *QuizTaskUpsertOne) AddLeaseUntil(v int64) *QuizTaskUpsertOne {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.AddLeaseUntil(v)
+	})
+}
+
+// UpdateLeaseUntil sets the "lease_until" field to the value that was provided on create.
+func (u *QuizTaskUpsertOne) UpdateLeaseUntil() *QuizTaskUpsertOne {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.UpdateLeaseUntil()
+	})
+}
+
+// SetQuiz sets the "quiz" field.
+func (u *QuizTaskUpsertOne) SetQuiz(v *quiz.Quiz) *QuizTaskUpsertOne {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.SetQuiz(v)
+	})
+}
+
+// UpdateQuiz sets the "quiz" field to the value that was provided on create.
+func (u *QuizTaskUpsertOne) UpdateQuiz() *QuizTaskUpsertOne {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.UpdateQuiz()
+	})
+}
+
+// ClearQuiz clears the value of the "quiz" field.
+func (u *QuizTaskUpsertOne) ClearQuiz() *QuizTaskUpsertOne {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.ClearQuiz()
+	})
+}
+
+// SetErrorMessage sets the "error_message" field.
+func (u *QuizTaskUpsertOne) SetErrorMessage(v string) *QuizTaskUpsertOne {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.SetErrorMessage(v)
+	})
+}
+
+// UpdateErrorMessage sets the "error_message" field to the value that was provided on create.
+func (u *QuizTaskUpsertOne) UpdateErrorMessage() *QuizTaskUpsertOne {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.UpdateErrorMessage()
+	})
+}
+
+// Exec executes the query.
+func (u *QuizTaskUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for QuizTaskCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *QuizTaskUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *QuizTaskUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: QuizTaskUpsertOne.ID is not supported by MySQL driver. Use QuizTaskUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *QuizTaskUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // QuizTaskCreateBulk is the builder for creating many QuizTask entities in bulk.
 type QuizTaskCreateBulk struct {
 	config
 	err      error
 	builders []*QuizTaskCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the QuizTask entities in the database.
@@ -357,6 +636,7 @@ func (_c *QuizTaskCreateBulk) Save(ctx context.Context) ([]*QuizTask, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -403,6 +683,199 @@ func (_c *QuizTaskCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *QuizTaskCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.QuizTask.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.QuizTaskUpsert) {
+//			SetOwnerID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *QuizTaskCreateBulk) OnConflict(opts ...sql.ConflictOption) *QuizTaskUpsertBulk {
+	_c.conflict = opts
+	return &QuizTaskUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.QuizTask.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *QuizTaskCreateBulk) OnConflictColumns(columns ...string) *QuizTaskUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &QuizTaskUpsertBulk{
+		create: _c,
+	}
+}
+
+// QuizTaskUpsertBulk is the builder for "upsert"-ing
+// a bulk of QuizTask nodes.
+type QuizTaskUpsertBulk struct {
+	create *QuizTaskCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.QuizTask.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(quiztask.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *QuizTaskUpsertBulk) UpdateNewValues() *QuizTaskUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(quiztask.FieldID)
+			}
+			if _, exists := b.mutation.OwnerID(); exists {
+				s.SetIgnore(quiztask.FieldOwnerID)
+			}
+			if _, exists := b.mutation.Request(); exists {
+				s.SetIgnore(quiztask.FieldRequest)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(quiztask.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.QuizTask.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *QuizTaskUpsertBulk) Ignore() *QuizTaskUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *QuizTaskUpsertBulk) DoNothing() *QuizTaskUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the QuizTaskCreateBulk.OnConflict
+// documentation for more info.
+func (u *QuizTaskUpsertBulk) Update(set func(*QuizTaskUpsert)) *QuizTaskUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&QuizTaskUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *QuizTaskUpsertBulk) SetStatus(v quiztask.Status) *QuizTaskUpsertBulk {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *QuizTaskUpsertBulk) UpdateStatus() *QuizTaskUpsertBulk {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetLeaseUntil sets the "lease_until" field.
+func (u *QuizTaskUpsertBulk) SetLeaseUntil(v int64) *QuizTaskUpsertBulk {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.SetLeaseUntil(v)
+	})
+}
+
+// AddLeaseUntil adds v to the "lease_until" field.
+func (u *QuizTaskUpsertBulk) AddLeaseUntil(v int64) *QuizTaskUpsertBulk {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.AddLeaseUntil(v)
+	})
+}
+
+// UpdateLeaseUntil sets the "lease_until" field to the value that was provided on create.
+func (u *QuizTaskUpsertBulk) UpdateLeaseUntil() *QuizTaskUpsertBulk {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.UpdateLeaseUntil()
+	})
+}
+
+// SetQuiz sets the "quiz" field.
+func (u *QuizTaskUpsertBulk) SetQuiz(v *quiz.Quiz) *QuizTaskUpsertBulk {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.SetQuiz(v)
+	})
+}
+
+// UpdateQuiz sets the "quiz" field to the value that was provided on create.
+func (u *QuizTaskUpsertBulk) UpdateQuiz() *QuizTaskUpsertBulk {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.UpdateQuiz()
+	})
+}
+
+// ClearQuiz clears the value of the "quiz" field.
+func (u *QuizTaskUpsertBulk) ClearQuiz() *QuizTaskUpsertBulk {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.ClearQuiz()
+	})
+}
+
+// SetErrorMessage sets the "error_message" field.
+func (u *QuizTaskUpsertBulk) SetErrorMessage(v string) *QuizTaskUpsertBulk {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.SetErrorMessage(v)
+	})
+}
+
+// UpdateErrorMessage sets the "error_message" field to the value that was provided on create.
+func (u *QuizTaskUpsertBulk) UpdateErrorMessage() *QuizTaskUpsertBulk {
+	return u.Update(func(s *QuizTaskUpsert) {
+		s.UpdateErrorMessage()
+	})
+}
+
+// Exec executes the query.
+func (u *QuizTaskUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the QuizTaskCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for QuizTaskCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *QuizTaskUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

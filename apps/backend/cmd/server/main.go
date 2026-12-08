@@ -29,6 +29,7 @@ import (
 	"wood-learn/backend/internal/httpapi/binding"
 	"wood-learn/backend/internal/infra/database"
 	"wood-learn/backend/internal/infra/document"
+	"wood-learn/backend/internal/infra/embedding"
 	"wood-learn/backend/internal/infra/imagegen"
 	"wood-learn/backend/internal/infra/llm"
 	"wood-learn/backend/internal/infra/objectstore"
@@ -74,7 +75,7 @@ func run(ctx context.Context, configPath string) error {
 	var registrars []httpapi.RouteRegistrar
 	if cfg.Database.DSN != "" {
 		startupCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		db, err := database.OpenMySQL(startupCtx, cfg.Database.DSN)
+		db, err := database.OpenPostgres(startupCtx, cfg.Database.DSN)
 		cancel()
 		if err != nil {
 			cause := err
@@ -105,8 +106,8 @@ func run(ctx context.Context, configPath string) error {
 		var index knowledgeapp.SemanticIndex
 		var retrievalTimeout time.Duration
 		if cfg.RAG.Enabled {
-			index = semantic.New(cfg.RAG)
 			if cfg.RAG.Embedding.APIKey != "" {
+				index = knowledgeapp.NewRetriever(embedding.NewDashScope(cfg.RAG), semantic.New(tx))
 				retrievalTimeout = cfg.RAG.Timeout
 			} else {
 				knowledgeLog.Warn("embedding key missing, using keyword retrieval", "event", "knowledge.embedding_key_missing")

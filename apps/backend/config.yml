@@ -7,7 +7,7 @@ http:
   address: "127.0.0.1:8080"
 
 database:
-  dsn: "${MYSQL_DSN}"
+  dsn: "${POSTGRES_DSN}"
 
 llm:
   provider: siliconflow
@@ -36,7 +36,6 @@ knowledge:
 
 rag:
   enabled: true
-  chroma_url: "http://127.0.0.1:8000"
   timeout: 60s
   embedding:
     base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"

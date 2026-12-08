@@ -5,7 +5,7 @@ import "context"
 type TxMode uint8
 
 const (
-	// WriteTx uses READ COMMITTED and can replay database-only work after a deadlock.
+	// WriteTx uses READ COMMITTED and can replay database-only work after a deadlock or serialization failure.
 	WriteTx TxMode = iota
 	// ReadSnapshot uses a read-only REPEATABLE READ transaction.
 	ReadSnapshot

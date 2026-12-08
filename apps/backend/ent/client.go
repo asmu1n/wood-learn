@@ -11,6 +11,7 @@ import (
 
 	"wood-learn/backend/ent/migrate"
 
+	"wood-learn/backend/ent/documentembedding"
 	"wood-learn/backend/ent/imagegrant"
 	"wood-learn/backend/ent/knowledgedocument"
 	"wood-learn/backend/ent/quizsubmission"
@@ -29,6 +30,8 @@ type Client struct {
 	config
 	// Schema is the client for creating, migrating and dropping schema.
 	Schema *migrate.Schema
+	// DocumentEmbedding is the client for interacting with the DocumentEmbedding builders.
+	DocumentEmbedding *DocumentEmbeddingClient
 	// ImageGrant is the client for interacting with the ImageGrant builders.
 	ImageGrant *ImageGrantClient
 	// KnowledgeDocument is the client for interacting with the KnowledgeDocument builders.
@@ -52,6 +55,7 @@ func NewClient(opts ...Option) *Client {
 
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
+	c.DocumentEmbedding = NewDocumentEmbeddingClient(c.config)
 	c.ImageGrant = NewImageGrantClient(c.config)
 	c.KnowledgeDocument = NewKnowledgeDocumentClient(c.config)
 	c.QuizSubmission = NewQuizSubmissionClient(c.config)
@@ -150,6 +154,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	return &Tx{
 		ctx:               ctx,
 		config:            cfg,
+		DocumentEmbedding: NewDocumentEmbeddingClient(cfg),
 		ImageGrant:        NewImageGrantClient(cfg),
 		KnowledgeDocument: NewKnowledgeDocumentClient(cfg),
 		QuizSubmission:    NewQuizSubmissionClient(cfg),
@@ -175,6 +180,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	return &Tx{
 		ctx:               ctx,
 		config:            cfg,
+		DocumentEmbedding: NewDocumentEmbeddingClient(cfg),
 		ImageGrant:        NewImageGrantClient(cfg),
 		KnowledgeDocument: NewKnowledgeDocumentClient(cfg),
 		QuizSubmission:    NewQuizSubmissionClient(cfg),
@@ -187,7 +193,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 // Debug returns a new debug-client. It's used to get verbose logging on specific operations.
 //
 //	client.Debug().
-//		ImageGrant.
+//		DocumentEmbedding.
 //		Query().
 //		Count(ctx)
 func (c *Client) Debug() *Client {
@@ -210,8 +216,8 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.ImageGrant, c.KnowledgeDocument, c.QuizSubmission, c.QuizTask, c.User,
-		c.UserSession,
+		c.DocumentEmbedding, c.ImageGrant, c.KnowledgeDocument, c.QuizSubmission,
+		c.QuizTask, c.User, c.UserSession,
 	} {
 		n.Use(hooks...)
 	}
@@ -221,8 +227,8 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.ImageGrant, c.KnowledgeDocument, c.QuizSubmission, c.QuizTask, c.User,
-		c.UserSession,
+		c.DocumentEmbedding, c.ImageGrant, c.KnowledgeDocument, c.QuizSubmission,
+		c.QuizTask, c.User, c.UserSession,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -231,6 +237,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 // Mutate implements the ent.Mutator interface.
 func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
+	case *DocumentEmbeddingMutation:
+		return c.DocumentEmbedding.mutate(ctx, m)
 	case *ImageGrantMutation:
 		return c.ImageGrant.mutate(ctx, m)
 	case *KnowledgeDocumentMutation:
@@ -245,6 +253,155 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.UserSession.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
+	}
+}
+
+// DocumentEmbeddingClient is a client for the DocumentEmbedding schema.
+type DocumentEmbeddingClient struct {
+	config
+}
+
+// NewDocumentEmbeddingClient returns a client for the DocumentEmbedding from the given config.
+func NewDocumentEmbeddingClient(c config) *DocumentEmbeddingClient {
+	return &DocumentEmbeddingClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `documentembedding.Hooks(f(g(h())))`.
+func (c *DocumentEmbeddingClient) Use(hooks ...Hook) {
+	c.hooks.DocumentEmbedding = append(c.hooks.DocumentEmbedding, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `documentembedding.Intercept(f(g(h())))`.
+func (c *DocumentEmbeddingClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DocumentEmbedding = append(c.inters.DocumentEmbedding, interceptors...)
+}
+
+// Create returns a builder for creating a DocumentEmbedding entity.
+func (c *DocumentEmbeddingClient) Create() *DocumentEmbeddingCreate {
+	mutation := newDocumentEmbeddingMutation(c.config, OpCreate)
+	return &DocumentEmbeddingCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DocumentEmbedding entities.
+func (c *DocumentEmbeddingClient) CreateBulk(builders ...*DocumentEmbeddingCreate) *DocumentEmbeddingCreateBulk {
+	return &DocumentEmbeddingCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DocumentEmbeddingClient) MapCreateBulk(slice any, setFunc func(*DocumentEmbeddingCreate, int)) *DocumentEmbeddingCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DocumentEmbeddingCreateBulk{err: fmt.Errorf("calling to DocumentEmbeddingClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DocumentEmbeddingCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DocumentEmbeddingCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DocumentEmbedding.
+func (c *DocumentEmbeddingClient) Update() *DocumentEmbeddingUpdate {
+	mutation := newDocumentEmbeddingMutation(c.config, OpUpdate)
+	return &DocumentEmbeddingUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DocumentEmbeddingClient) UpdateOne(_m *DocumentEmbedding) *DocumentEmbeddingUpdateOne {
+	mutation := newDocumentEmbeddingMutation(c.config, OpUpdateOne, withDocumentEmbedding(_m))
+	return &DocumentEmbeddingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DocumentEmbeddingClient) UpdateOneID(id int) *DocumentEmbeddingUpdateOne {
+	mutation := newDocumentEmbeddingMutation(c.config, OpUpdateOne, withDocumentEmbeddingID(id))
+	return &DocumentEmbeddingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DocumentEmbedding.
+func (c *DocumentEmbeddingClient) Delete() *DocumentEmbeddingDelete {
+	mutation := newDocumentEmbeddingMutation(c.config, OpDelete)
+	return &DocumentEmbeddingDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DocumentEmbeddingClient) DeleteOne(_m *DocumentEmbedding) *DocumentEmbeddingDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DocumentEmbeddingClient) DeleteOneID(id int) *DocumentEmbeddingDeleteOne {
+	builder := c.Delete().Where(documentembedding.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DocumentEmbeddingDeleteOne{builder}
+}
+
+// Query returns a query builder for DocumentEmbedding.
+func (c *DocumentEmbeddingClient) Query() *DocumentEmbeddingQuery {
+	return &DocumentEmbeddingQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDocumentEmbedding},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DocumentEmbedding entity by its id.
+func (c *DocumentEmbeddingClient) Get(ctx context.Context, id int) (*DocumentEmbedding, error) {
+	return c.Query().Where(documentembedding.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DocumentEmbeddingClient) GetX(ctx context.Context, id int) *DocumentEmbedding {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDocument queries the document edge of a DocumentEmbedding.
+func (c *DocumentEmbeddingClient) QueryDocument(_m *DocumentEmbedding) *KnowledgeDocumentQuery {
+	query := (&KnowledgeDocumentClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(documentembedding.Table, documentembedding.FieldID, id),
+			sqlgraph.To(knowledgedocument.Table, knowledgedocument.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, documentembedding.DocumentTable, documentembedding.DocumentColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DocumentEmbeddingClient) Hooks() []Hook {
+	return c.hooks.DocumentEmbedding
+}
+
+// Interceptors returns the client interceptors.
+func (c *DocumentEmbeddingClient) Interceptors() []Interceptor {
+	return c.inters.DocumentEmbedding
+}
+
+func (c *DocumentEmbeddingClient) mutate(ctx context.Context, m *DocumentEmbeddingMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DocumentEmbeddingCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DocumentEmbeddingUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DocumentEmbeddingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DocumentEmbeddingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DocumentEmbedding mutation op: %q", m.Op())
 	}
 }
 
@@ -503,6 +660,22 @@ func (c *KnowledgeDocumentClient) GetX(ctx context.Context, id string) *Knowledg
 		panic(err)
 	}
 	return obj
+}
+
+// QueryEmbeddings queries the embeddings edge of a KnowledgeDocument.
+func (c *KnowledgeDocumentClient) QueryEmbeddings(_m *KnowledgeDocument) *DocumentEmbeddingQuery {
+	query := (&DocumentEmbeddingClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(knowledgedocument.Table, knowledgedocument.FieldID, id),
+			sqlgraph.To(documentembedding.Table, documentembedding.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, knowledgedocument.EmbeddingsTable, knowledgedocument.EmbeddingsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
 }
 
 // QueryOwner queries the owner edge of a KnowledgeDocument.
@@ -1241,11 +1414,11 @@ func (c *UserSessionClient) mutate(ctx context.Context, m *UserSessionMutation) 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		ImageGrant, KnowledgeDocument, QuizSubmission, QuizTask, User,
-		UserSession []ent.Hook
+		DocumentEmbedding, ImageGrant, KnowledgeDocument, QuizSubmission, QuizTask,
+		User, UserSession []ent.Hook
 	}
 	inters struct {
-		ImageGrant, KnowledgeDocument, QuizSubmission, QuizTask, User,
-		UserSession []ent.Interceptor
+		DocumentEmbedding, ImageGrant, KnowledgeDocument, QuizSubmission, QuizTask,
+		User, UserSession []ent.Interceptor
 	}
 )

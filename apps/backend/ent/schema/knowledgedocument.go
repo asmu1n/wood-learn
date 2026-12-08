@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"entgo.io/ent"
-	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -23,7 +23,7 @@ func (KnowledgeDocument) Fields() []ent.Field {
 		field.Enum("file_type").Values("txt", "md", "docx", "pdf").Immutable(),
 		field.Int("size").Positive().Immutable(),
 		field.Enum("status").Values("pending", "processing", "ready", "failed").Default("pending"),
-		field.Bytes("payload").SchemaType(map[string]string{dialect.MySQL: "mediumblob"}).Optional().Sensitive(),
+		field.Bytes("payload").Optional().Sensitive(),
 		field.JSON("chunks", []string{}).Optional().Sensitive(),
 		field.Int("chunk_count").Default(0).NonNegative(),
 		field.Int64("lease_until").Default(0),
@@ -34,6 +34,7 @@ func (KnowledgeDocument) Fields() []ent.Field {
 
 func (KnowledgeDocument) Edges() []ent.Edge {
 	return []ent.Edge{
+		edge.To("embeddings", DocumentEmbedding.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.From("owner", User.Type).Ref("documents").Field("owner_id").Unique().Required().Immutable(),
 	}
 }

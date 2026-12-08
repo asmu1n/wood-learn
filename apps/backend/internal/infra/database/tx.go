@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/go-sql-driver/mysql"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"wood-learn/backend/ent"
 	"wood-learn/backend/internal/port"
@@ -90,7 +90,7 @@ func (m *Manager) WithinTx(ctx context.Context, mode port.TxMode, fn func(contex
 			}
 			return nil
 		}
-		if attempt == attempts || !isDeadlock(err) {
+		if attempt == attempts || !isRetryable(err) {
 			return err
 		}
 		timer := time.NewTimer(time.Duration(attempt) * 10 * time.Millisecond)
@@ -161,9 +161,9 @@ func (m *Manager) run(ctx context.Context, mode port.TxMode, options *sql.TxOpti
 	return state.afterCommit, nil
 }
 
-func isDeadlock(err error) bool {
-	var mysqlErr *mysql.MySQLError
-	return errors.As(err, &mysqlErr) && mysqlErr.Number == 1213
+func isRetryable(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && (pgErr.Code == "40P01" || pgErr.Code == "40001")
 }
 
 func runAfterCommit(ctx context.Context, fn func(context.Context)) {

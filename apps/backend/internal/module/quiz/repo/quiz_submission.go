@@ -2,6 +2,8 @@ package repo
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
@@ -9,13 +11,12 @@ import (
 	"wood-learn/backend/ent"
 	"wood-learn/backend/ent/quizsubmission"
 	"wood-learn/backend/ent/quiztask"
-	"wood-learn/backend/internal/infra/database"
 	"wood-learn/backend/internal/module/quiz"
 )
 
 func (s *QuizRepository) SaveSubmission(ctx context.Context, submission quiz.Submission) (*quiz.Submission, bool, error) {
 	// The score, history entry and XP award share one row and one insert.
-	row, err := s.db.Cli(ctx).QuizSubmission.Create().
+	create := s.db.Cli(ctx).QuizSubmission.Create().
 		SetOwnerID(submission.OwnerID).
 		SetQuizID(submission.QuizID).
 		SetIdempotencyKey(submission.IdempotencyKey).
@@ -23,12 +24,13 @@ func (s *QuizRepository) SaveSubmission(ctx context.Context, submission quiz.Sub
 		SetCorrectCount(submission.Score.CorrectCount).
 		SetQuestionCount(submission.Score.QuestionCount).
 		SetExperienceGained(submission.ExperienceGained).
-		SetCreatedAt(time.Now().UTC().Truncate(time.Second)).
-		Save(ctx)
+		SetCreatedAt(time.Now().UTC().Truncate(time.Second))
+	create.OnConflict(entsql.ConflictColumns(quizsubmission.FieldOwnerID, quizsubmission.FieldIdempotencyKey), entsql.DoNothing())
+	row, err := create.Save(ctx)
 	if err == nil {
 		return submissionFromRow(row), true, nil
 	}
-	if !database.IsDuplicateKey(err) {
+	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, false, err
 	}
 	row, err = s.db.Cli(ctx).QuizSubmission.Query().Where(

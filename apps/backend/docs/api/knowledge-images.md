@@ -11,7 +11,7 @@
 | `GET /api/knowledge/documents/{documentId}` | `200` | `documentId`、`fileName`、`fileType`、`size`、`status`、`chunkCount` 和 `createdAt`，失败时附 `error` |
 | `DELETE /api/knowledge/documents/{documentId}` | `200` | 删除自己拥有的文档，响应 `data` 为 `null` |
 
-支持 UTF-8 TXT、Markdown、DOCX 和带文本层的 PDF。文件大小上限 10 MiB，解析文本上限 512 KiB。PDF 文本通过 Poppler 的 `pdftotext` 提取。扫描件需要先完成 OCR 才能提供文本层。状态为 `pending`、`processing`、`ready` 或 `failed`。解析结束后，MySQL 保留元数据与文本片段，上传原件从任务记录中清除。接口只返回元数据。
+支持 UTF-8 TXT、Markdown、DOCX 和带文本层的 PDF。文件大小上限 10 MiB，解析文本上限 512 KiB。PDF 文本通过 Poppler 的 `pdftotext` 提取。扫描件需要先完成 OCR 才能提供文本层。状态为 `pending`、`processing`、`ready` 或 `failed`。解析结束后，PostgreSQL 保留元数据与文本片段，上传原件从任务记录中清除。接口只返回元数据。
 
 文档归属不符或不存在时返回 `404 / 40001`。将未就绪或解析失败的文档用于出题时返回 `409 / 40900`。超过上传大小限制时返回 `413 / 40000`。
 
@@ -29,9 +29,9 @@
 }
 ```
 
-在原有 `POST /api/quiz-tasks` 请求中选择 `documentId`。配置语义检索后，服务用百炼生成主题向量，由 Chroma 在当前用户的指定文档中查找最相关的至多四段。新旧文档在首次引用时建立索引，`ready` 表示解析完成。缺少 Embedding 密钥或语义检索失败时，使用词项匹配；没有词项匹配时使用文档开头。Genkit 将选中的片段作为参考资料交给配置的模型。若同时启用联网出题，私有片段优先用于生成题目，Tavily 只接收请求中的主题或 URL。完成后，`result.knowledgeSource` 返回 `documentId`、`fileName` 和实际使用的 `chunkCount`。
+在原有 `POST /api/quiz-tasks` 请求中选择 `documentId`。配置语义检索后，服务用百炼生成主题向量，由 pgvector 在当前用户的指定文档中查找最相关的至多四段。文档在首次引用时建立索引，`ready` 表示解析完成。缺少 Embedding 密钥或语义检索失败时，使用词项匹配；没有词项匹配时使用文档开头。Genkit 将选中的片段作为参考资料交给配置的模型。若同时启用联网出题，私有片段优先用于生成题目，Tavily 只接收请求中的主题或 URL。完成后，`result.knowledgeSource` 返回 `documentId`、`fileName` 和实际使用的 `chunkCount`。
 
-启用语义检索时，删除文档同时清理向量索引。Chroma 暂不可用时返回 `503 / 50300`，文档仍保留，可以在服务恢复后重试。
+删除文档和级联删除其向量记录在同一个 PostgreSQL 事务内完成。已有活跃测验任务引用文档时，删除仍返回 `409 / 40900`。
 
 ## 可选配图
 
@@ -52,7 +52,7 @@
 
 ## HTTP 验收
 
-用 [knowledge-images.http](../../test/http/knowledge-images.http) 重放上传、轮询、出题与配图读取。自动验收使用真实 MySQL 8.4 和 Poppler，微信、Genkit 模型、DashScope 和 R2 使用 HTTP 替身。
+用 [knowledge-images.http](../../test/http/knowledge-images.http) 重放上传、轮询、出题与配图读取。自动验收使用真实 PostgreSQL 与 pgvector 和 Poppler，微信、Genkit 模型、DashScope 和 R2 使用 HTTP 替身。
 
 | 场景 | 2026-12-06 实测结果 |
 | --- | --- |

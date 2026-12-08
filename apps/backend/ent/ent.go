@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"sync"
+	"wood-learn/backend/ent/documentembedding"
 	"wood-learn/backend/ent/imagegrant"
 	"wood-learn/backend/ent/knowledgedocument"
 	"wood-learn/backend/ent/quizsubmission"
@@ -78,6 +79,7 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
+			documentembedding.Table: documentembedding.ValidColumn,
 			imagegrant.Table:        imagegrant.ValidColumn,
 			knowledgedocument.Table: knowledgedocument.ValidColumn,
 			quizsubmission.Table:    quizsubmission.ValidColumn,

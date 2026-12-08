@@ -12,6 +12,8 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// DocumentEmbedding is the client for interacting with the DocumentEmbedding builders.
+	DocumentEmbedding *DocumentEmbeddingClient
 	// ImageGrant is the client for interacting with the ImageGrant builders.
 	ImageGrant *ImageGrantClient
 	// KnowledgeDocument is the client for interacting with the KnowledgeDocument builders.
@@ -155,6 +157,7 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.DocumentEmbedding = NewDocumentEmbeddingClient(tx.config)
 	tx.ImageGrant = NewImageGrantClient(tx.config)
 	tx.KnowledgeDocument = NewKnowledgeDocumentClient(tx.config)
 	tx.QuizSubmission = NewQuizSubmissionClient(tx.config)
@@ -170,7 +173,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: ImageGrant.QueryXXX(), the query will be executed
+// applies a query, for example: DocumentEmbedding.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

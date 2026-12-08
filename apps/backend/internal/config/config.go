@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"wood-learn/backend/internal/module/knowledge"
 )
 
 type Config struct {
@@ -67,7 +69,6 @@ type Knowledge struct {
 
 type RAG struct {
 	Enabled   bool          `mapstructure:"enabled"`
-	ChromaURL string        `mapstructure:"chroma_url"`
 	Timeout   time.Duration `mapstructure:"timeout"`
 	Embedding struct {
 		BaseURL    string `mapstructure:"base_url"`
@@ -84,13 +85,10 @@ func (cfg RAG) validate() error {
 	if cfg.Timeout <= 0 || cfg.Timeout > 2*time.Minute {
 		return fmt.Errorf("rag.timeout must be positive and at most 2m")
 	}
-	if strings.TrimSpace(cfg.Embedding.Model) == "" || cfg.Embedding.Dimensions < 1 || cfg.Embedding.Dimensions > 4096 {
-		return fmt.Errorf("rag.embedding requires a model and dimensions between 1 and 4096")
+	if strings.TrimSpace(cfg.Embedding.Model) == "" || cfg.Embedding.Dimensions != knowledge.EmbeddingDimensions {
+		return fmt.Errorf("rag.embedding requires a model and dimensions equal to %d", knowledge.EmbeddingDimensions)
 	}
-	if err := validateEndpoint("rag.embedding.base_url", cfg.Embedding.BaseURL); err != nil {
-		return err
-	}
-	return validateEndpoint("rag.chroma_url", cfg.ChromaURL)
+	return validateEndpoint("rag.embedding.base_url", cfg.Embedding.BaseURL)
 }
 
 type Images struct {
