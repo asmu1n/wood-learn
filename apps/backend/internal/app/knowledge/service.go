@@ -52,6 +52,7 @@ func (s *Service) RetrievalTimeout() time.Duration {
 	return s.retrievalTimeout
 }
 
+// Upload 持有用户行锁检查文档数量并写入待解析任务，避免并发上传超出上限。
 func (s *Service) Upload(ctx context.Context, ownerID, name string, data []byte) (*domain.Document, error) {
 	name = strings.TrimSpace(path.Base(strings.ReplaceAll(name, "\\", "/")))
 	kind := strings.TrimPrefix(strings.ToLower(path.Ext(name)), ".")
@@ -108,6 +109,7 @@ func (s *Service) List(ctx context.Context, ownerID string, page, pageSize int) 
 	return s.repo.ListDocuments(ctx, ownerID, page, pageSize)
 }
 
+// Delete 与创建测验共用用户行锁，持锁期间检查活跃任务并删除文档。
 func (s *Service) Delete(ctx context.Context, ownerID, id string) error {
 	err := s.tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
 		if err := s.owners.LockOwner(ctx, ownerID); err != nil {
@@ -150,6 +152,7 @@ func (s *Service) ReadyDocument(ctx context.Context, ownerID, id string) (*domai
 	return doc, nil
 }
 
+// References 在选定的文档内优先使用向量检索，检索不可用时按词项匹配。
 func (s *Service) References(ctx context.Context, ownerID string, doc *domain.Document, topic string) ([]string, *domain.Source) {
 	if s.retrievalTimeout > 0 {
 		searchCtx, cancel := context.WithTimeout(ctx, s.retrievalTimeout)

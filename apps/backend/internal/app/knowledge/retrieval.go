@@ -27,6 +27,7 @@ func NewRetriever(embedder Embedder, index EmbeddingIndex) *Retriever {
 	return &Retriever{embedder: embedder, index: index}
 }
 
+// Search 先按当前 Embedding 指纹补齐缺失的向量，再对文档片段排序。
 func (r *Retriever) Search(ctx context.Context, ownerID, documentID, query string, chunks []string, limit int) ([]int, error) {
 	if len(chunks) == 0 || limit <= 0 {
 		return nil, errors.New("semantic retrieval requires chunks and a positive limit")

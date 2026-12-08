@@ -143,6 +143,7 @@ func (s *KnowledgeRepository) ClaimDocument(ctx context.Context, duration time.D
 	return &knowledge.ParseJob{ID: job.ID, Kind: string(job.FileType), Lease: lease, Payload: job.Payload}, nil
 }
 
+// FinishDocument 仅在租约匹配时保存解析结果并清除上传原件。
 func (s *KnowledgeRepository) FinishDocument(ctx context.Context, job knowledge.ParseJob, chunks []string, failure string) error {
 	update := s.db.Cli(ctx).KnowledgeDocument.Update().Where(
 		knowledgedocument.IDEQ(job.ID),

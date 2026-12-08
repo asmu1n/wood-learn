@@ -26,6 +26,7 @@ type Flows struct {
 
 var _ port.QuizAI = (*Flows)(nil)
 
+// NewFlows 注册出题和复盘流程，绑定嵌入的提示词，并按出题请求启用联网检索。
 func NewFlows(g *genkit.Genkit, lookup port.WebLookup, webTimeout time.Duration, opts ...ai.PromptExecuteOption) (*Flows, error) {
 	registerPromptSchemas(g)
 	generate := genkit.LookupDataPrompt[QuizPromptInput, *quiz.QuizContent](g, promptQuiz)

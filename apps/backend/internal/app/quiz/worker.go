@@ -60,6 +60,7 @@ func (w *Worker) Run(ctx context.Context) {
 	}
 }
 
+// processTask 领取出题租约，收集参考资料，校验模型输出后按需配图。
 func (w *Worker) processTask(ctx context.Context) (bool, error) {
 	lease := w.timeout + 30*time.Second
 	if w.knowledge != nil {
@@ -135,6 +136,7 @@ func (w *Worker) finishTask(ctx context.Context, task *domain.Task) (bool, error
 	return true, nil
 }
 
+// processReport 根据已保存的题目和逐题成绩生成复盘建议。
 func (w *Worker) processReport(ctx context.Context) (bool, error) {
 	submission, err := w.repo.ClaimSubmission(ctx, w.timeout+30*time.Second)
 	if err != nil || submission == nil {

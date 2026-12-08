@@ -34,6 +34,7 @@ type LoginResult struct {
 	ExpiresAt time.Time `json:"expiresAt"`
 }
 
+// Login 用微信登录凭证换取身份，签发会话令牌并保存令牌哈希。
 func (s *Service) Login(ctx context.Context, code string) (*LoginResult, error) {
 	code = strings.TrimSpace(code)
 	if code == "" || len(code) > 512 {
@@ -63,6 +64,7 @@ func (s *Service) Login(ctx context.Context, code string) (*LoginResult, error) 
 	return &LoginResult{UserID: id, Token: token, ExpiresAt: expiresAt}, nil
 }
 
+// Authenticate 用令牌哈希查找未过期的会话，并返回会话所属用户。
 func (s *Service) Authenticate(ctx context.Context, token string) (string, error) {
 	if len(token) != base64.RawURLEncoding.EncodedLen(32) {
 		return "", response.NewBizError(response.NotLogin)

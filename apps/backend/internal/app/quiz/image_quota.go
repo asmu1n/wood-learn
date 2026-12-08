@@ -19,6 +19,7 @@ func NewImageQuota(grants domain.ImageGrants, tx port.TxManager, owners user.Own
 	return &ImageQuota{grants: grants, tx: tx, owners: owners}
 }
 
+// ReserveImages 持有用户行锁检查并写入配图额度，同一任务重试时沿用已保存的授权。
 func (q *ImageQuota) ReserveImages(ctx context.Context, ownerID, taskID, day string, requested, limit int) (int, error) {
 	var granted int
 	err := q.tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {

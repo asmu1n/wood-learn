@@ -45,6 +45,7 @@ func (w *Worker) Run(ctx context.Context) {
 	}
 }
 
+// process 领取文档解析租约，提取并切分文本，再将结果写回当前租约对应的任务。
 func (w *Worker) process(ctx context.Context) (bool, error) {
 	job, err := w.repo.ClaimDocument(ctx, w.timeout+10*time.Second)
 	if err != nil || job == nil {

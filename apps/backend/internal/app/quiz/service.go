@@ -83,6 +83,8 @@ type SubmissionDetail struct {
 	AverageDurationMS *int64        `json:"averageDurationMs,omitempty"`
 }
 
+// CreateTask 保存待出题任务，提交后唤醒后台 worker。
+// 引用文档时持有用户行锁，直到文档检查和任务保存完成。
 func (s *Service) CreateTask(ctx context.Context, ownerID string, req domain.Request) (string, error) {
 	req.Topic = strings.TrimSpace(req.Topic)
 	if req.Topic == "" || utf8.RuneCountInString(req.Topic) > 2000 {
@@ -163,6 +165,7 @@ func (s *Service) Task(ctx context.Context, ownerID, id string) (*TaskStatus, er
 	return result, nil
 }
 
+// publicQuiz 构造作答前的题目与配图视图，隐藏正确答案和讲解。
 func publicQuiz(task *domain.Task) *PublicQuiz {
 	questions := make([]PublicQuestion, 0, len(task.Quiz.Questions))
 	for _, item := range task.Quiz.Questions {
@@ -197,6 +200,7 @@ func (s *Service) Image(ctx context.Context, ownerID, taskID, questionID string)
 	return body, contentType, nil
 }
 
+// Submit 根据已保存的测验判分，同一幂等键只发放一次经验值。
 func (s *Service) Submit(ctx context.Context, ownerID, quizID, key string, answers []domain.Answer) (*ScoreResult, bool, error) {
 	task, err := s.repo.OwnedTask(ctx, ownerID, quizID)
 	if err != nil {
@@ -310,6 +314,7 @@ func averageDuration(results []domain.AnswerResult) *int64 {
 	return &average
 }
 
+// History 在同一个只读快照中读取总数和当前页。
 func (s *Service) History(ctx context.Context, ownerID string, page, pageSize int) (domain.HistoryPage, error) {
 	if page < 1 || page > 1000000 || pageSize < 1 || pageSize > 50 {
 		return domain.HistoryPage{}, invalid("page 必须介于 1 和 1000000 之间，pageSize 必须介于 1 和 50 之间")
@@ -333,6 +338,7 @@ func scoreResult(submission *domain.Submission) ScoreResult {
 	}
 }
 
+// grade 校验每题只提交一份答案，多选题按选项集合判分。
 func grade(questions []domain.GradedQuestion, answers []domain.Answer) (domain.Score, error) {
 	score := domain.Score{
 		QuestionCount: len(questions),

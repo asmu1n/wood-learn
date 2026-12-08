@@ -28,6 +28,7 @@ func NewImages(quota *ImageQuota, generator port.ImageGenerator, storage port.Im
 	}
 }
 
+// attach 先预留配图额度，再调用生图和存储服务，失败时在测验结果中附上提示。
 func (i *Images) attach(ctx context.Context, task *domain.Task, generated *domain.Quiz) {
 	if !task.Request.GenerateImages {
 		return

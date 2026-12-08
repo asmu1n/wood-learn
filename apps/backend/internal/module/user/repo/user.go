@@ -112,6 +112,7 @@ func (s *UserRepository) UpdateProfile(ctx context.Context, id string, patch use
 
 var _ user.OwnerLocker = (*UserRepository)(nil)
 
+// LockOwner 在调用方写事务结束前持有用户行锁，让同一用户的配额和文档检查顺序执行。
 func (s *UserRepository) LockOwner(ctx context.Context, ownerID string) error {
 	client, err := s.db.WriteClient(ctx)
 	if err != nil {
