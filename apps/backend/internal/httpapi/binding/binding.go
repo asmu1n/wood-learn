@@ -4,13 +4,16 @@ import (
 	"unicode"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
+
+	"wood-learn/backend/internal/pkg/response"
 )
 
 // Validator 将 go-playground/validator 接到 Echo#Validator。
 //
 // 这里只注册「通用机制」型 tag（如 hasalpha / hasdigit / hasspecial），
-// 不注册业务字段名。具体规则写在各 module 的 model 字段 tag 上。
+// 具体的请求格式规则写在各 API 模块的 params.go 中。
 type Validator struct {
 	v *validator.Validate
 }
@@ -22,6 +25,7 @@ func NewValidator() *Validator {
 	_ = v.RegisterValidation("hasalpha", validateHasAlpha)
 	_ = v.RegisterValidation("hasdigit", validateHasDigit)
 	_ = v.RegisterValidation("hasspecial", validateHasSpecial)
+	_ = v.RegisterValidation("uuid_text", validateUUIDText)
 
 	return &Validator{v: v}
 }
@@ -36,6 +40,22 @@ func BindAndValidate(c *echo.Context, dst any) error {
 		return err
 	}
 	return c.Validate(dst)
+}
+
+// BindResourcePath 将资源路径参数的绑定和校验错误统一映射为 404。
+func BindResourcePath(c *echo.Context, dst any) error {
+	if err := echo.BindPathValues(c, dst); err != nil {
+		return response.NewBizError(response.NotFound)
+	}
+	if err := c.Validate(dst); err != nil {
+		return response.NewBizError(response.NotFound)
+	}
+	return nil
+}
+
+func validateUUIDText(fl validator.FieldLevel) bool {
+	value := fl.Field().String()
+	return len(value) == 36 && uuid.Validate(value) == nil
 }
 
 func validateHasAlpha(fl validator.FieldLevel) bool {

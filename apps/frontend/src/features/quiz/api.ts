@@ -6,12 +6,12 @@ import type { FrozenAttempt, QuizRequest, QuizTask, Report, Score } from './type
 let recentScore: { userId: string; value: Score } | undefined;
 
 export function createQuizTask(input: QuizRequest, userId?: string) {
-    return withSession(({ token }) => request<{ taskId: string }>('/api/quiz-tasks', { method: 'POST', token, data: { ...input } }), userId);
+    return withSession(({ token }) => request<{ taskId: string }>('/api/quizzes/tasks', { method: 'POST', token, data: { ...input } }), userId);
 }
 
 export function getQuizTask(taskId: string) {
     return withSession(({ token, userId }) =>
-        request<QuizTask>(`/api/quiz-tasks/${encodeURIComponent(taskId)}`, { token }).then((task) => ({ ...task, userId }))
+        request<QuizTask>(`/api/quizzes/tasks/${encodeURIComponent(taskId)}`, { token }).then((task) => ({ ...task, userId }))
     );
 }
 
@@ -37,12 +37,12 @@ export function getRecentScore(submissionId: string): Score | undefined {
 }
 
 export function getReport(submissionId: string) {
-    return withSession(({ token }) => request<Report>(`/api/submissions/${encodeURIComponent(submissionId)}/report`, { token }));
+    return withSession(({ token }) => request<Report>(`/api/quizzes/submissions/${encodeURIComponent(submissionId)}/report`, { token }));
 }
 
 export function downloadQuizImage(path: string, userId: string) {
-    if (!/^\/api\/quiz-tasks\/[a-f0-9-]+\/images\/[A-Za-z0-9_-]+$/i.test(path)) {
+    if (!/^\/api\/quizzes\/[a-f0-9-]+\/images\/[A-Za-z0-9_-]+$/i.test(path)) {
         throw new Error('配图地址无效');
     }
-    return withSession(({ token }) => download(path as `/api/quiz-tasks/${string}`, { token }), userId);
+    return withSession(({ token }) => download(path as `/api/quizzes/${string}/images/${string}`, { token }), userId);
 }

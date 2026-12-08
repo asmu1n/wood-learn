@@ -28,12 +28,12 @@ export interface HistoryDetail {
 }
 
 export function getHistory(userId: string, page: number) {
-    return withSession(({ token }) => request<HistoryPage>(`/api/me/submissions?page=${page}&pageSize=10`, { token }), userId);
+    return withSession(({ token }) => request<HistoryPage>(`/api/quizzes/submissions?page=${page}&pageSize=10`, { token }), userId);
 }
 
 export function getHistoryDetail(submissionId: string) {
     return withSession(async ({ token, userId }) => ({
-        ...(await request<HistoryDetail>(`/api/me/submissions/${encodeURIComponent(submissionId)}`, { token })),
+        ...(await request<HistoryDetail>(`/api/quizzes/submissions/${encodeURIComponent(submissionId)}`, { token })),
         userId
     }));
 }

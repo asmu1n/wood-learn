@@ -3,13 +3,20 @@ package binding
 import (
 	"strconv"
 
-	"github.com/labstack/echo/v5"
-
 	"wood-learn/backend/internal/pkg/response"
 )
 
-func QueryInt(c *echo.Context, key string, fallback int) (int, error) {
-	text := c.QueryParam(key)
+// ParsePagination 对缺省或空字符串使用默认分页值。
+func ParsePagination(rawPage, rawPageSize string) (page, pageSize int, err error) {
+	page, err = queryInt(rawPage, "page", 1)
+	if err != nil {
+		return 0, 0, err
+	}
+	pageSize, err = queryInt(rawPageSize, "pageSize", 10)
+	return page, pageSize, err
+}
+
+func queryInt(text, key string, fallback int) (int, error) {
 	if text == "" {
 		return fallback, nil
 	}

@@ -171,7 +171,7 @@ func publicQuiz(task *domain.Task) *PublicQuiz {
 	for _, item := range task.Quiz.Questions {
 		question := PublicQuestion{Question: item.Question}
 		if task.Quiz.ImageKeys[item.ID] != "" {
-			question.ImageURL = "/api/quiz-tasks/" + task.ID + "/images/" + item.ID
+			question.ImageURL = "/api/quizzes/" + task.ID + "/images/" + item.ID
 		}
 		questions = append(questions, question)
 	}
@@ -182,8 +182,8 @@ func publicQuiz(task *domain.Task) *PublicQuiz {
 	}
 }
 
-func (s *Service) Image(ctx context.Context, ownerID, taskID, questionID string) (io.ReadCloser, string, error) {
-	task, err := s.repo.OwnedTask(ctx, ownerID, taskID)
+func (s *Service) Image(ctx context.Context, ownerID, quizID, questionID string) (io.ReadCloser, string, error) {
+	task, err := s.repo.OwnedTask(ctx, ownerID, quizID)
 	if err != nil {
 		return nil, "", err
 	}

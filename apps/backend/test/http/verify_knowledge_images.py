@@ -206,13 +206,18 @@ def pdf():
     return bytes(data)
 
 
-def upload(client, filename, data, status=202, code=0):
+def upload(client, filename, data, status=202, code=0, *, original_name=None):
     boundary = uuid4().hex
+    fields = b""
+    if original_name is not None:
+        fields = (
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"fileName\"\r\n\r\n{original_name}\r\n"
+        ).encode()
     body = (
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\n"
         "Content-Type: application/octet-stream\r\n\r\n"
     ).encode() + data + f"\r\n--{boundary}--\r\n".encode()
-    request = Request(client.base + "/api/knowledge/documents", body, {
+    request = Request(client.base + "/api/knowledge/documents", fields + body, {
         "Content-Type": f"multipart/form-data; boundary={boundary}",
         "Authorization": f"Bearer {client.token}",
     })
@@ -319,16 +324,18 @@ def verify(binary, dsn, config):
         owner.request(doc_path, 409, code=40900, method="DELETE")
         owner.poll(active, "completed")
         assert other.request("/api/knowledge/documents", 200)[0]["data"]["items"] == []
-        other.request("/api/quiz-tasks", 404, payload={
+        other.request("/api/quizzes/tasks", 404, payload={
             "topic": "qa-kb-doc 蓝桐账本", "questionCount": 3, "documentId": doc["documentId"],
         }, code=40001)
 
-        data = [("plain.txt", b"plain text"), ("fixture.docx", docx("private DOCX text")), ("fixture.pdf", pdf())]
+        plain_path = upload(owner, "temporary-upload", b"plain text", original_name="微信会话.txt")
+        assert wait_document(owner, plain_path, "ready")["fileName"] == "微信会话.txt"
+        data = [("fixture.docx", docx("private DOCX text")), ("fixture.pdf", pdf())]
         for name, contents in data:
             assert wait_document(owner, upload(owner, name, contents), "ready")["chunkCount"] == 1
         invalid = wait_document(owner, upload(owner, "invalid.txt", b"\xff"), "failed")
         assert invalid["error"] and invalid["chunkCount"] == 0
-        owner.request("/api/quiz-tasks", 409, payload={
+        owner.request("/api/quizzes/tasks", 409, payload={
             "topic": "qa-kb-failed", "questionCount": 3, "documentId": invalid["documentId"],
         }, code=40900)
         upload(owner, "format.exe", b"irrelevant", 400, 40000)
@@ -342,7 +349,12 @@ def verify(binary, dsn, config):
         assert quiz["questions"][0]["options"][0]["text"] == "J-921B"
         assert quiz["knowledgeSource"]["documentId"] == doc["documentId"]
         assert 1 <= quiz["knowledgeSource"]["chunkCount"] <= 4
-        images = [question["imageUrl"] for question in quiz["questions"] if "imageUrl" in question]
+        images = []
+        for question in quiz["questions"]:
+            if "imageUrl" in question:
+                image_path = question["imageUrl"]
+                assert image_path == f'/api/quizzes/{quiz["quizId"]}/images/{question["id"]}'
+                images.append(image_path)
         assert len(images) == 2 and len(Fixtures.requests) == start_calls + 2, (
             quiz, len(Fixtures.requests) - start_calls, len(Fixtures.objects),
         )
@@ -381,7 +393,7 @@ def verify(binary, dsn, config):
         assert owner.request(doc_path, 200, method="DELETE")[0]["data"] is None
         owner.request(doc_path, 404, code=40001)
         owner.request(doc_path, 404, code=40001, method="DELETE")
-        owner.request("/api/quiz-tasks", 404, payload={
+        owner.request("/api/quizzes/tasks", 404, payload={
             "topic": "deleted source", "questionCount": 3, "documentId": doc["documentId"],
         }, code=40001)
         assert owner.request(quiz_path, 200)[0]["data"]["result"] == quiz

@@ -6,7 +6,7 @@
 
 | 请求 | 成功状态 | 响应内容 |
 | --- | --- | --- |
-| `POST /api/knowledge/documents` | `202` | 以 `multipart/form-data` 的 `file` 字段上传，返回文档元数据和 `Location` |
+| `POST /api/knowledge/documents` | `202` | 以 `multipart/form-data` 的 `file` 字段上传，可附带 `fileName` 文本字段保留原始文件名，返回文档元数据和 `Location` |
 | `GET /api/knowledge/documents?page=1&pageSize=10` | `200` | 当前用户的 `items`、`page`、`pageSize`，每页最多 50 条 |
 | `GET /api/knowledge/documents/{documentId}` | `200` | `documentId`、`fileName`、`fileType`、`size`、`status`、`chunkCount` 和 `createdAt`，失败时附 `error` |
 | `DELETE /api/knowledge/documents/{documentId}` | `200` | 删除自己拥有的文档，响应 `data` 为 `null` |
@@ -29,11 +29,13 @@
 }
 ```
 
-在原有 `POST /api/quiz-tasks` 请求中选择 `documentId`。配置语义检索后，服务用百炼生成主题向量，由 pgvector 在当前用户的指定文档中查找最相关的至多四段。文档在首次引用时建立索引，`ready` 表示解析完成。缺少 Embedding 密钥或语义检索失败时，使用词项匹配；没有词项匹配时使用文档开头。Genkit 将选中的片段作为参考资料交给配置的模型。若同时启用联网出题，私有片段优先用于生成题目，Tavily 只接收请求中的主题或 URL。完成后，`result.knowledgeSource` 返回 `documentId`、`fileName` 和实际使用的 `chunkCount`。
+在 `POST /api/quizzes/tasks` 请求中选择 `documentId`。配置语义检索后，服务用百炼生成主题向量，由 pgvector 在当前用户的指定文档中查找最相关的至多四段。文档在首次引用时建立索引，`ready` 表示解析完成。缺少 Embedding 密钥或语义检索失败时，使用词项匹配；没有词项匹配时使用文档开头。Genkit 将选中的片段作为参考资料交给配置的模型。若同时启用联网出题，私有片段优先用于生成题目，Tavily 只接收请求中的主题或 URL。完成后，`result.knowledgeSource` 返回 `documentId`、`fileName` 和实际使用的 `chunkCount`。
 
 删除文档和级联删除其向量记录在同一个 PostgreSQL 事务内完成。已有活跃测验任务引用文档时，删除仍返回 `409 / 40900`。
 
 ## 可选配图
+
+作答页通过题目返回的 `imageUrl` 读取配图。该地址的格式为 `GET /api/quizzes/{quizId}/images/{questionId}`。
 
 `generateImages` 省略时为 `false`。启用后，服务将已生成的题干和知识点交给百炼 `qwen-image-3.0` 生成图片，将成功结果保存为 R2 私有对象。已配图的题目返回 `imageUrl`，客户端须携带 Bearer 令牌访问该后端地址。接口成功时返回图片字节和对应的 `Content-Type`。用户无法通过该地址访问他人的图片。
 

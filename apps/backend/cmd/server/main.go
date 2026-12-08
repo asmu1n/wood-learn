@@ -25,8 +25,8 @@ import (
 	knowledgeapi "wood-learn/backend/internal/httpapi/api/knowledge"
 	quizapi "wood-learn/backend/internal/httpapi/api/quiz"
 	userapi "wood-learn/backend/internal/httpapi/api/user"
-	"wood-learn/backend/internal/httpapi/auth"
 	"wood-learn/backend/internal/httpapi/binding"
+	httpmw "wood-learn/backend/internal/httpapi/middleware"
 	"wood-learn/backend/internal/infra/database"
 	"wood-learn/backend/internal/infra/document"
 	"wood-learn/backend/internal/infra/embedding"
@@ -66,7 +66,8 @@ func run(ctx context.Context, configPath string) error {
 	log := logger.New(cfg.App, os.Stderr)
 	slog.SetDefault(log)
 	serverLog := logger.Module(log, "server", "infra")
-	e := echo.New()
+	// 未匹配的 API 继续走 404，受保护分组只鉴权已注册的路由。
+	e := echo.NewWithConfig(echo.Config{NoGroupAutoRegister404Routes: true})
 	e.Logger = log
 	e.Validator = binding.NewValidator()
 	e.HTTPErrorHandler = httpapi.HTTPErrorHandler
@@ -138,11 +139,11 @@ func run(ctx context.Context, configPath string) error {
 		}()
 
 		users := userapp.NewService(userRepo, wechat.New(cfg.WeChat), cfg.WeChat.SessionTTL)
-		require := auth.Require(users)
+		require := httpmw.AuthRequired(users)
 		registrars = append(registrars,
-			userapi.NewHandler(users),
-			quizapi.NewHandler(quizapp.NewService(quizRepo, storage, tx, userRepo, knowledgeRepo, quizWorker.Wake), require),
-			knowledgeapi.NewHandler(knowledge, require),
+			userapi.Routes(users, require),
+			quizapi.Routes(quizapp.NewService(quizRepo, storage, tx, userRepo, knowledgeRepo, quizWorker.Wake), require),
+			knowledgeapi.Routes(knowledge, require),
 		)
 	}
 	httpapi.RegisterRouter(e, registrars...)

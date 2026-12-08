@@ -24,9 +24,9 @@ Content-Type: application/json
 {"nickname":"学习者","avatarUrl":"https://example.org/avatar.png"}
 
 ### 查询自己的闯关历史，预期 200 / code 0
-GET {{baseUrl}}/api/me/submissions?page=1&pageSize=10
+GET {{baseUrl}}/api/quizzes/submissions?page=1&pageSize=10
 Authorization: Bearer {{token}}
 
 ### 将历史条目的 submissionId 填入变量，查询题目、逐题耗时和复盘
-GET {{baseUrl}}/api/me/submissions/{{submissionId}}
+GET {{baseUrl}}/api/quizzes/submissions/{{submissionId}}
 Authorization: Bearer {{token}}

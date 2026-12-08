@@ -42,6 +42,8 @@ Tailwind 通过 `mini.webpackChain` 和 `h5.webpackChain` 接入，入口是 `sr
 
 微信小程序访问「我的」或开始出题时会尝试登录。会话按 `expiresAt` 恢复，同时收到的 `401` 共用一次重新登录。后端的 `wechat.app_id` 与小程序项目使用相同的 AppID，AppSecret 通过后端进程的 `WECHAT_APP_SECRET` 注入。当前 H5 沿用同一套答题页，联调使用后端替身签发的测试会话。浏览器用户登录方式待单独接入。
 
+出题任务、作答历史、复盘和配图统一使用 `/api/quizzes`。前端请求入口在 [测验 API 客户端](src/features/quiz/api.ts) 和 [历史 API 客户端](src/features/history/api.ts)，接口契约见 [后端测验 API](../backend/docs/api/quiz.md)。
+
 - 从「闯关」创建题目，进入答题页，覆盖单选、多选与判断。整卷提交前，界面仅记录选项和每题耗时。
 - 第一次交卷前将本次答案、耗时和 UUID 幂等键保存到当前设备。交卷响应丢失时选「重试交卷」，重新打开同一任务也可恢复这次提交。「再答一次」会开始一轮新的作答。
 - 复盘页立即展示提交返回的评分并查询学习建议。学习建议生成失败时仍能查看评分、逐题结果与经验值。详情恢复使用 `submissionId`。
