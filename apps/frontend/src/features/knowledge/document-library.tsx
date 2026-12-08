@@ -4,6 +4,8 @@ import { useCallback, useRef, useState } from 'react';
 
 import { usePolling } from '@/hooks/use-polling';
 
+import { cn } from '@/lib/cn';
+
 import { deleteDocument, listDocuments, uploadDocument, type Document } from './api';
 import { chooseDocument, validateDocument } from './file-picker';
 
@@ -104,7 +106,7 @@ function DocumentPage({
     }
 
     return (
-        <View className={onChoose ? 'mt-3 border-t border-solid border-line pt-3' : ''}>
+        <View className={cn(onChoose && 'mt-3 border-t border-solid border-line pt-3')}>
             {onChoose ? (
                 <Text className="block text-sm text-muted">选择一份已解析的文档</Text>
             ) : (
@@ -133,14 +135,16 @@ function DocumentPage({
                             <View className="min-w-0 flex-1">
                                 <Text className="block font-bold break-all">{doc.fileName}</Text>
                                 <View className="mt-2 flex flex-wrap items-center gap-2">
-                                    <Text className={`rounded-full px-2 py-1 text-xs font-bold ${statusTone[doc.status]}`}>{label[doc.status]}</Text>
+                                    <Text className={cn('rounded-full px-2 py-1 text-xs font-bold', statusTone[doc.status])}>
+                                        {label[doc.status]}
+                                    </Text>
                                     {doc.status === 'ready' ? <Text className="text-xs text-muted">{doc.chunkCount} 个片段</Text> : null}
                                 </View>
                                 {doc.error ? <Text className="mt-1 block text-sm text-danger">{doc.error}</Text> : null}
                             </View>
                             {onChoose ? (
                                 <Button
-                                    className="study-button study-button-secondary study-button-small shrink-0"
+                                    className="m-0 flex min-h-8 w-fit max-w-full shrink-0 items-center justify-center gap-2 rounded-full border border-solid border-line bg-accent-soft px-3 py-1 text-center text-xs leading-tight font-extrabold text-accent-ink [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
                                     disabled={doc.status !== 'ready' || undefined}
                                     onClick={() => onChoose({ id: doc.documentId, name: doc.fileName, userId: value.userId })}
                                 >
@@ -148,7 +152,7 @@ function DocumentPage({
                                 </Button>
                             ) : (
                                 <Button
-                                    className="study-button study-button-muted study-button-small shrink-0"
+                                    className="m-0 flex min-h-8 w-fit max-w-full shrink-0 items-center justify-center gap-2 rounded-full border border-solid border-line bg-paper px-3 py-1 text-center text-xs leading-tight font-extrabold text-muted [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
                                     disabled={busy || undefined}
                                     onClick={() => void remove(doc, value.userId)}
                                 >
@@ -159,14 +163,14 @@ function DocumentPage({
                     ))}
                 </View>
             ) : value || !error ? (
-                <View className="study-panel mt-2 py-5 text-center">
+                <View className="mt-2 rounded-2xl border border-solid border-line bg-white px-4 py-5 text-center shadow-paper">
                     <Text className="text-sm text-muted">{value ? (page === 1 ? '暂无文档' : '本页没有文档') : '正在加载文档'}</Text>
                 </View>
             ) : null}
             <View className="mt-3 flex flex-wrap gap-2">
                 {page > 1 ? (
                     <Button
-                        className="study-button study-button-muted study-button-small"
+                        className="m-0 flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-full border border-solid border-line bg-paper px-3 py-1 text-center text-xs leading-tight font-extrabold text-muted [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
                         disabled={busy || undefined}
                         onClick={() => goToPage(page - 1)}
                     >
@@ -175,14 +179,18 @@ function DocumentPage({
                 ) : null}
                 {value && value.items.length === value.pageSize ? (
                     <Button
-                        className="study-button study-button-muted study-button-small"
+                        className="m-0 flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-full border border-solid border-line bg-paper px-3 py-1 text-center text-xs leading-tight font-extrabold text-muted [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
                         disabled={busy || undefined}
                         onClick={() => goToPage(page + 1)}
                     >
                         下一页
                     </Button>
                 ) : null}
-                <Button className="study-button study-button-muted study-button-small" disabled={busy || undefined} onClick={retry}>
+                <Button
+                    className="m-0 flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-full border border-solid border-line bg-paper px-3 py-1 text-center text-xs leading-tight font-extrabold text-muted [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
+                    disabled={busy || undefined}
+                    onClick={retry}
+                >
                     {error ? '重试查询' : '刷新文档'}
                 </Button>
             </View>

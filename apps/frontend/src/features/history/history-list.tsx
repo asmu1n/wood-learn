@@ -63,9 +63,12 @@ export function HistoryList({ userId, revision }: { userId: string; revision: nu
         <View className="mt-5">
             <Text className="mb-3 block text-lg font-extrabold">闯关记录</Text>
             {error ? (
-                <View className="study-panel">
+                <View className="rounded-2xl border border-solid border-line bg-white px-4 py-4 shadow-paper">
                     <Text className="block text-sm text-danger">{error}</Text>
-                    <Button className="study-button study-button-secondary mt-3" onClick={() => setRetry((value) => value + 1)}>
+                    <Button
+                        className="m-0 mt-3 flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-solid border-line bg-accent-soft px-4 py-2 text-center text-sm leading-normal font-extrabold text-accent-ink"
+                        onClick={() => setRetry((value) => value + 1)}
+                    >
                         重新加载历史
                     </Button>
                 </View>
@@ -94,7 +97,7 @@ export function HistoryList({ userId, revision }: { userId: string; revision: nu
                     {pages > 1 ? (
                         <View className="flex items-center justify-between gap-2 px-3 py-2">
                             <Button
-                                className="study-button study-button-muted study-button-small"
+                                className="m-0 flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-full border border-solid border-line bg-paper px-3 py-1 text-center text-xs leading-tight font-extrabold text-muted [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
                                 disabled={page <= 1 || undefined}
                                 onClick={() => setPage(page - 1)}
                             >
@@ -104,7 +107,7 @@ export function HistoryList({ userId, revision }: { userId: string; revision: nu
                                 第 {page} / {pages} 页
                             </Text>
                             <Button
-                                className="study-button study-button-muted study-button-small"
+                                className="m-0 flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-full border border-solid border-line bg-paper px-3 py-1 text-center text-xs leading-tight font-extrabold text-muted [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
                                 disabled={page >= pages}
                                 onClick={() => setPage(page + 1)}
                             >
@@ -114,7 +117,7 @@ export function HistoryList({ userId, revision }: { userId: string; revision: nu
                     ) : null}
                 </View>
             ) : (
-                <View className="study-panel text-center">
+                <View className="rounded-2xl border border-solid border-line bg-white px-4 py-4 text-center shadow-paper">
                     <Text className="text-sm text-muted">{data ? '暂无作答记录' : '正在加载学习历史'}</Text>
                 </View>
             )}

@@ -53,12 +53,15 @@ export function ProfileCard({ profile, onSaved }: { profile: Profile; onSaved: (
                 <Avatar avatarUrl={profile.avatarUrl} nickname={profile.nickname} />
                 <Text className="max-w-full text-xl font-extrabold break-words">{profile.nickname || '已登录'}</Text>
                 {editing ? null : (
-                    <Button className="study-button study-button-secondary study-button-small" onClick={edit}>
+                    <Button
+                        className="m-0 flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-full border border-solid border-line bg-accent-soft px-3 py-1 text-center text-xs leading-tight font-extrabold text-accent-ink"
+                        onClick={edit}
+                    >
                         编辑资料
                     </Button>
                 )}
             </View>
-            <View className="study-panel mb-3 grid grid-cols-3 px-2 py-4 text-center">
+            <View className="mb-3 grid grid-cols-3 rounded-2xl border border-solid border-line bg-white px-2 py-4 text-center shadow-paper">
                 <View>
                     <Text className="block text-xl font-extrabold text-accent-ink">{profile.submissionCount}</Text>
                     <Text className="block text-xs text-muted" aria-label={`${profile.submissionCount} 次闯关`}>
@@ -76,15 +79,15 @@ export function ProfileCard({ profile, onSaved }: { profile: Profile; onSaved: (
                     <Text className="block text-xs text-muted">平均正确率</Text>
                 </View>
             </View>
-            <View className="study-panel mb-3 flex items-center justify-between gap-3">
+            <View className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-solid border-line bg-white px-4 py-4 shadow-paper">
                 <Text className="font-bold">经验值</Text>
                 <Text className="rounded-full bg-accent-gradient px-3 py-1 text-sm font-extrabold text-white">{profile.totalXp} XP ⭐</Text>
             </View>
             {editing ? (
-                <View className="study-panel mb-3">
+                <View className="mb-3 rounded-2xl border border-solid border-line bg-white px-4 py-4 shadow-paper">
                     <Text className="block text-sm font-bold">昵称</Text>
                     <Input
-                        className="study-field mt-1 min-h-11"
+                        className="mt-1 box-border min-h-11 w-full rounded-2xl border border-solid border-line bg-paper px-4 py-3 text-sm leading-relaxed text-ink"
                         value={nickname}
                         placeholder="输入昵称"
                         maxlength={200}
@@ -93,7 +96,7 @@ export function ProfileCard({ profile, onSaved }: { profile: Profile; onSaved: (
                     />
                     <Text className="mt-3 block text-sm font-bold">头像 URL</Text>
                     <Input
-                        className="study-field mt-1 min-h-11"
+                        className="mt-1 box-border min-h-11 w-full rounded-2xl border border-solid border-line bg-paper px-4 py-3 text-sm leading-relaxed text-ink"
                         value={avatarUrl}
                         placeholder="https://"
                         maxlength={500}
@@ -102,11 +105,15 @@ export function ProfileCard({ profile, onSaved }: { profile: Profile; onSaved: (
                     />
                     {error ? <Text className="mt-3 block text-sm text-danger">{error}</Text> : null}
                     <View className="mt-3 grid grid-cols-2 gap-2">
-                        <Button className="study-button study-button-muted w-full" disabled={saving || undefined} onClick={() => setEditing(false)}>
+                        <Button
+                            className="m-0 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-solid border-line bg-paper px-4 py-2 text-center text-sm leading-normal font-extrabold text-muted [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
+                            disabled={saving || undefined}
+                            onClick={() => setEditing(false)}
+                        >
                             取消
                         </Button>
                         <Button
-                            className="study-button study-button-primary w-full"
+                            className="m-0 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-solid border-transparent bg-accent bg-action-gradient px-4 py-2 text-center text-sm leading-normal font-extrabold text-white shadow-action [&[disabled]]:opacity-55"
                             disabled={saving || !hasChanges || undefined}
                             onClick={() => void save()}
                         >

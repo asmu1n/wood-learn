@@ -10,7 +10,7 @@ export function QuizSources({ quiz }: { quiz: Quiz }) {
         return null;
     }
     return (
-        <View className="study-panel mb-4">
+        <View className="mb-4 rounded-2xl border border-solid border-line bg-white px-4 py-4 shadow-paper">
             {knowledgeSource ? (
                 <Text className="block text-sm break-all">
                     参考文档 · {knowledgeSource.fileName} · 引用 {knowledgeSource.chunkCount} 个片段
@@ -22,7 +22,7 @@ export function QuizSources({ quiz }: { quiz: Quiz }) {
                     <Text className="block text-sm break-all">{title || url}</Text>
                     {title ? <Text className="block text-xs break-all text-muted">{url}</Text> : null}
                     <Button
-                        className="study-button study-button-secondary study-button-small mt-2"
+                        className="m-0 mt-2 flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-full border border-solid border-line bg-accent-soft px-3 py-1 text-center text-xs leading-tight font-extrabold text-accent-ink"
                         onClick={() => {
                             void Taro.setClipboardData({ data: url }).catch(() => Taro.showToast({ title: '复制失败，请重试', icon: 'none' }));
                         }}

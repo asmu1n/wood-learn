@@ -9,6 +9,8 @@ import { useBackendHealth } from '@/features/health/use-backend-health';
 import { getProfile, type Profile } from '@/features/profile/api';
 import { CreateQuizForm } from '@/features/quiz/create-quiz-form';
 
+import { cn } from '@/lib/cn';
+
 const statusText = {
     checking: '正在检查',
     online: '后端服务已连接',
@@ -52,9 +54,9 @@ export default function HomePage() {
             <CreateQuizForm />
             <View className="mt-6 rounded-2xl border border-solid border-line bg-paper px-4 py-3">
                 <View className="flex flex-wrap items-center justify-between gap-2">
-                    <Text className={state.status === 'failed' ? 'text-sm text-danger' : 'text-sm text-muted'}>{statusText[state.status]}</Text>
+                    <Text className={cn('text-sm', state.status === 'failed' ? 'text-danger' : 'text-muted')}>{statusText[state.status]}</Text>
                     <Button
-                        className="study-button study-button-muted study-button-small"
+                        className="m-0 flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-full border border-solid border-line bg-paper px-3 py-1 text-center text-xs leading-tight font-extrabold text-muted [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
                         disabled={state.status === 'checking' || undefined}
                         onClick={retry}
                     >

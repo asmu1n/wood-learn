@@ -46,7 +46,7 @@ export function QuestionImage({ url, userId }: { url: string; userId: string }) 
             <View className="mt-2 flex items-center gap-2">
                 <Text className="text-sm text-muted">配图加载失败</Text>
                 <Button
-                    className="study-button study-button-muted study-button-small"
+                    className="m-0 flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-full border border-solid border-line bg-paper px-3 py-1 text-center text-xs leading-tight font-extrabold text-muted"
                     onClick={() => {
                         setImage({});
                         setAttempt((value) => value + 1);

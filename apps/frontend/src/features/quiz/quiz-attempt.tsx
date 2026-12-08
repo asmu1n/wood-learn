@@ -2,6 +2,8 @@ import { Button, Text, View } from '@tarojs/components';
 import Taro, { useDidHide, useDidShow } from '@tarojs/taro';
 import { useEffect, useRef, useState } from 'react';
 
+import { cn } from '@/lib/cn';
+
 import { submitQuiz } from './api';
 import { clearAttempt, newAttemptKey, readAttempt, saveAttempt } from './attempt';
 import { QuestionImage } from './question-image';
@@ -134,7 +136,9 @@ export function QuizAttempt({ quiz, userId }: { quiz: Quiz; userId: string }) {
     return (
         <View>
             {frozen ? (
-                <Text className="study-panel block font-bold">{frozen.submissionId ? '已交卷' : '作答已保存，等待确认交卷结果'}</Text>
+                <Text className="block rounded-2xl border border-solid border-line bg-white px-4 py-4 font-bold shadow-paper">
+                    {frozen.submissionId ? '已交卷' : '作答已保存，等待确认交卷结果'}
+                </Text>
             ) : (
                 <>
                     <View className="flex items-center justify-between gap-2">
@@ -162,9 +166,10 @@ export function QuizAttempt({ quiz, userId }: { quiz: Quiz; userId: string }) {
                             return (
                                 <Button
                                     key={option.id}
-                                    className={`m-0 min-h-12 w-full rounded-2xl border border-solid px-4 py-3 text-left text-base leading-snug font-bold break-words shadow-choice ${
+                                    className={cn(
+                                        'm-0 min-h-12 w-full rounded-2xl border border-solid px-4 py-3 text-left text-base leading-snug font-bold wrap-break-word shadow-choice',
                                         checked ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line bg-paper text-ink'
-                                    }`}
+                                    )}
                                     aria-pressed={checked}
                                     onClick={() => choose(option.id)}
                                 >
@@ -175,14 +180,14 @@ export function QuizAttempt({ quiz, userId }: { quiz: Quiz; userId: string }) {
                     </View>
                     <View className="mt-4 grid grid-cols-2 gap-2">
                         <Button
-                            className="study-button study-button-muted w-full"
+                            className="m-0 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-solid border-line bg-paper px-4 py-2 text-center text-sm leading-normal font-extrabold text-muted [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
                             disabled={index === 0 || undefined}
                             onClick={() => move(index - 1)}
                         >
                             上一题
                         </Button>
                         <Button
-                            className="study-button study-button-secondary w-full"
+                            className="m-0 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-solid border-line bg-accent-soft px-4 py-2 text-center text-sm leading-normal font-extrabold text-accent-ink [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
                             disabled={index === quiz.questions.length - 1 || undefined}
                             onClick={() => move(index + 1)}
                         >
@@ -193,14 +198,18 @@ export function QuizAttempt({ quiz, userId }: { quiz: Quiz; userId: string }) {
             )}
             {error ? <Text className="mt-3 block rounded-xl bg-danger-soft p-3 text-sm text-danger">{error}</Text> : null}
             <Button
-                className="study-button study-button-primary mt-4 w-full"
+                className="m-0 mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-solid border-transparent bg-accent bg-action-gradient px-4 py-2 text-center text-sm leading-normal font-extrabold text-white shadow-action [&[disabled]]:opacity-55"
                 disabled={busy || (!frozen && answeredCount !== quiz.questions.length) || undefined}
                 onClick={() => void submit()}
             >
                 {busy ? '正在交卷' : frozen?.submissionId ? '查看复盘' : frozen ? '重试交卷' : '交卷'}
             </Button>
             {frozen?.submissionId ? (
-                <Button className="study-button study-button-secondary mt-3 w-full" disabled={busy || undefined} onClick={restart}>
+                <Button
+                    className="m-0 mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-solid border-line bg-accent-soft px-4 py-2 text-center text-sm leading-normal font-extrabold text-accent-ink [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
+                    disabled={busy || undefined}
+                    onClick={restart}
+                >
                     再答一次
                 </Button>
             ) : null}

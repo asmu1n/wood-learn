@@ -22,7 +22,7 @@ function QuizTaskPage({ taskId }: { taskId: string }) {
                     {quiz.summary ? <Text className="mt-1 block text-sm text-muted">{quiz.summary}</Text> : null}
                 </View>
                 <QuizAttempt key={`${value.userId}:${quiz.quizId}`} quiz={quiz} userId={value.userId} />
-                <View className="study-button study-button-secondary mt-3 w-full">
+                <View className="m-0 mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-solid border-line bg-accent-soft px-4 py-2 text-center text-sm leading-normal font-extrabold text-accent-ink">
                     <QuizSources quiz={quiz} />
                 </View>
             </PageLayout>
@@ -43,14 +43,20 @@ function QuizTaskPage({ taskId }: { taskId: string }) {
 
     return (
         <PageLayout title="答题" tone="quiz">
-            <View className="study-panel text-center">
+            <View className="rounded-2xl border border-solid border-line bg-white px-4 py-4 text-center shadow-paper">
                 <Text className="block">{status}</Text>
                 {error ? (
-                    <Button className="study-button study-button-primary mt-4 w-full" onClick={retry}>
+                    <Button
+                        className="m-0 mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-solid border-transparent bg-accent bg-action-gradient px-4 py-2 text-center text-sm leading-normal font-extrabold text-white shadow-action"
+                        onClick={retry}
+                    >
                         继续查询
                     </Button>
                 ) : null}
-                <Button className="study-button study-button-secondary mt-3 w-full" onClick={() => Taro.switchTab({ url: '/pages/index/index' })}>
+                <Button
+                    className="m-0 mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-solid border-line bg-accent-soft px-4 py-2 text-center text-sm leading-normal font-extrabold text-accent-ink"
+                    onClick={() => Taro.switchTab({ url: '/pages/index/index' })}
+                >
                     返回闯关
                 </Button>
             </View>
@@ -65,7 +71,10 @@ export default function QuizPage() {
     ) : (
         <PageLayout title="答题" tone="quiz">
             <Text>缺少有效的出题任务 ID。</Text>
-            <Button className="study-button study-button-secondary mt-3 w-full" onClick={() => Taro.switchTab({ url: '/pages/index/index' })}>
+            <Button
+                className="m-0 mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-solid border-line bg-accent-soft px-4 py-2 text-center text-sm leading-normal font-extrabold text-accent-ink"
+                onClick={() => Taro.switchTab({ url: '/pages/index/index' })}
+            >
                 返回闯关
             </Button>
         </PageLayout>

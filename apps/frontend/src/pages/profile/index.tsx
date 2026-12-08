@@ -53,17 +53,20 @@ export default function ProfilePage() {
             {profile ? (
                 <ProfileCard key={profile.id} profile={profile} onSaved={saveProfile} />
             ) : (
-                <View className="study-panel mb-3">
+                <View className="mb-3 rounded-2xl border border-solid border-line bg-white px-4 py-4 shadow-paper">
                     <Text className="block text-sm text-ink">{loading ? '正在加载账号' : error || '登录后可查看闯关进度'}</Text>
                     {loading ? null : (
-                        <Button className="study-button study-button-primary mt-3" onClick={() => void loadProfile()}>
+                        <Button
+                            className="m-0 mt-3 flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-solid border-transparent bg-accent bg-action-gradient px-4 py-2 text-center text-sm leading-normal font-extrabold text-white shadow-action"
+                            onClick={() => void loadProfile()}
+                        >
                             微信登录
                         </Button>
                     )}
                 </View>
             )}
             <Button
-                className="study-panel m-0 flex w-full items-center justify-between gap-3 text-left text-base leading-normal font-bold"
+                className="m-0 flex w-full items-center justify-between gap-3 rounded-2xl border border-solid border-line bg-white px-4 py-4 text-left text-base leading-normal font-bold shadow-paper"
                 onClick={() => Taro.navigateTo({ url: '/pages/knowledge/index' })}
             >
                 <Text>📚 我的知识库</Text>

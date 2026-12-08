@@ -4,6 +4,8 @@ import { useRef, useState } from 'react';
 
 import { DocumentLibrary, type SelectedDocument } from '@/features/knowledge/document-library';
 
+import { cn } from '@/lib/cn';
+
 import { createQuizTask } from './api';
 import type { Difficulty } from './types';
 
@@ -91,7 +93,7 @@ export function CreateQuizForm() {
                 </Text>
             </View>
             <Textarea
-                className="study-field h-24 shadow-paper"
+                className="box-border h-24 w-full rounded-2xl border border-solid border-line bg-paper px-4 py-3 text-sm leading-relaxed text-ink shadow-paper"
                 placeholder="例如，Go 基础或英语时态"
                 value={topic}
                 maxlength={4000}
@@ -100,7 +102,7 @@ export function CreateQuizForm() {
             />
             <View className="mt-3 grid grid-cols-2 gap-2">
                 <Picker mode="selector" range={counts} value={countIndex} disabled={busy} onChange={(event) => setCount(Number(event.detail.value))}>
-                    <View className="study-button study-button-muted justify-between">
+                    <View className="m-0 flex min-h-11 items-center justify-between gap-2 rounded-2xl border border-solid border-line bg-paper px-4 py-2 text-center text-sm leading-normal font-extrabold text-muted">
                         <Text>题量 {counts[countIndex]} 题</Text>
                         <Text aria-hidden>⌄</Text>
                     </View>
@@ -113,17 +115,17 @@ export function CreateQuizForm() {
                     disabled={busy}
                     onChange={(event) => setDifficulty(Number(event.detail.value))}
                 >
-                    <View className="study-button study-button-muted justify-between">
+                    <View className="m-0 flex min-h-11 items-center justify-between gap-2 rounded-2xl border border-solid border-line bg-paper px-4 py-2 text-center text-sm leading-normal font-extrabold text-muted">
                         <Text>难度 {difficulties[difficultyIndex].label}</Text>
                         <Text aria-hidden>⌄</Text>
                     </View>
                 </Picker>
             </View>
-            <View className="study-panel mt-3 px-3 py-2">
+            <View className="mt-3 rounded-2xl border border-solid border-line bg-white px-3 py-2 shadow-paper">
                 <View className="flex flex-wrap items-center justify-between gap-2">
                     <Text className="text-sm font-bold">参考文档</Text>
                     <Button
-                        className="study-button study-button-secondary study-button-small"
+                        className="m-0 flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-full border border-solid border-line bg-accent-soft px-3 py-1 text-center text-xs leading-tight font-extrabold text-accent-ink [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
                         disabled={busy || undefined}
                         onClick={() => setChoosingDocument((open) => !open)}
                     >
@@ -135,7 +137,7 @@ export function CreateQuizForm() {
                     <View className="mt-2 flex flex-wrap gap-2">
                         {document ? (
                             <Button
-                                className="study-button study-button-muted study-button-small"
+                                className="m-0 flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-full border border-solid border-line bg-paper px-3 py-1 text-center text-xs leading-tight font-extrabold text-muted [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
                                 disabled={busy || undefined}
                                 onClick={() => setDocument(undefined)}
                             >
@@ -143,7 +145,7 @@ export function CreateQuizForm() {
                             </Button>
                         ) : null}
                         <Button
-                            className="study-button study-button-muted study-button-small"
+                            className="m-0 flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-full border border-solid border-line bg-paper px-3 py-1 text-center text-xs leading-tight font-extrabold text-muted [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
                             disabled={busy || undefined}
                             onClick={() => {
                                 setChoosingDocument(false);
@@ -164,7 +166,7 @@ export function CreateQuizForm() {
                 ) : null}
             </View>
             <View className="mt-3 overflow-hidden rounded-2xl border border-solid border-line bg-white shadow-paper">
-                <View className={`flex min-h-10 items-center justify-between gap-3 px-3 py-1 ${generateImages ? 'bg-accent-soft' : ''}`}>
+                <View className={cn('flex min-h-10 items-center justify-between gap-3 px-3 py-1', generateImages && 'bg-accent-soft')}>
                     <Text className="text-sm font-bold">🖼️ 为题目生成配图</Text>
                     <Switch
                         aria-label="为题目生成配图"
@@ -174,12 +176,12 @@ export function CreateQuizForm() {
                         onChange={(event) => setGenerateImages(event.detail.value)}
                     />
                 </View>
-                <View className={`border-t border-solid border-line px-3 py-2 ${webSearch ? 'bg-accent-soft' : ''}`}>
+                <View className={cn('border-t border-solid border-line px-3 py-2', webSearch && 'bg-accent-soft')}>
                     <View className="flex min-h-8 items-center justify-between gap-2">
                         <Text className="min-w-0 text-sm font-bold">搜索网络资料</Text>
                         <View className="flex shrink-0 items-center gap-2">
                             <Button
-                                className="study-button study-button-muted study-button-small"
+                                className="m-0 flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-full border border-solid border-line bg-paper px-3 py-1 text-center text-xs leading-tight font-extrabold text-muted [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
                                 disabled={busy || undefined}
                                 onClick={() => setShowLinks((open) => !open)}
                             >
@@ -196,7 +198,7 @@ export function CreateQuizForm() {
                     </View>
                     {showLinks ? (
                         <Textarea
-                            className="study-field mt-2 h-20"
+                            className="mt-2 box-border h-20 w-full rounded-2xl border border-solid border-line bg-paper px-4 py-3 text-sm leading-relaxed text-ink"
                             placeholder="最多 3 条公开链接，每行一条"
                             value={links}
                             maxlength={4096}
@@ -208,7 +210,7 @@ export function CreateQuizForm() {
             </View>
             {error ? <Text className="mt-3 block rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">{error}</Text> : null}
             <Button
-                className="study-button study-button-primary mx-auto mt-4 w-full max-w-72"
+                className="mx-auto my-0 mt-4 flex min-h-11 w-full max-w-72 items-center justify-center gap-2 rounded-2xl border border-solid border-transparent bg-accent bg-action-gradient px-4 py-2 text-center text-sm leading-normal font-extrabold text-white shadow-action [&[disabled]]:opacity-55"
                 disabled={busy || undefined}
                 onClick={() => void create()}
             >
@@ -217,7 +219,7 @@ export function CreateQuizForm() {
             </Button>
             {taskId ? (
                 <Button
-                    className="study-button study-button-secondary mx-auto mt-3 w-full max-w-72"
+                    className="mx-auto my-0 mt-3 flex min-h-11 w-full max-w-72 items-center justify-center gap-2 rounded-2xl border border-solid border-line bg-accent-soft px-4 py-2 text-center text-sm leading-normal font-extrabold text-accent-ink [&[disabled]]:text-muted! [&[disabled]]:opacity-55"
                     disabled={busy || undefined}
                     onClick={() => void openQuiz(taskId)}
                 >

@@ -27,8 +27,9 @@ body {
     font-family: 'PingFang SC', 'Noto Sans SC', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
-button::after {
-    border: 0;
+button::after,
+taro-button-core::after {
+    border: 0 !important;
 }
 
 @utility bg-paper-gradient {
@@ -51,53 +52,13 @@ button::after {
     background-image: linear-gradient(90deg, #ff9f60, #ffd7b7);
 }
 
-@layer components {
-    .study-panel {
-        @apply rounded-2xl border border-solid border-line bg-white p-4 shadow-paper;
-    }
-
-    .study-button {
-        @apply m-0 flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-solid border-transparent px-4 py-2 text-center text-sm leading-normal font-extrabold;
-    }
-
-    .study-button-primary {
-        @apply bg-accent bg-action-gradient text-white shadow-action;
-    }
-
-    .study-button-secondary {
-        @apply border-line bg-accent-soft text-accent-ink;
-    }
-
-    .study-button-muted {
-        @apply border-line bg-paper text-muted;
-    }
-
-    .study-button-small {
-        @apply min-h-8 w-fit max-w-full rounded-full px-3 py-1 text-xs;
-    }
-
-    .study-button[disabled]:not([disabled='false']) {
-        @apply opacity-55;
-    }
-
-    .study-field {
-        @apply box-border w-full rounded-2xl border border-solid border-line bg-paper px-4 py-3 text-sm leading-relaxed text-ink;
-    }
-}
-
-/* The Taro H5 controls render native inputs inside the styled host. */
-.study-field .taro-textarea,
-.study-field input {
-    @apply h-full w-full resize-none bg-transparent;
+/* Match the sizing of the native controls rendered inside Taro's H5 fields. */
+taro-textarea-core .taro-textarea,
+taro-input-core input {
+    width: 100%;
+    height: 100%;
+    resize: none;
+    background: transparent;
     color: inherit;
     font: inherit;
-}
-
-.study-button::after {
-    border: 0;
-}
-
-.study-button-muted[disabled],
-.study-button-secondary[disabled] {
-    @apply text-muted;
 }

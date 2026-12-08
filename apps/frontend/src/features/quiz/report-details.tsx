@@ -1,5 +1,7 @@
 import { Text, View } from '@tarojs/components';
 
+import { cn } from '@/lib/cn';
+
 import { QuestionImage } from './question-image';
 import type { Question, Report } from './types';
 
@@ -29,7 +31,7 @@ export function ReportScore({
 
     return (
         <>
-            <View className="study-panel mb-4">
+            <View className="mb-4 rounded-2xl border border-solid border-line bg-white px-4 py-4 shadow-paper">
                 <View className="flex flex-wrap items-center justify-between gap-2">
                     <Text className="text-xl leading-tight font-extrabold">
                         答对 {report.correctCount} / {report.questionCount} 题
@@ -59,13 +61,13 @@ export function ReportScore({
                     </View>
                 </View>
             </View>
-            <View className="study-panel mb-4">
+            <View className="mb-4 rounded-2xl border border-solid border-line bg-white px-4 py-4 shadow-paper">
                 <Text className="block text-lg font-extrabold">逐题结果</Text>
                 {report.results.map((result, index) => {
                     const question = byId.get(result.questionId);
                     return (
                         <View key={result.questionId} className="mt-3 rounded-2xl border border-solid border-line bg-paper p-3">
-                            <Text className={result.correct ? 'block text-sm font-bold text-success' : 'block text-sm font-bold text-danger'}>
+                            <Text className={cn('block text-sm font-bold', result.correct ? 'text-success' : 'text-danger')}>
                                 第 {index + 1} 题 · {result.correct ? '正确' : '错误'}
                             </Text>
                             {question ? <Text className="mt-1 block font-bold">{question.stem}</Text> : null}
@@ -90,7 +92,7 @@ export function ReportFeedback({ report, error }: { report?: Report; error?: str
     const fallback = report?.status === 'failed' ? report.error || '复盘生成失败' : report?.status === 'completed' ? '暂无复盘建议' : '正在查询复盘';
 
     return (
-        <View className="study-panel">
+        <View className="rounded-2xl border border-solid border-line bg-white px-4 py-4 shadow-paper">
             <Text className="block text-lg font-extrabold">学习建议</Text>
             {report?.feedback ? (
                 <>

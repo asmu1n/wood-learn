@@ -18,7 +18,10 @@ function BackToProfile() {
     }
 
     return (
-        <Button className="study-button study-button-secondary mt-4 w-full" onClick={goBack}>
+        <Button
+            className="m-0 mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-solid border-line bg-accent-soft px-4 py-2 text-center text-sm leading-normal font-extrabold text-accent-ink"
+            onClick={goBack}
+        >
             返回我的
         </Button>
     );
@@ -36,7 +39,7 @@ function HistoryDetailContent({ submissionId }: { submissionId: string }) {
         <PageLayout title="作答详情" tone="paper">
             {detail ? (
                 <>
-                    <View className="study-panel mb-4">
+                    <View className="mb-4 rounded-2xl border border-solid border-line bg-white px-4 py-4 shadow-paper">
                         <Text className="block text-xl font-extrabold">{detail.quiz.title}</Text>
                         <Text className="mt-2 block text-sm text-muted">主题 {detail.topic}</Text>
                         {detail.quiz.summary ? <Text className="mt-2 block text-sm">{detail.quiz.summary}</Text> : null}
@@ -51,12 +54,15 @@ function HistoryDetailContent({ submissionId }: { submissionId: string }) {
                     <ReportFeedback report={detail.report} error={error} />
                 </>
             ) : (
-                <View className="study-panel">
+                <View className="rounded-2xl border border-solid border-line bg-white px-4 py-4 shadow-paper">
                     <Text>{error || '正在加载作答详情'}</Text>
                 </View>
             )}
             {error ? (
-                <Button className="study-button study-button-primary mt-4 w-full" onClick={retry}>
+                <Button
+                    className="m-0 mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-solid border-transparent bg-accent bg-action-gradient px-4 py-2 text-center text-sm leading-normal font-extrabold text-white shadow-action"
+                    onClick={retry}
+                >
                     重新加载详情
                 </Button>
             ) : null}
