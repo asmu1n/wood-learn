@@ -206,13 +206,15 @@ def pdf():
     return bytes(data)
 
 
-def upload(client, filename, data, status=202, code=0, *, original_name=None):
+def upload(client, filename, data, status=202, code=0, *, original_name=None, extra_parts=()):
     boundary = uuid4().hex
-    fields = b""
+    parts = list(extra_parts)
     if original_name is not None:
-        fields = (
-            f"--{boundary}\r\nContent-Disposition: form-data; name=\"fileName\"\r\n\r\n{original_name}\r\n"
-        ).encode()
+        parts.append(('name="fileName"', original_name))
+    fields = b"".join(
+        f"--{boundary}\r\nContent-Disposition: form-data; {disposition}\r\n\r\n{value}\r\n".encode()
+        for disposition, value in parts
+    )
     body = (
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\n"
         "Content-Type: application/octet-stream\r\n\r\n"
@@ -312,7 +314,8 @@ def verify(binary, dsn, config):
         upload(guest, "guest.txt", b"hello", 401, 40100)
         owner, _ = login(guest, f"login-{run_id}-owner-1")
         other, _ = login(guest, f"login-{run_id}-other-1")
-        owner.request("/api/knowledge/documents?pageSize=51", 400, code=40000)
+        for query in ("page=", "pageSize=", "page=-1", "pageSize=0", "pageSize=invalid", "page=1000001", "pageSize=51"):
+            owner.request(f"/api/knowledge/documents?{query}", 400, code=40000)
 
         doc_path = upload(owner, "notes.md", ("早年气象测量。 " * 1000 + PRIVATE_FACT).encode())
         doc = wait_document(owner, doc_path, "ready")
@@ -339,6 +342,17 @@ def verify(binary, dsn, config):
             "topic": "qa-kb-failed", "questionCount": 3, "documentId": invalid["documentId"],
         }, code=40900)
         upload(owner, "format.exe", b"irrelevant", 400, 40000)
+        for name in ("", "中" * 86):
+            upload(owner, "valid.txt", b"plain text", 400, 40000, original_name=name)
+        single_path = upload(other, "second.txt", b"ignored file content", original_name="second.txt", extra_parts=[
+            ('name="file"; filename="temporary-upload"', "first"),
+            ('name="fileName"', "first.txt"),
+            ('name="extra"', "ignored field"),
+        ])
+        single = wait_document(other, single_path, "ready")
+        assert single["fileName"] == "first.txt" and single["size"] == len(b"first")
+        assert len(other.request("/api/knowledge/documents", 200)[0]["data"]["items"]) == 1
+        other.request(single_path, 200, method="DELETE")
         upload(owner, "large.txt", b"x" * (10 * 1024 * 1024 + 1), 413, 40000)
         items = owner.request("/api/knowledge/documents?page=1&pageSize=10", 200)[0]["data"]["items"]
         assert len(items) == 5 and all("payload" not in item and "chunks" not in item for item in items)

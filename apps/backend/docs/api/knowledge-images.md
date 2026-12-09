@@ -11,6 +11,10 @@
 | `GET /api/knowledge/documents/{documentId}` | `200` | `documentId`、`fileName`、`fileType`、`size`、`status`、`chunkCount` 和 `createdAt`，失败时附 `error` |
 | `DELETE /api/knowledge/documents/{documentId}` | `200` | 删除自己拥有的文档，响应 `data` 为 `null` |
 
+省略 `page` 或 `pageSize` 时分别使用 1 和 10。`page` 须为 1 至 1000000 的整数，`pageSize` 须为 1 至 50 的整数，传空值或超出范围返回 `400 / 40000`。
+
+每次请求只保存 `file` 字段里的第一个文件。可选的 `fileName` 使用第一个文本值，其余表单字段不参与处理。
+
 支持 UTF-8 TXT、Markdown、DOCX 和带文本层的 PDF。文件大小上限 10 MiB，解析文本上限 512 KiB。PDF 文本通过 Poppler 的 `pdftotext` 提取。扫描件需要先完成 OCR 才能提供文本层。状态为 `pending`、`processing`、`ready` 或 `failed`。解析结束后，PostgreSQL 保留元数据与文本片段，上传原件从任务记录中清除。接口只返回元数据。
 
 文档归属不符或不存在时返回 `404 / 40001`。将未就绪或解析失败的文档用于出题时返回 `409 / 40900`。超过上传大小限制时返回 `413 / 40000`。

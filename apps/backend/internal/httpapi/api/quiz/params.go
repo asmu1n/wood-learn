@@ -75,8 +75,3 @@ func bindSubmissionKey(c *echo.Context) (string, error) {
 	}
 	return strings.ToLower(headers.IdempotencyKey), nil
 }
-
-type historyQueryParams struct {
-	Page     string `query:"page"`
-	PageSize string `query:"pageSize"`
-}

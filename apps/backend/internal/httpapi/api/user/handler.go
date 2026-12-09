@@ -33,12 +33,12 @@ func (h *Handler) login(c *echo.Context) error {
 }
 
 func (h *Handler) profile(c *echo.Context) error {
-	userID, err := middleware.GetLoginUserID(c)
+	actorID, err := middleware.GetLoginUserID(c)
 	if err != nil {
 		return err
 	}
 
-	profile, err := h.service.Profile(c.Request().Context(), userID)
+	profile, err := h.service.Profile(c.Request().Context(), actorID)
 	if err != nil {
 		return err
 	}
@@ -46,7 +46,7 @@ func (h *Handler) profile(c *echo.Context) error {
 }
 
 func (h *Handler) updateProfile(c *echo.Context) error {
-	userID, err := middleware.GetLoginUserID(c)
+	actorID, err := middleware.GetLoginUserID(c)
 	if err != nil {
 		return err
 	}
@@ -55,7 +55,7 @@ func (h *Handler) updateProfile(c *echo.Context) error {
 	if err := echo.BindBody(c, &params); err != nil {
 		return err
 	}
-	profile, err := h.service.UpdateProfile(c.Request().Context(), userID, domain.ProfilePatch(params))
+	profile, err := h.service.UpdateProfile(c.Request().Context(), actorID, domain.ProfilePatch(params))
 	if err != nil {
 		return err
 	}

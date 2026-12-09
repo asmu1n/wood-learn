@@ -14,61 +14,41 @@ type documentPathParams struct {
 	DocumentID string `param:"documentId" validate:"uuid_text"`
 }
 
-type listQueryParams struct {
-	Page     string `query:"page"`
-	PageSize string `query:"pageSize"`
-}
-
 type uploadParams struct {
 	name string
 	data []byte
 }
 
-// bindUploadParams 逐个读取 multipart 字段，并在读取时限制单个字段的大小。
+// bindUploadParams 从表单读取 file 字段的第一个文件。
 func bindUploadParams(c *echo.Context) (uploadParams, error) {
-	reader, err := c.Request().MultipartReader()
+	file, err := c.FormFile("file")
 	if err != nil {
-		return uploadParams{}, invalidUpload()
-	}
-	var data []byte
-	var name, originalName string
-	for {
-		part, err := reader.NextPart()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			if errors.Is(err, echo.ErrStatusRequestEntityTooLarge) {
-				return uploadParams{}, err
-			}
-			return uploadParams{}, invalidUpload()
-		}
-		switch {
-		case part.FormName() == "file" && part.FileName() != "" && name == "":
-			name = part.FileName()
-			data, err = io.ReadAll(io.LimitReader(part, domain.MaxBytes+1))
-			if len(data) > domain.MaxBytes {
-				return uploadParams{}, echo.ErrStatusRequestEntityTooLarge
-			}
-		case part.FormName() == "fileName" && part.FileName() == "" && originalName == "":
-			var raw []byte
-			raw, err = io.ReadAll(io.LimitReader(part, 256))
-			if len(raw) == 0 || len(raw) > 255 {
-				return uploadParams{}, invalidUpload()
-			}
-			originalName = string(raw)
-		default:
-			return uploadParams{}, invalidUpload()
-		}
-		if err != nil {
+		if errors.Is(err, echo.ErrStatusRequestEntityTooLarge) {
 			return uploadParams{}, err
 		}
-	}
-	if name == "" {
 		return uploadParams{}, invalidUpload()
 	}
-	if originalName != "" {
-		name = originalName
+
+	if file.Size > domain.MaxBytes {
+		return uploadParams{}, echo.ErrStatusRequestEntityTooLarge
+	}
+
+	name := file.Filename
+	if names := c.Request().PostForm["fileName"]; len(names) > 0 {
+		name = names[0]
+		if len(name) == 0 || len(name) > 255 {
+			return uploadParams{}, invalidUpload()
+		}
+	}
+
+	reader, err := file.Open()
+	if err != nil {
+		return uploadParams{}, err
+	}
+	defer reader.Close()
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		return uploadParams{}, err
 	}
 	return uploadParams{name: name, data: data}, nil
 }

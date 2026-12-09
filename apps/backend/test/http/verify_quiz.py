@@ -422,10 +422,10 @@ def verify(binary, dsn, model_config):
         other.request(report_path, 404, code=40001)
         assert other.request("/api/quizzes/submissions", 200)[0]["data"]["items"] == []
         assert other.request("/api/me", 200)[0]["data"]["totalXp"] == 0
-        default_page = client.request("/api/quizzes/submissions?page=&pageSize=", 200)[0]["data"]
+        default_page = client.request("/api/quizzes/submissions", 200)[0]["data"]
         assert default_page["page"] == 1 and default_page["pageSize"] == 10
-        client.request("/api/quizzes/submissions?page=invalid", 400, code=40000)
-        client.request("/api/quizzes/submissions?pageSize=51", 400, code=40000)
+        for query in ("page=", "pageSize=", "page=0", "pageSize=0", "page=invalid", "page=1000001", "pageSize=51"):
+            client.request(f"/api/quizzes/submissions?{query}", 400, code=40000)
 
         report = client.poll(report_path, "completed")
         assert all(report[field] == value for field, value in score.items())

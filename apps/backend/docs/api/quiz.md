@@ -51,7 +51,7 @@
 
 ## 作答历史
 
-历史按创建时间倒序排列，默认每页 10 条，最多 50 条。每条包含 `submissionId`、`quizId`、`title`、`correctCount`、`questionCount`、`experienceGained`、`reportStatus` 和 `createdAt`。
+历史按创建时间倒序排列。省略 `page` 或 `pageSize` 时分别使用 1 和 10。`page` 须为 1 至 1000000 的整数，`pageSize` 须为 1 至 50 的整数，传空值或超出范围返回 `400 / 40000`。每条包含 `submissionId`、`quizId`、`title`、`correctCount`、`questionCount`、`experienceGained`、`reportStatus` 和 `createdAt`。
 
 历史详情按作答 ID 区分同一测验的不同尝试。`quiz` 包含题干和选项，`report` 包含逐题结果与复盘。`averageDurationMs` 只统计提供了耗时的题目，未提供耗时时省略该字段。
 

@@ -20,7 +20,7 @@ func NewHandler(service *app.Service) *Handler {
 }
 
 func (h *Handler) createTask(c *echo.Context) error {
-	userID, err := middleware.GetLoginUserID(c)
+	actorID, err := middleware.GetLoginUserID(c)
 	if err != nil {
 		return err
 	}
@@ -29,7 +29,7 @@ func (h *Handler) createTask(c *echo.Context) error {
 	if err := echo.BindBody(c, &params); err != nil {
 		return err
 	}
-	id, err := h.service.CreateTask(c.Request().Context(), userID, params.request())
+	id, err := h.service.CreateTask(c.Request().Context(), actorID, params.request())
 	if err != nil {
 		return err
 	}
@@ -38,7 +38,7 @@ func (h *Handler) createTask(c *echo.Context) error {
 }
 
 func (h *Handler) task(c *echo.Context) error {
-	userID, err := middleware.GetLoginUserID(c)
+	actorID, err := middleware.GetLoginUserID(c)
 	if err != nil {
 		return err
 	}
@@ -47,7 +47,7 @@ func (h *Handler) task(c *echo.Context) error {
 	if err := binding.BindResourcePath(c, &path); err != nil {
 		return err
 	}
-	task, err := h.service.Task(c.Request().Context(), userID, path.TaskID)
+	task, err := h.service.Task(c.Request().Context(), actorID, path.TaskID)
 	if err != nil {
 		return err
 	}
@@ -55,7 +55,7 @@ func (h *Handler) task(c *echo.Context) error {
 }
 
 func (h *Handler) image(c *echo.Context) error {
-	userID, err := middleware.GetLoginUserID(c)
+	actorID, err := middleware.GetLoginUserID(c)
 	if err != nil {
 		return err
 	}
@@ -64,7 +64,7 @@ func (h *Handler) image(c *echo.Context) error {
 	if err := binding.BindResourcePath(c, &path); err != nil {
 		return err
 	}
-	body, contentType, err := h.service.Image(c.Request().Context(), userID, path.QuizID, path.QuestionID)
+	body, contentType, err := h.service.Image(c.Request().Context(), actorID, path.QuizID, path.QuestionID)
 	if err != nil {
 		return err
 	}
@@ -74,7 +74,7 @@ func (h *Handler) image(c *echo.Context) error {
 }
 
 func (h *Handler) submit(c *echo.Context) error {
-	userID, err := middleware.GetLoginUserID(c)
+	actorID, err := middleware.GetLoginUserID(c)
 	if err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func (h *Handler) submit(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	result, created, err := h.service.Submit(c.Request().Context(), userID, path.QuizID, key, params.answers())
+	result, created, err := h.service.Submit(c.Request().Context(), actorID, path.QuizID, key, params.answers())
 	if err != nil {
 		return err
 	}
@@ -104,7 +104,7 @@ func (h *Handler) submit(c *echo.Context) error {
 }
 
 func (h *Handler) report(c *echo.Context) error {
-	userID, err := middleware.GetLoginUserID(c)
+	actorID, err := middleware.GetLoginUserID(c)
 	if err != nil {
 		return err
 	}
@@ -113,7 +113,7 @@ func (h *Handler) report(c *echo.Context) error {
 	if err := binding.BindResourcePath(c, &path); err != nil {
 		return err
 	}
-	result, err := h.service.Report(c.Request().Context(), userID, path.SubmissionID)
+	result, err := h.service.Report(c.Request().Context(), actorID, path.SubmissionID)
 	if err != nil {
 		return err
 	}
@@ -121,20 +121,19 @@ func (h *Handler) report(c *echo.Context) error {
 }
 
 func (h *Handler) history(c *echo.Context) error {
-	userID, err := middleware.GetLoginUserID(c)
+	actorID, err := middleware.GetLoginUserID(c)
 	if err != nil {
 		return err
 	}
 
-	var query historyQueryParams
+	query := binding.NewPaginationParams()
 	if err := echo.BindQueryParams(c, &query); err != nil {
 		return err
 	}
-	page, pageSize, err := binding.ParsePagination(query.Page, query.PageSize)
-	if err != nil {
+	if err := c.Validate(&query); err != nil {
 		return err
 	}
-	result, err := h.service.History(c.Request().Context(), userID, page, pageSize)
+	result, err := h.service.History(c.Request().Context(), actorID, query.Page, query.PageSize)
 	if err != nil {
 		return err
 	}
@@ -142,7 +141,7 @@ func (h *Handler) history(c *echo.Context) error {
 }
 
 func (h *Handler) historyDetail(c *echo.Context) error {
-	userID, err := middleware.GetLoginUserID(c)
+	actorID, err := middleware.GetLoginUserID(c)
 	if err != nil {
 		return err
 	}
@@ -151,7 +150,7 @@ func (h *Handler) historyDetail(c *echo.Context) error {
 	if err := binding.BindResourcePath(c, &path); err != nil {
 		return err
 	}
-	detail, err := h.service.SubmissionDetail(c.Request().Context(), userID, path.SubmissionID)
+	detail, err := h.service.SubmissionDetail(c.Request().Context(), actorID, path.SubmissionID)
 	if err != nil {
 		return err
 	}

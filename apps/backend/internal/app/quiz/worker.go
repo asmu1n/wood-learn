@@ -51,6 +51,8 @@ func (w *Worker) Run(ctx context.Context) {
 		if taskProcessed || reportProcessed {
 			continue
 		}
+
+		// 阻塞等待错误、定时唤醒、手动唤醒
 		select {
 		case <-ctx.Done():
 			return
@@ -69,6 +71,7 @@ func (w *Worker) processTask(ctx context.Context) (bool, error) {
 	if w.images != nil {
 		lease += w.images.timeout
 	}
+	// 去数据库查询有哪些等待执行的任务
 	task, err := w.repo.ClaimTask(ctx, lease)
 	if err != nil || task == nil {
 		return false, err
@@ -77,6 +80,7 @@ func (w *Worker) processTask(ctx context.Context) (bool, error) {
 	var source *knowledgedomain.Source
 	if task.Request.DocumentID != "" {
 		loadCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		// 去数据库查询预留对应的文档
 		doc, err := w.knowledge.ReadyDocument(loadCtx, task.OwnerID, task.Request.DocumentID)
 		cancel()
 		if err != nil {
