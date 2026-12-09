@@ -11,8 +11,5 @@ type Repository interface {
 	SessionUser(ctx context.Context, tokenHash string, now time.Time) (string, error)
 	Profile(context.Context, string) (Profile, error)
 	UpdateProfile(ctx context.Context, id string, patch ProfilePatch) error
-}
-
-type OwnerLocker interface {
 	LockOwner(ctx context.Context, ownerID string) error
 }

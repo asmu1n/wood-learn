@@ -43,15 +43,27 @@ func (s *KnowledgeRepository) CountDocuments(ctx context.Context, ownerID string
 	return s.db.Cli(ctx).KnowledgeDocument.Query().Where(knowledgedocument.OwnerIDEQ(ownerID)).Count(ctx)
 }
 
-func (s *KnowledgeRepository) HasDocument(ctx context.Context, ownerID, id string) (bool, error) {
-	return s.db.Cli(ctx).KnowledgeDocument.Query().
-		Where(knowledgedocument.IDEQ(id), knowledgedocument.OwnerIDEQ(ownerID)).Exist(ctx)
+func (s *KnowledgeRepository) LockDocument(ctx context.Context, ownerID, id string) error {
+	client, err := s.db.WriteClient(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = client.KnowledgeDocument.Query().
+		Where(knowledgedocument.IDEQ(id), knowledgedocument.OwnerIDEQ(ownerID)).Unique(false).ForUpdate().OnlyID(ctx)
+	if ent.IsNotFound(err) {
+		return knowledge.ErrDocumentMissing
+	}
+	return err
 }
 
-func (s *KnowledgeRepository) RequireReadyDocument(ctx context.Context, ownerID, id string) error {
-	row, err := s.db.Cli(ctx).KnowledgeDocument.Query().
+func (s *KnowledgeRepository) LockReadyDocument(ctx context.Context, ownerID, id string) error {
+	client, err := s.db.WriteClient(ctx)
+	if err != nil {
+		return err
+	}
+	row, err := client.KnowledgeDocument.Query().
 		Where(knowledgedocument.IDEQ(id), knowledgedocument.OwnerIDEQ(ownerID)).
-		Select(knowledgedocument.FieldStatus).Only(ctx)
+		Select(knowledgedocument.FieldStatus).ForUpdate().Only(ctx)
 	if ent.IsNotFound(err) {
 		return knowledge.ErrDocumentMissing
 	}

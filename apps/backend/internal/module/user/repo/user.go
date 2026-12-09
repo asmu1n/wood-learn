@@ -110,9 +110,7 @@ func (s *UserRepository) UpdateProfile(ctx context.Context, id string, patch use
 		SetNillableAvatarURL(patch.AvatarURL).Exec(ctx)
 }
 
-var _ user.OwnerLocker = (*UserRepository)(nil)
-
-// LockOwner 在调用方写事务结束前持有用户行锁，让同一用户的配额和文档检查顺序执行。
+// LockOwner 在调用方写事务结束前持有用户行锁，用于文档上传限额和配图额度预留。
 func (s *UserRepository) LockOwner(ctx context.Context, ownerID string) error {
 	client, err := s.db.WriteClient(ctx)
 	if err != nil {

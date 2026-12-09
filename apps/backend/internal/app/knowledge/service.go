@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 
 	domain "wood-learn/backend/internal/module/knowledge"
-	"wood-learn/backend/internal/module/user"
+	userdomain "wood-learn/backend/internal/module/user"
 	"wood-learn/backend/internal/pkg/response"
 	"wood-learn/backend/internal/port"
 )
@@ -21,7 +21,7 @@ import (
 type Service struct {
 	repo             domain.Repository
 	tx               port.TxManager
-	owners           user.OwnerLocker
+	userrepo         userdomain.Repository
 	tasks            ActiveDocumentTasks
 	maxDocuments     int
 	semantic         SemanticIndex
@@ -39,11 +39,12 @@ type ActiveDocumentTasks interface {
 	HasActiveDocumentTask(ctx context.Context, ownerID, documentID string) (bool, error)
 }
 
-func NewService(repo domain.Repository, tx port.TxManager, owners user.OwnerLocker, tasks ActiveDocumentTasks,
+func NewService(repo domain.Repository, tx port.TxManager, userrepo userdomain.Repository,
+	tasks ActiveDocumentTasks,
 	maxDocuments int, semantic SemanticIndex, timeout time.Duration, log *slog.Logger,
 ) *Service {
 	return &Service{
-		repo: repo, tx: tx, owners: owners, tasks: tasks, maxDocuments: maxDocuments,
+		repo: repo, tx: tx, userrepo: userrepo, tasks: tasks, maxDocuments: maxDocuments,
 		semantic: semantic, retrievalTimeout: timeout, log: log,
 	}
 }
@@ -69,7 +70,7 @@ func (s *Service) Upload(ctx context.Context, ownerID, name string, data []byte)
 	}
 	var doc *domain.Document
 	err := s.tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
-		if err := s.owners.LockOwner(ctx, ownerID); err != nil {
+		if err := s.userrepo.LockOwner(ctx, ownerID); err != nil {
 			return err
 		}
 		count, err := s.repo.CountDocuments(ctx, ownerID)
@@ -109,18 +110,12 @@ func (s *Service) List(ctx context.Context, ownerID string, page, pageSize int) 
 	return s.repo.ListDocuments(ctx, ownerID, page, pageSize)
 }
 
-// Delete 与创建测验共用用户行锁，持锁期间检查活跃任务并删除文档。
+// Delete 与 CreateTask 锁定同一篇文档，持锁期间检查活跃任务并删除文档。
 func (s *Service) Delete(ctx context.Context, ownerID, id string) error {
 	err := s.tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
-		if err := s.owners.LockOwner(ctx, ownerID); err != nil {
-			return err
-		}
-		exists, err := s.repo.HasDocument(ctx, ownerID, id)
+		err := s.repo.LockDocument(ctx, ownerID, id)
 		if err != nil {
 			return err
-		}
-		if !exists {
-			return domain.ErrDocumentMissing
 		}
 		active, err := s.tasks.HasActiveDocumentTask(ctx, ownerID, id)
 		if err != nil {

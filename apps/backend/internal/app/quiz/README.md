@@ -4,7 +4,7 @@
 
 ## 出题
 
-1. [Service.CreateTask](service.go) 校验主题、题量、难度和网页来源。有私有文档时，它在同一个写事务中先锁用户行，再检查文档归属和就绪状态，最后写入待处理任务。提交成功后用 `AfterCommit` 唤醒本地 worker。
+1. [Service.CreateTask](service.go) 校验主题、题量、难度和网页来源。有私有文档时，它在同一个写事务中锁定目标文档行，检查文档归属和就绪状态，再写入待处理任务。提交成功后用 `AfterCommit` 唤醒本地 worker。锁的范围见 [业务行锁](../../infra/README.md#业务行锁)。
 2. [Worker.processTask](worker.go) 通过 PostgreSQL 租约领取任务。有文档时先向 [知识库模块](../knowledge/README.md) 取参考片段，然后运行出题流程并校验题量、题型和答案。定时轮询负责领取其他进程提交的任务以及租约已过期的任务。
 3. Worker 在题目通过校验后按需尝试配图，最后保存任务结果。查询接口通过 `publicQuiz` 返回可作答视图，正确答案和讲解在提交作答后提供。
 

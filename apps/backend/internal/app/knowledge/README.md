@@ -6,7 +6,7 @@
 
 1. [Service.Upload](service.go) 校验文件名、类型和大小。在写事务里先锁定用户行，再检查文档数上限并写入待解析文档。文档内容上限是 10 MiB，每用户默认最多 10 篇。
 2. [Worker.process](worker.go) 通过租约领取文档，用 [解析器](../../infra/document/parser.go) 提取文本，按 800 个字符一段、相邻重叠 120 个字符切片。完成后保存片段或失败原因并清除原始上传内容。文档状态依次经历 `pending`、`processing` 和 `ready` 或 `failed`。
-3. 测验应用服务在创建任务时校验文档归属和状态。真正生成时，测验 worker 通过 `ReadyDocument` 按用户再次读取就绪文档，再调用 `References`。
+3. 测验应用服务在创建任务时锁定目标文档行，检查归属和就绪状态。真正生成时，测验 worker 通过 `ReadyDocument` 按用户再次读取就绪文档，再调用 `References`。
 
 ## 文档检索
 
@@ -16,4 +16,4 @@
 
 ## 删除与并发
 
-[Service.Delete](service.go) 和从文档创建测验使用同一个用户行锁。删除在事务里检查文档归属及活跃测验任务，已有待处理或运行中的任务时返回冲突。删除文档后，PostgreSQL 通过外键在同一个事务里级联删除向量。
+[Service.Delete](service.go) 先锁定当前用户的目标文档行，再检查是否有待处理或运行中的测验引用它。已有活跃任务时返回 `409`。删除时，PostgreSQL 通过外键在同一个事务里级联删除向量。创建测验与删除的并发顺序见 [业务行锁](../../infra/README.md#业务行锁)。

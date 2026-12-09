@@ -24,8 +24,22 @@ import (
 	quizrepo "wood-learn/backend/internal/module/quiz/repo"
 	"wood-learn/backend/internal/module/user"
 	userrepo "wood-learn/backend/internal/module/user/repo"
+	"wood-learn/backend/internal/pkg/response"
 	"wood-learn/backend/internal/port"
 )
+
+type documentTaskCheck struct {
+	*quizrepo.QuizRepository
+	afterRead func()
+}
+
+func (c documentTaskCheck) HasActiveDocumentTask(ctx context.Context, ownerID, id string) (bool, error) {
+	active, err := c.QuizRepository.HasActiveDocumentTask(ctx, ownerID, id)
+	if err == nil && !active {
+		c.afterRead()
+	}
+	return active, err
+}
 
 // WOOD_TEST_POSTGRES_DSN must point to a disposable Postgres database.
 func TestPostgresTransactions(t *testing.T) {
@@ -175,6 +189,58 @@ func TestPostgresTransactions(t *testing.T) {
 		if err != nil || grant != 1 {
 			t.Fatalf("repeated grant = %d, err = %v", grant, err)
 		}
+	})
+
+	t.Run("document delete serializes with quiz creation", func(t *testing.T) {
+		owner, err := users.FindOrCreateUser(ctx, user.WeChatIdentity{AppID: "test", OpenID: uuid.NewString()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := quizdomain.Request{Topic: "fixture", QuestionCount: 3}
+		otherQuiz := quizapp.NewService(quizrepo.NewQuizRepository(other), nil, other, knowledgerepo.NewKnowledgeRepository(other), nil)
+		requireStatus := func(err error, status int) {
+			t.Helper()
+			var bizErr *response.BizError
+			if !errors.As(err, &bizErr) || bizErr.HTTPCode() != status {
+				t.Fatalf("error = %v, want HTTP %d", err, status)
+			}
+		}
+		createReady := func() string {
+			t.Helper()
+			doc, err := knowledge.Upload(ctx, owner, "fixture.txt", []byte("reference"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			job, err := documents.ClaimDocument(ctx, time.Minute)
+			if err != nil || job == nil || job.ID != doc.ID {
+				t.Fatalf("claim = %v, error = %v, want document %s", job, err, doc.ID)
+			}
+			if err := documents.FinishDocument(ctx, *job, []string{"reference"}, ""); err != nil {
+				t.Fatal(err)
+			}
+			return doc.ID
+		}
+		req.DocumentID = createReady()
+		check := documentTaskCheck{QuizRepository: quizzes, afterRead: func() {
+			// 删除尚未执行，另一条连接已开始创建引用同一文档的任务。
+			blocked, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
+			defer cancel()
+			if _, err := otherQuiz.CreateTask(blocked, owner, req); !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("create during delete = %v, want deadline exceeded", err)
+			}
+		}}
+		deleting := knowledgeapp.NewService(documents, tx, users, check, 2, nil, 0, nil)
+		if err := deleting.Delete(ctx, owner, req.DocumentID); err != nil {
+			t.Fatal(err)
+		}
+		_, err = otherQuiz.CreateTask(ctx, owner, req)
+		requireStatus(err, 404)
+
+		req.DocumentID = createReady()
+		if _, err := otherQuiz.CreateTask(ctx, owner, req); err != nil {
+			t.Fatal(err)
+		}
+		requireStatus(knowledge.Delete(ctx, owner, req.DocumentID), 409)
 	})
 
 	t.Run("submission conflict keeps write transaction usable", func(t *testing.T) {

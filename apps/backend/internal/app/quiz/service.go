@@ -14,28 +14,22 @@ import (
 
 	knowledgedomain "wood-learn/backend/internal/module/knowledge"
 	domain "wood-learn/backend/internal/module/quiz"
-	userdomain "wood-learn/backend/internal/module/user"
 	"wood-learn/backend/internal/pkg/response"
 	"wood-learn/backend/internal/port"
 )
 
-type DocumentReadiness interface {
-	RequireReadyDocument(ctx context.Context, ownerID, id string) error
-}
-
 type Service struct {
-	repo      domain.Repository
-	storage   port.ImageStore
-	tx        port.TxManager
-	owners    userdomain.OwnerLocker
-	documents DocumentReadiness
-	wake      func(context.Context)
+	repo         domain.Repository
+	storage      port.ImageStore
+	tx           port.TxManager
+	documentrepo knowledgedomain.Repository
+	wake         func(context.Context)
 }
 
-func NewService(repo domain.Repository, storage port.ImageStore, tx port.TxManager, owners userdomain.OwnerLocker,
-	documents DocumentReadiness, wake func(context.Context),
+func NewService(repo domain.Repository, storage port.ImageStore, tx port.TxManager,
+	documentrepo knowledgedomain.Repository, wake func(context.Context),
 ) *Service {
-	return &Service{repo: repo, storage: storage, tx: tx, owners: owners, documents: documents, wake: wake}
+	return &Service{repo: repo, storage: storage, tx: tx, documentrepo: documentrepo, wake: wake}
 }
 
 type PublicQuestion struct {
@@ -123,10 +117,7 @@ func (s *Service) CreateTask(ctx context.Context, ownerID string, req domain.Req
 	var id string
 	err := s.tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
 		if req.DocumentID != "" {
-			if err := s.owners.LockOwner(ctx, ownerID); err != nil {
-				return err
-			}
-			if err := s.documents.RequireReadyDocument(ctx, ownerID, req.DocumentID); err != nil {
+			if err := s.documentrepo.LockReadyDocument(ctx, ownerID, req.DocumentID); err != nil {
 				return err
 			}
 		}

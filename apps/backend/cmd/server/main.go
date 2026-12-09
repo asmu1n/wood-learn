@@ -142,7 +142,7 @@ func run(ctx context.Context, configPath string) error {
 		require := httpmw.AuthRequired(users)
 		registrars = append(registrars,
 			userapi.Routes(users, require),
-			quizapi.Routes(quizapp.NewService(quizRepo, storage, tx, userRepo, knowledgeRepo, quizWorker.Wake), require),
+			quizapi.Routes(quizapp.NewService(quizRepo, storage, tx, knowledgeRepo, quizWorker.Wake), require),
 			knowledgeapi.Routes(knowledge, require),
 		)
 	}
