@@ -4,7 +4,7 @@ app:
   log_format: text
 
 http:
-  address: "127.0.0.1:8080"
+  address: "${HTTP_ADDR:-127.0.0.1:8080}"
 
 database:
   dsn: "${POSTGRES_DSN}"

@@ -17,6 +17,7 @@ import (
 )
 
 var envReference = regexp.MustCompile(`^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$`)
+var addressReference = regexp.MustCompile(`^\$\{([A-Za-z_][A-Za-z0-9_]*):-([^{}]+)\}$`)
 
 var sensitiveFields = map[string]struct{}{
 	"database.dsn":          {},
@@ -104,6 +105,13 @@ func bindEnvironment(v *viper.Viper, localEnv gotenv.Env) (envReferences, error)
 		_, sensitive := sensitiveFields[field]
 		raw, _ := v.Get(field).(string)
 		match := envReference.FindStringSubmatch(raw)
+		var defaultAddress string
+		if field == "http.address" && match == nil {
+			match = addressReference.FindStringSubmatch(raw)
+			if match != nil {
+				defaultAddress = match[2]
+			}
+		}
 		if match == nil {
 			if sensitive || strings.Contains(raw, "${") {
 				return nil, fmt.Errorf("%s must use a single ${VARIABLE} reference", field)
@@ -120,7 +128,9 @@ func bindEnvironment(v *viper.Viper, localEnv gotenv.Env) (envReferences, error)
 			continue
 		}
 		value, set := localEnv[name]
-		if !set && !sensitive {
+		if !set && defaultAddress != "" {
+			value = defaultAddress
+		} else if !set && !sensitive {
 			return nil, fmt.Errorf("%s references an unset environment variable", refs.describe(field))
 		}
 		// Resolve only explicit YAML references and avoid modifying process-wide env.

@@ -80,6 +80,38 @@ func TestLoadValidatesResolvedCredentials(t *testing.T) {
 	}
 }
 
+func TestLoadListenAddressDefaultsToLoopback(t *testing.T) {
+	const key = "WOOD_TEST_LAN_LISTEN"
+	t.Setenv(key, "")
+	if err := os.Unsetenv(key); err != nil {
+		t.Fatal(err)
+	}
+	path := writeConfig(t, strings.Replace(baseTestConfig, "127.0.0.1:8080", "${WOOD_TEST_LAN_LISTEN:-127.0.0.1:8080}", 1))
+	for _, step := range []struct {
+		address, dotenv, process string
+	}{
+		{address: "127.0.0.1:8080"},
+		{address: "0.0.0.0:8080", dotenv: "0.0.0.0:8080"},
+		{address: "127.0.0.1:9000", dotenv: "0.0.0.0:8080", process: "127.0.0.1:9000"},
+	} {
+		if step.dotenv != "" {
+			if err := os.WriteFile(filepath.Join(filepath.Dir(path), ".env"), []byte(key+"="+step.dotenv+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if step.process != "" {
+			t.Setenv(key, step.process)
+		}
+		cfg, err := Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.HTTP.Address != step.address {
+			t.Fatalf("listen address = %q, want %q", cfg.HTTP.Address, step.address)
+		}
+	}
+}
+
 func TestLoadUsesDotEnvOnlyForReferencedVariables(t *testing.T) {
 	for _, name := range []string{"WOOD_TEST_DATABASE_DSN", "WOOD_TEST_MODEL_KEY", "WOOD_TEST_DOTENV_ADDR", "WOOD_TEST_DOTENV_UNUSED"} {
 		t.Setenv(name, "")
