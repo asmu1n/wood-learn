@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	domain "wood-learn/backend/internal/module/knowledge"
+	quizdomain "wood-learn/backend/internal/module/quiz"
 	userdomain "wood-learn/backend/internal/module/user"
 	"wood-learn/backend/internal/pkg/response"
 	"wood-learn/backend/internal/port"
@@ -22,30 +23,22 @@ type Service struct {
 	repo             domain.Repository
 	tx               port.TxManager
 	userrepo         userdomain.Repository
-	tasks            ActiveDocumentTasks
+	quizrepo         quizdomain.Repository
 	maxDocuments     int
-	semantic         SemanticIndex
+	retriever        *Retriever
 	retrievalTimeout time.Duration
 	log              *slog.Logger
 }
 
 const referenceLimit = 4
 
-type SemanticIndex interface {
-	Search(ctx context.Context, ownerID, documentID, query string, chunks []string, limit int) ([]int, error)
-}
-
-type ActiveDocumentTasks interface {
-	HasActiveDocumentTask(ctx context.Context, ownerID, documentID string) (bool, error)
-}
-
 func NewService(repo domain.Repository, tx port.TxManager, userrepo userdomain.Repository,
-	tasks ActiveDocumentTasks,
-	maxDocuments int, semantic SemanticIndex, timeout time.Duration, log *slog.Logger,
+	quizrepo quizdomain.Repository,
+	maxDocuments int, retriever *Retriever, timeout time.Duration, log *slog.Logger,
 ) *Service {
 	return &Service{
-		repo: repo, tx: tx, userrepo: userrepo, tasks: tasks, maxDocuments: maxDocuments,
-		semantic: semantic, retrievalTimeout: timeout, log: log,
+		repo: repo, tx: tx, userrepo: userrepo, quizrepo: quizrepo, maxDocuments: maxDocuments,
+		retriever: retriever, retrievalTimeout: timeout, log: log,
 	}
 }
 
@@ -60,13 +53,13 @@ func (s *Service) Upload(ctx context.Context, ownerID, name string, data []byte)
 	switch kind {
 	case "txt", "md", "pdf", "docx":
 	default:
-		return nil, invalid("文档仅支持 TXT、Markdown、DOCX 和 PDF")
+		return nil, response.NewBizErrorWithDetail(response.ParamsError, "文档仅支持 TXT、Markdown、DOCX 和 PDF")
 	}
 	if len(name) > 255 || !utf8.ValidString(name) || strings.IndexFunc(name, unicode.IsControl) >= 0 {
-		return nil, invalid("文档文件名无效或超过 255 字节")
+		return nil, response.NewBizErrorWithDetail(response.ParamsError, "文档文件名无效或超过 255 字节")
 	}
 	if len(data) == 0 || len(data) > domain.MaxBytes {
-		return nil, invalid("文档大小必须大于 0 且不超过 10 MiB")
+		return nil, response.NewBizErrorWithDetail(response.ParamsError, "文档大小必须大于 0 且不超过 10 MiB")
 	}
 	var doc *domain.Document
 	err := s.tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
@@ -92,6 +85,7 @@ func (s *Service) Upload(ctx context.Context, ownerID, name string, data []byte)
 	return doc, nil
 }
 
+// 检验是否持有该文档
 func (s *Service) Document(ctx context.Context, ownerID, id string) (*domain.Document, error) {
 	doc, err := s.repo.OwnedDocument(ctx, ownerID, id)
 	if err != nil {
@@ -105,7 +99,7 @@ func (s *Service) Document(ctx context.Context, ownerID, id string) (*domain.Doc
 
 func (s *Service) List(ctx context.Context, ownerID string, page, pageSize int) ([]domain.Document, error) {
 	if page < 1 || page > 1000000 || pageSize < 1 || pageSize > 50 {
-		return nil, invalid("page 必须介于 1 和 1000000 之间，pageSize 必须介于 1 和 50 之间")
+		return nil, response.NewBizErrorWithDetail(response.ParamsError, "page 必须介于 1 和 1000000 之间，pageSize 必须介于 1 和 50 之间")
 	}
 	return s.repo.ListDocuments(ctx, ownerID, page, pageSize)
 }
@@ -117,7 +111,7 @@ func (s *Service) Delete(ctx context.Context, ownerID, id string) error {
 		if err != nil {
 			return err
 		}
-		active, err := s.tasks.HasActiveDocumentTask(ctx, ownerID, id)
+		active, err := s.quizrepo.HasActiveDocumentTask(ctx, ownerID, id)
 		if err != nil {
 			return err
 		}
@@ -136,6 +130,7 @@ func (s *Service) Delete(ctx context.Context, ownerID, id string) error {
 	}
 }
 
+// ReadyDocument 读取已发布向量索引的文档，供出题 worker 使用。
 func (s *Service) ReadyDocument(ctx context.Context, ownerID, id string) (*domain.Document, error) {
 	doc, err := s.Document(ctx, ownerID, id)
 	if err != nil {
@@ -149,21 +144,16 @@ func (s *Service) ReadyDocument(ctx context.Context, ownerID, id string) (*domai
 
 // References 在选定的文档内优先使用向量检索，检索不可用时按词项匹配。
 func (s *Service) References(ctx context.Context, ownerID string, doc *domain.Document, topic string) ([]string, *domain.Source) {
-	if s.retrievalTimeout > 0 {
-		searchCtx, cancel := context.WithTimeout(ctx, s.retrievalTimeout)
-		positions, err := s.semantic.Search(searchCtx, ownerID, doc.ID, topic, doc.Chunks, referenceLimit)
-		cancel()
-		if err == nil {
-			chunks := make([]string, 0, len(positions))
-			for _, position := range positions {
-				chunks = append(chunks, doc.Chunks[position])
-			}
-			s.log.InfoContext(ctx, "retrieved semantic document references", "event", "knowledge.semantic_retrieved", "chunk_count", len(chunks))
-			return chunks, &domain.Source{DocumentID: doc.ID, FileName: doc.FileName, ChunkCount: len(chunks)}
-		}
-		if ctx.Err() == nil {
-			s.log.WarnContext(ctx, "semantic retrieval fell back to keyword ranking", "event", "knowledge.semantic_fallback", "error", err)
-		}
+	searchCtx, cancel := context.WithTimeout(ctx, s.retrievalTimeout)
+	defer cancel()
+
+	chunks, err := s.retriever.Retrieve(searchCtx, ownerID, topic, doc, referenceLimit)
+	if err == nil {
+		s.log.InfoContext(ctx, "retrieved semantic document references", "event", "knowledge.semantic_retrieved", "chunk_count", len(chunks))
+		return chunks, &domain.Source{DocumentID: doc.ID, FileName: doc.FileName, ChunkCount: len(chunks)}
+	}
+	if ctx.Err() == nil {
+		s.log.WarnContext(ctx, "semantic retrieval fell back to keyword ranking", "event", "knowledge.semantic_fallback", "error", err)
 	}
 	return keywordReferences(doc, topic)
 }
@@ -224,8 +214,4 @@ func terms(text string) map[string]bool {
 	}
 	flush()
 	return result
-}
-
-func invalid(message string) error {
-	return response.NewBizErrorWithDetail(response.ParamsError, message)
 }

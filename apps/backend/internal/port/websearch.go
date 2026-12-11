@@ -8,7 +8,7 @@ type WebArticle struct {
 	Text  string `json:"text"`
 }
 
-type WebLookup interface {
+type WebSearch interface {
 	Search(context.Context, string) ([]WebArticle, error)
 	Extract(context.Context, []string) ([]WebArticle, error)
 }

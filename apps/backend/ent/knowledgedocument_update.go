@@ -14,6 +14,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
+	"github.com/google/uuid"
 )
 
 // KnowledgeDocumentUpdate is the builder for updating KnowledgeDocument entities.
@@ -129,15 +130,113 @@ func (_u *KnowledgeDocumentUpdate) SetNillableErrorMessage(v *string) *Knowledge
 	return _u
 }
 
+// SetPublishedIndexRunID sets the "published_index_run_id" field.
+func (_u *KnowledgeDocumentUpdate) SetPublishedIndexRunID(v string) *KnowledgeDocumentUpdate {
+	_u.mutation.SetPublishedIndexRunID(v)
+	return _u
+}
+
+// SetNillablePublishedIndexRunID sets the "published_index_run_id" field if the given value is not nil.
+func (_u *KnowledgeDocumentUpdate) SetNillablePublishedIndexRunID(v *string) *KnowledgeDocumentUpdate {
+	if v != nil {
+		_u.SetPublishedIndexRunID(*v)
+	}
+	return _u
+}
+
+// SetEmbeddingRunID sets the "embedding_run_id" field.
+func (_u *KnowledgeDocumentUpdate) SetEmbeddingRunID(v string) *KnowledgeDocumentUpdate {
+	_u.mutation.SetEmbeddingRunID(v)
+	return _u
+}
+
+// SetNillableEmbeddingRunID sets the "embedding_run_id" field if the given value is not nil.
+func (_u *KnowledgeDocumentUpdate) SetNillableEmbeddingRunID(v *string) *KnowledgeDocumentUpdate {
+	if v != nil {
+		_u.SetEmbeddingRunID(*v)
+	}
+	return _u
+}
+
+// SetEmbeddingFingerprint sets the "embedding_fingerprint" field.
+func (_u *KnowledgeDocumentUpdate) SetEmbeddingFingerprint(v string) *KnowledgeDocumentUpdate {
+	_u.mutation.SetEmbeddingFingerprint(v)
+	return _u
+}
+
+// SetNillableEmbeddingFingerprint sets the "embedding_fingerprint" field if the given value is not nil.
+func (_u *KnowledgeDocumentUpdate) SetNillableEmbeddingFingerprint(v *string) *KnowledgeDocumentUpdate {
+	if v != nil {
+		_u.SetEmbeddingFingerprint(*v)
+	}
+	return _u
+}
+
+// SetEmbeddingStatus sets the "embedding_status" field.
+func (_u *KnowledgeDocumentUpdate) SetEmbeddingStatus(v knowledgedocument.EmbeddingStatus) *KnowledgeDocumentUpdate {
+	_u.mutation.SetEmbeddingStatus(v)
+	return _u
+}
+
+// SetNillableEmbeddingStatus sets the "embedding_status" field if the given value is not nil.
+func (_u *KnowledgeDocumentUpdate) SetNillableEmbeddingStatus(v *knowledgedocument.EmbeddingStatus) *KnowledgeDocumentUpdate {
+	if v != nil {
+		_u.SetEmbeddingStatus(*v)
+	}
+	return _u
+}
+
+// SetEmbeddingLeaseUntil sets the "embedding_lease_until" field.
+func (_u *KnowledgeDocumentUpdate) SetEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpdate {
+	_u.mutation.ResetEmbeddingLeaseUntil()
+	_u.mutation.SetEmbeddingLeaseUntil(v)
+	return _u
+}
+
+// SetNillableEmbeddingLeaseUntil sets the "embedding_lease_until" field if the given value is not nil.
+func (_u *KnowledgeDocumentUpdate) SetNillableEmbeddingLeaseUntil(v *int64) *KnowledgeDocumentUpdate {
+	if v != nil {
+		_u.SetEmbeddingLeaseUntil(*v)
+	}
+	return _u
+}
+
+// AddEmbeddingLeaseUntil adds value to the "embedding_lease_until" field.
+func (_u *KnowledgeDocumentUpdate) AddEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpdate {
+	_u.mutation.AddEmbeddingLeaseUntil(v)
+	return _u
+}
+
+// SetEmbeddingFailures sets the "embedding_failures" field.
+func (_u *KnowledgeDocumentUpdate) SetEmbeddingFailures(v int) *KnowledgeDocumentUpdate {
+	_u.mutation.ResetEmbeddingFailures()
+	_u.mutation.SetEmbeddingFailures(v)
+	return _u
+}
+
+// SetNillableEmbeddingFailures sets the "embedding_failures" field if the given value is not nil.
+func (_u *KnowledgeDocumentUpdate) SetNillableEmbeddingFailures(v *int) *KnowledgeDocumentUpdate {
+	if v != nil {
+		_u.SetEmbeddingFailures(*v)
+	}
+	return _u
+}
+
+// AddEmbeddingFailures adds value to the "embedding_failures" field.
+func (_u *KnowledgeDocumentUpdate) AddEmbeddingFailures(v int) *KnowledgeDocumentUpdate {
+	_u.mutation.AddEmbeddingFailures(v)
+	return _u
+}
+
 // AddEmbeddingIDs adds the "embeddings" edge to the DocumentEmbedding entity by IDs.
-func (_u *KnowledgeDocumentUpdate) AddEmbeddingIDs(ids ...int) *KnowledgeDocumentUpdate {
+func (_u *KnowledgeDocumentUpdate) AddEmbeddingIDs(ids ...uuid.UUID) *KnowledgeDocumentUpdate {
 	_u.mutation.AddEmbeddingIDs(ids...)
 	return _u
 }
 
 // AddEmbeddings adds the "embeddings" edges to the DocumentEmbedding entity.
 func (_u *KnowledgeDocumentUpdate) AddEmbeddings(v ...*DocumentEmbedding) *KnowledgeDocumentUpdate {
-	ids := make([]int, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -156,14 +255,14 @@ func (_u *KnowledgeDocumentUpdate) ClearEmbeddings() *KnowledgeDocumentUpdate {
 }
 
 // RemoveEmbeddingIDs removes the "embeddings" edge to DocumentEmbedding entities by IDs.
-func (_u *KnowledgeDocumentUpdate) RemoveEmbeddingIDs(ids ...int) *KnowledgeDocumentUpdate {
+func (_u *KnowledgeDocumentUpdate) RemoveEmbeddingIDs(ids ...uuid.UUID) *KnowledgeDocumentUpdate {
 	_u.mutation.RemoveEmbeddingIDs(ids...)
 	return _u
 }
 
 // RemoveEmbeddings removes "embeddings" edges to DocumentEmbedding entities.
 func (_u *KnowledgeDocumentUpdate) RemoveEmbeddings(v ...*DocumentEmbedding) *KnowledgeDocumentUpdate {
-	ids := make([]int, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -207,6 +306,31 @@ func (_u *KnowledgeDocumentUpdate) check() error {
 	if v, ok := _u.mutation.ChunkCount(); ok {
 		if err := knowledgedocument.ChunkCountValidator(v); err != nil {
 			return &ValidationError{Name: "chunk_count", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.chunk_count": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.PublishedIndexRunID(); ok {
+		if err := knowledgedocument.PublishedIndexRunIDValidator(v); err != nil {
+			return &ValidationError{Name: "published_index_run_id", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.published_index_run_id": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.EmbeddingRunID(); ok {
+		if err := knowledgedocument.EmbeddingRunIDValidator(v); err != nil {
+			return &ValidationError{Name: "embedding_run_id", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_run_id": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.EmbeddingFingerprint(); ok {
+		if err := knowledgedocument.EmbeddingFingerprintValidator(v); err != nil {
+			return &ValidationError{Name: "embedding_fingerprint", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_fingerprint": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.EmbeddingStatus(); ok {
+		if err := knowledgedocument.EmbeddingStatusValidator(v); err != nil {
+			return &ValidationError{Name: "embedding_status", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_status": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.EmbeddingFailures(); ok {
+		if err := knowledgedocument.EmbeddingFailuresValidator(v); err != nil {
+			return &ValidationError{Name: "embedding_failures", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_failures": %w`, err)}
 		}
 	}
 	if _u.mutation.OwnerCleared() && len(_u.mutation.OwnerIDs()) > 0 {
@@ -262,6 +386,30 @@ func (_u *KnowledgeDocumentUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if value, ok := _u.mutation.ErrorMessage(); ok {
 		_spec.SetField(knowledgedocument.FieldErrorMessage, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.PublishedIndexRunID(); ok {
+		_spec.SetField(knowledgedocument.FieldPublishedIndexRunID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.EmbeddingRunID(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingRunID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.EmbeddingFingerprint(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingFingerprint, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.EmbeddingStatus(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingStatus, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.EmbeddingLeaseUntil(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingLeaseUntil, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedEmbeddingLeaseUntil(); ok {
+		_spec.AddField(knowledgedocument.FieldEmbeddingLeaseUntil, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.EmbeddingFailures(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingFailures, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedEmbeddingFailures(); ok {
+		_spec.AddField(knowledgedocument.FieldEmbeddingFailures, field.TypeInt, value)
+	}
 	if _u.mutation.EmbeddingsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -270,7 +418,7 @@ func (_u *KnowledgeDocumentUpdate) sqlSave(ctx context.Context) (_node int, err 
 			Columns: []string{knowledgedocument.EmbeddingsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt),
+				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -283,7 +431,7 @@ func (_u *KnowledgeDocumentUpdate) sqlSave(ctx context.Context) (_node int, err 
 			Columns: []string{knowledgedocument.EmbeddingsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt),
+				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -299,7 +447,7 @@ func (_u *KnowledgeDocumentUpdate) sqlSave(ctx context.Context) (_node int, err 
 			Columns: []string{knowledgedocument.EmbeddingsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt),
+				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -427,15 +575,113 @@ func (_u *KnowledgeDocumentUpdateOne) SetNillableErrorMessage(v *string) *Knowle
 	return _u
 }
 
+// SetPublishedIndexRunID sets the "published_index_run_id" field.
+func (_u *KnowledgeDocumentUpdateOne) SetPublishedIndexRunID(v string) *KnowledgeDocumentUpdateOne {
+	_u.mutation.SetPublishedIndexRunID(v)
+	return _u
+}
+
+// SetNillablePublishedIndexRunID sets the "published_index_run_id" field if the given value is not nil.
+func (_u *KnowledgeDocumentUpdateOne) SetNillablePublishedIndexRunID(v *string) *KnowledgeDocumentUpdateOne {
+	if v != nil {
+		_u.SetPublishedIndexRunID(*v)
+	}
+	return _u
+}
+
+// SetEmbeddingRunID sets the "embedding_run_id" field.
+func (_u *KnowledgeDocumentUpdateOne) SetEmbeddingRunID(v string) *KnowledgeDocumentUpdateOne {
+	_u.mutation.SetEmbeddingRunID(v)
+	return _u
+}
+
+// SetNillableEmbeddingRunID sets the "embedding_run_id" field if the given value is not nil.
+func (_u *KnowledgeDocumentUpdateOne) SetNillableEmbeddingRunID(v *string) *KnowledgeDocumentUpdateOne {
+	if v != nil {
+		_u.SetEmbeddingRunID(*v)
+	}
+	return _u
+}
+
+// SetEmbeddingFingerprint sets the "embedding_fingerprint" field.
+func (_u *KnowledgeDocumentUpdateOne) SetEmbeddingFingerprint(v string) *KnowledgeDocumentUpdateOne {
+	_u.mutation.SetEmbeddingFingerprint(v)
+	return _u
+}
+
+// SetNillableEmbeddingFingerprint sets the "embedding_fingerprint" field if the given value is not nil.
+func (_u *KnowledgeDocumentUpdateOne) SetNillableEmbeddingFingerprint(v *string) *KnowledgeDocumentUpdateOne {
+	if v != nil {
+		_u.SetEmbeddingFingerprint(*v)
+	}
+	return _u
+}
+
+// SetEmbeddingStatus sets the "embedding_status" field.
+func (_u *KnowledgeDocumentUpdateOne) SetEmbeddingStatus(v knowledgedocument.EmbeddingStatus) *KnowledgeDocumentUpdateOne {
+	_u.mutation.SetEmbeddingStatus(v)
+	return _u
+}
+
+// SetNillableEmbeddingStatus sets the "embedding_status" field if the given value is not nil.
+func (_u *KnowledgeDocumentUpdateOne) SetNillableEmbeddingStatus(v *knowledgedocument.EmbeddingStatus) *KnowledgeDocumentUpdateOne {
+	if v != nil {
+		_u.SetEmbeddingStatus(*v)
+	}
+	return _u
+}
+
+// SetEmbeddingLeaseUntil sets the "embedding_lease_until" field.
+func (_u *KnowledgeDocumentUpdateOne) SetEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpdateOne {
+	_u.mutation.ResetEmbeddingLeaseUntil()
+	_u.mutation.SetEmbeddingLeaseUntil(v)
+	return _u
+}
+
+// SetNillableEmbeddingLeaseUntil sets the "embedding_lease_until" field if the given value is not nil.
+func (_u *KnowledgeDocumentUpdateOne) SetNillableEmbeddingLeaseUntil(v *int64) *KnowledgeDocumentUpdateOne {
+	if v != nil {
+		_u.SetEmbeddingLeaseUntil(*v)
+	}
+	return _u
+}
+
+// AddEmbeddingLeaseUntil adds value to the "embedding_lease_until" field.
+func (_u *KnowledgeDocumentUpdateOne) AddEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpdateOne {
+	_u.mutation.AddEmbeddingLeaseUntil(v)
+	return _u
+}
+
+// SetEmbeddingFailures sets the "embedding_failures" field.
+func (_u *KnowledgeDocumentUpdateOne) SetEmbeddingFailures(v int) *KnowledgeDocumentUpdateOne {
+	_u.mutation.ResetEmbeddingFailures()
+	_u.mutation.SetEmbeddingFailures(v)
+	return _u
+}
+
+// SetNillableEmbeddingFailures sets the "embedding_failures" field if the given value is not nil.
+func (_u *KnowledgeDocumentUpdateOne) SetNillableEmbeddingFailures(v *int) *KnowledgeDocumentUpdateOne {
+	if v != nil {
+		_u.SetEmbeddingFailures(*v)
+	}
+	return _u
+}
+
+// AddEmbeddingFailures adds value to the "embedding_failures" field.
+func (_u *KnowledgeDocumentUpdateOne) AddEmbeddingFailures(v int) *KnowledgeDocumentUpdateOne {
+	_u.mutation.AddEmbeddingFailures(v)
+	return _u
+}
+
 // AddEmbeddingIDs adds the "embeddings" edge to the DocumentEmbedding entity by IDs.
-func (_u *KnowledgeDocumentUpdateOne) AddEmbeddingIDs(ids ...int) *KnowledgeDocumentUpdateOne {
+func (_u *KnowledgeDocumentUpdateOne) AddEmbeddingIDs(ids ...uuid.UUID) *KnowledgeDocumentUpdateOne {
 	_u.mutation.AddEmbeddingIDs(ids...)
 	return _u
 }
 
 // AddEmbeddings adds the "embeddings" edges to the DocumentEmbedding entity.
 func (_u *KnowledgeDocumentUpdateOne) AddEmbeddings(v ...*DocumentEmbedding) *KnowledgeDocumentUpdateOne {
-	ids := make([]int, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -454,14 +700,14 @@ func (_u *KnowledgeDocumentUpdateOne) ClearEmbeddings() *KnowledgeDocumentUpdate
 }
 
 // RemoveEmbeddingIDs removes the "embeddings" edge to DocumentEmbedding entities by IDs.
-func (_u *KnowledgeDocumentUpdateOne) RemoveEmbeddingIDs(ids ...int) *KnowledgeDocumentUpdateOne {
+func (_u *KnowledgeDocumentUpdateOne) RemoveEmbeddingIDs(ids ...uuid.UUID) *KnowledgeDocumentUpdateOne {
 	_u.mutation.RemoveEmbeddingIDs(ids...)
 	return _u
 }
 
 // RemoveEmbeddings removes "embeddings" edges to DocumentEmbedding entities.
 func (_u *KnowledgeDocumentUpdateOne) RemoveEmbeddings(v ...*DocumentEmbedding) *KnowledgeDocumentUpdateOne {
-	ids := make([]int, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -518,6 +764,31 @@ func (_u *KnowledgeDocumentUpdateOne) check() error {
 	if v, ok := _u.mutation.ChunkCount(); ok {
 		if err := knowledgedocument.ChunkCountValidator(v); err != nil {
 			return &ValidationError{Name: "chunk_count", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.chunk_count": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.PublishedIndexRunID(); ok {
+		if err := knowledgedocument.PublishedIndexRunIDValidator(v); err != nil {
+			return &ValidationError{Name: "published_index_run_id", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.published_index_run_id": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.EmbeddingRunID(); ok {
+		if err := knowledgedocument.EmbeddingRunIDValidator(v); err != nil {
+			return &ValidationError{Name: "embedding_run_id", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_run_id": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.EmbeddingFingerprint(); ok {
+		if err := knowledgedocument.EmbeddingFingerprintValidator(v); err != nil {
+			return &ValidationError{Name: "embedding_fingerprint", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_fingerprint": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.EmbeddingStatus(); ok {
+		if err := knowledgedocument.EmbeddingStatusValidator(v); err != nil {
+			return &ValidationError{Name: "embedding_status", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_status": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.EmbeddingFailures(); ok {
+		if err := knowledgedocument.EmbeddingFailuresValidator(v); err != nil {
+			return &ValidationError{Name: "embedding_failures", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_failures": %w`, err)}
 		}
 	}
 	if _u.mutation.OwnerCleared() && len(_u.mutation.OwnerIDs()) > 0 {
@@ -590,6 +861,30 @@ func (_u *KnowledgeDocumentUpdateOne) sqlSave(ctx context.Context) (_node *Knowl
 	if value, ok := _u.mutation.ErrorMessage(); ok {
 		_spec.SetField(knowledgedocument.FieldErrorMessage, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.PublishedIndexRunID(); ok {
+		_spec.SetField(knowledgedocument.FieldPublishedIndexRunID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.EmbeddingRunID(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingRunID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.EmbeddingFingerprint(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingFingerprint, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.EmbeddingStatus(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingStatus, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.EmbeddingLeaseUntil(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingLeaseUntil, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedEmbeddingLeaseUntil(); ok {
+		_spec.AddField(knowledgedocument.FieldEmbeddingLeaseUntil, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.EmbeddingFailures(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingFailures, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedEmbeddingFailures(); ok {
+		_spec.AddField(knowledgedocument.FieldEmbeddingFailures, field.TypeInt, value)
+	}
 	if _u.mutation.EmbeddingsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -598,7 +893,7 @@ func (_u *KnowledgeDocumentUpdateOne) sqlSave(ctx context.Context) (_node *Knowl
 			Columns: []string{knowledgedocument.EmbeddingsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt),
+				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeUUID),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -611,7 +906,7 @@ func (_u *KnowledgeDocumentUpdateOne) sqlSave(ctx context.Context) (_node *Knowl
 			Columns: []string{knowledgedocument.EmbeddingsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt),
+				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -627,7 +922,7 @@ func (_u *KnowledgeDocumentUpdateOne) sqlSave(ctx context.Context) (_node *Knowl
 			Columns: []string{knowledgedocument.EmbeddingsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt),
+				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

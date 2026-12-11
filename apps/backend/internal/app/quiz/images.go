@@ -33,10 +33,6 @@ func (i *Images) attach(ctx context.Context, task *domain.Task, generated *domai
 	if !task.Request.GenerateImages {
 		return
 	}
-	if i == nil {
-		addImageNotice(generated, "images_unavailable", "配图服务未配置，本次仅生成题目")
-		return
-	}
 	ctx, cancel := context.WithTimeout(ctx, i.timeout)
 	defer cancel()
 

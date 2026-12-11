@@ -19,7 +19,7 @@ Tailwind 通过 `mini.webpackChain` 和 `h5.webpackChain` 接入，入口是 `sr
 
 ## 本地联调
 
-1. 启动 [Go 后端](../backend/README.md)。只联调健康检查时，默认后端启动在 `127.0.0.1:8080`，可使用健康检查模式。
+1. 启动 [Go 后端](../backend/README.md)。后端完成配置校验后默认监听 `127.0.0.1:8080`，可访问 `/health` 检查连通性。
 2. 小程序执行 `npm run build:weapp`，在微信开发者工具打开本目录。项目配置已指定 Wood Learn 的小程序 AppID，指向 `dist/weapp/`。用该小程序的管理员或开发者微信账号登录开发者工具。本地 HTTP 联调时，可在开发者工具的本地设置中临时关闭合法域名校验。发布环境使用自己的 HTTPS API 域名，并将它加入微信请求、上传和下载的合法域名配置。
 3. H5 执行 `npm run dev:h5`，访问终端显示的地址。开发服务器把 `/api` 和 `/health` 代理给 Go 后端。部署 `dist/h5/` 时，站点也要同源转发这两条路径，页面深链接回退到 `index.html`。
 

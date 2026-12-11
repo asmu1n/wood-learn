@@ -1,4 +1,4 @@
-package tavily
+package websearch
 
 import (
 	"bytes"

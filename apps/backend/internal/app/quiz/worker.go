@@ -9,14 +9,14 @@ import (
 	"time"
 
 	knowledgeapp "wood-learn/backend/internal/app/knowledge"
+	"wood-learn/backend/internal/app/quiz/workflow"
 	knowledgedomain "wood-learn/backend/internal/module/knowledge"
 	domain "wood-learn/backend/internal/module/quiz"
-	"wood-learn/backend/internal/port"
 )
 
 type Worker struct {
 	repo      domain.Repository
-	model     port.QuizAI
+	flow      *workflow.Flows
 	timeout   time.Duration
 	log       *slog.Logger
 	knowledge *knowledgeapp.Service
@@ -24,8 +24,8 @@ type Worker struct {
 	wake      chan struct{}
 }
 
-func NewWorker(repo domain.Repository, model port.QuizAI, knowledge *knowledgeapp.Service, images *Images, timeout time.Duration, log *slog.Logger) *Worker {
-	return &Worker{repo: repo, model: model, knowledge: knowledge, images: images, timeout: timeout, log: log, wake: make(chan struct{}, 1)}
+func NewWorker(repo domain.Repository, flow *workflow.Flows, knowledge *knowledgeapp.Service, images *Images, timeout time.Duration, log *slog.Logger) *Worker {
+	return &Worker{repo: repo, flow: flow, knowledge: knowledge, images: images, timeout: timeout, log: log, wake: make(chan struct{}, 1)}
 }
 
 func (w *Worker) Wake(context.Context) {
@@ -64,13 +64,7 @@ func (w *Worker) Run(ctx context.Context) {
 
 // processTask 领取出题租约，收集参考资料，校验模型输出后按需配图。
 func (w *Worker) processTask(ctx context.Context) (bool, error) {
-	lease := w.timeout + 30*time.Second
-	if w.knowledge != nil {
-		lease += w.knowledge.RetrievalTimeout()
-	}
-	if w.images != nil {
-		lease += w.images.timeout
-	}
+	lease := w.timeout + w.knowledge.RetrievalTimeout() + w.images.timeout + 30*time.Second
 	// 去数据库查询有哪些等待执行的任务
 	task, err := w.repo.ClaimTask(ctx, lease)
 	if err != nil || task == nil {
@@ -98,7 +92,7 @@ func (w *Worker) processTask(ctx context.Context) (bool, error) {
 	}
 	modelCtx, cancel := context.WithTimeout(ctx, w.timeout)
 	defer cancel()
-	generated, err := w.model.GenerateQuiz(modelCtx, task.Request, references)
+	generated, err := w.flow.GenerateQuiz(modelCtx, task.Request, references)
 	if err == nil {
 		err = modelCtx.Err()
 	}
@@ -156,7 +150,7 @@ func (w *Worker) processReport(ctx context.Context) (bool, error) {
 
 	modelCtx, cancel := context.WithTimeout(ctx, w.timeout)
 	defer cancel()
-	feedback, err := w.model.GenerateFeedback(modelCtx, *task.Quiz, submission.Score)
+	feedback, err := w.flow.GenerateFeedback(modelCtx, *task.Quiz, submission.Score)
 	if err == nil {
 		err = modelCtx.Err()
 	}

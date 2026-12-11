@@ -7,52 +7,63 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"github.com/google/uuid"
 	pgvector "github.com/pgvector/pgvector-go"
 )
 
 // ID filters vertices based on their ID field.
-func ID(id int) predicate.DocumentEmbedding {
+func ID(id uuid.UUID) predicate.DocumentEmbedding {
 	return predicate.DocumentEmbedding(sql.FieldEQ(FieldID, id))
 }
 
 // IDEQ applies the EQ predicate on the ID field.
-func IDEQ(id int) predicate.DocumentEmbedding {
+func IDEQ(id uuid.UUID) predicate.DocumentEmbedding {
 	return predicate.DocumentEmbedding(sql.FieldEQ(FieldID, id))
 }
 
 // IDNEQ applies the NEQ predicate on the ID field.
-func IDNEQ(id int) predicate.DocumentEmbedding {
+func IDNEQ(id uuid.UUID) predicate.DocumentEmbedding {
 	return predicate.DocumentEmbedding(sql.FieldNEQ(FieldID, id))
 }
 
 // IDIn applies the In predicate on the ID field.
-func IDIn(ids ...int) predicate.DocumentEmbedding {
+func IDIn(ids ...uuid.UUID) predicate.DocumentEmbedding {
 	return predicate.DocumentEmbedding(sql.FieldIn(FieldID, ids...))
 }
 
 // IDNotIn applies the NotIn predicate on the ID field.
-func IDNotIn(ids ...int) predicate.DocumentEmbedding {
+func IDNotIn(ids ...uuid.UUID) predicate.DocumentEmbedding {
 	return predicate.DocumentEmbedding(sql.FieldNotIn(FieldID, ids...))
 }
 
 // IDGT applies the GT predicate on the ID field.
-func IDGT(id int) predicate.DocumentEmbedding {
+func IDGT(id uuid.UUID) predicate.DocumentEmbedding {
 	return predicate.DocumentEmbedding(sql.FieldGT(FieldID, id))
 }
 
 // IDGTE applies the GTE predicate on the ID field.
-func IDGTE(id int) predicate.DocumentEmbedding {
+func IDGTE(id uuid.UUID) predicate.DocumentEmbedding {
 	return predicate.DocumentEmbedding(sql.FieldGTE(FieldID, id))
 }
 
 // IDLT applies the LT predicate on the ID field.
-func IDLT(id int) predicate.DocumentEmbedding {
+func IDLT(id uuid.UUID) predicate.DocumentEmbedding {
 	return predicate.DocumentEmbedding(sql.FieldLT(FieldID, id))
 }
 
 // IDLTE applies the LTE predicate on the ID field.
-func IDLTE(id int) predicate.DocumentEmbedding {
+func IDLTE(id uuid.UUID) predicate.DocumentEmbedding {
 	return predicate.DocumentEmbedding(sql.FieldLTE(FieldID, id))
+}
+
+// OwnerID applies equality check predicate on the "owner_id" field. It's identical to OwnerIDEQ.
+func OwnerID(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldEQ(FieldOwnerID, v))
+}
+
+// IndexRunID applies equality check predicate on the "index_run_id" field. It's identical to IndexRunIDEQ.
+func IndexRunID(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldEQ(FieldIndexRunID, v))
 }
 
 // DocumentID applies equality check predicate on the "document_id" field. It's identical to DocumentIDEQ.
@@ -70,9 +81,144 @@ func Position(v int) predicate.DocumentEmbedding {
 	return predicate.DocumentEmbedding(sql.FieldEQ(FieldPosition, v))
 }
 
+// Content applies equality check predicate on the "content" field. It's identical to ContentEQ.
+func Content(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldEQ(FieldContent, v))
+}
+
 // Embedding applies equality check predicate on the "embedding" field. It's identical to EmbeddingEQ.
 func Embedding(v pgvector.Vector) predicate.DocumentEmbedding {
 	return predicate.DocumentEmbedding(sql.FieldEQ(FieldEmbedding, v))
+}
+
+// OwnerIDEQ applies the EQ predicate on the "owner_id" field.
+func OwnerIDEQ(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldEQ(FieldOwnerID, v))
+}
+
+// OwnerIDNEQ applies the NEQ predicate on the "owner_id" field.
+func OwnerIDNEQ(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldNEQ(FieldOwnerID, v))
+}
+
+// OwnerIDIn applies the In predicate on the "owner_id" field.
+func OwnerIDIn(vs ...string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldIn(FieldOwnerID, vs...))
+}
+
+// OwnerIDNotIn applies the NotIn predicate on the "owner_id" field.
+func OwnerIDNotIn(vs ...string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldNotIn(FieldOwnerID, vs...))
+}
+
+// OwnerIDGT applies the GT predicate on the "owner_id" field.
+func OwnerIDGT(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldGT(FieldOwnerID, v))
+}
+
+// OwnerIDGTE applies the GTE predicate on the "owner_id" field.
+func OwnerIDGTE(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldGTE(FieldOwnerID, v))
+}
+
+// OwnerIDLT applies the LT predicate on the "owner_id" field.
+func OwnerIDLT(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldLT(FieldOwnerID, v))
+}
+
+// OwnerIDLTE applies the LTE predicate on the "owner_id" field.
+func OwnerIDLTE(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldLTE(FieldOwnerID, v))
+}
+
+// OwnerIDContains applies the Contains predicate on the "owner_id" field.
+func OwnerIDContains(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldContains(FieldOwnerID, v))
+}
+
+// OwnerIDHasPrefix applies the HasPrefix predicate on the "owner_id" field.
+func OwnerIDHasPrefix(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldHasPrefix(FieldOwnerID, v))
+}
+
+// OwnerIDHasSuffix applies the HasSuffix predicate on the "owner_id" field.
+func OwnerIDHasSuffix(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldHasSuffix(FieldOwnerID, v))
+}
+
+// OwnerIDEqualFold applies the EqualFold predicate on the "owner_id" field.
+func OwnerIDEqualFold(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldEqualFold(FieldOwnerID, v))
+}
+
+// OwnerIDContainsFold applies the ContainsFold predicate on the "owner_id" field.
+func OwnerIDContainsFold(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldContainsFold(FieldOwnerID, v))
+}
+
+// IndexRunIDEQ applies the EQ predicate on the "index_run_id" field.
+func IndexRunIDEQ(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldEQ(FieldIndexRunID, v))
+}
+
+// IndexRunIDNEQ applies the NEQ predicate on the "index_run_id" field.
+func IndexRunIDNEQ(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldNEQ(FieldIndexRunID, v))
+}
+
+// IndexRunIDIn applies the In predicate on the "index_run_id" field.
+func IndexRunIDIn(vs ...string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldIn(FieldIndexRunID, vs...))
+}
+
+// IndexRunIDNotIn applies the NotIn predicate on the "index_run_id" field.
+func IndexRunIDNotIn(vs ...string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldNotIn(FieldIndexRunID, vs...))
+}
+
+// IndexRunIDGT applies the GT predicate on the "index_run_id" field.
+func IndexRunIDGT(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldGT(FieldIndexRunID, v))
+}
+
+// IndexRunIDGTE applies the GTE predicate on the "index_run_id" field.
+func IndexRunIDGTE(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldGTE(FieldIndexRunID, v))
+}
+
+// IndexRunIDLT applies the LT predicate on the "index_run_id" field.
+func IndexRunIDLT(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldLT(FieldIndexRunID, v))
+}
+
+// IndexRunIDLTE applies the LTE predicate on the "index_run_id" field.
+func IndexRunIDLTE(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldLTE(FieldIndexRunID, v))
+}
+
+// IndexRunIDContains applies the Contains predicate on the "index_run_id" field.
+func IndexRunIDContains(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldContains(FieldIndexRunID, v))
+}
+
+// IndexRunIDHasPrefix applies the HasPrefix predicate on the "index_run_id" field.
+func IndexRunIDHasPrefix(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldHasPrefix(FieldIndexRunID, v))
+}
+
+// IndexRunIDHasSuffix applies the HasSuffix predicate on the "index_run_id" field.
+func IndexRunIDHasSuffix(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldHasSuffix(FieldIndexRunID, v))
+}
+
+// IndexRunIDEqualFold applies the EqualFold predicate on the "index_run_id" field.
+func IndexRunIDEqualFold(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldEqualFold(FieldIndexRunID, v))
+}
+
+// IndexRunIDContainsFold applies the ContainsFold predicate on the "index_run_id" field.
+func IndexRunIDContainsFold(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldContainsFold(FieldIndexRunID, v))
 }
 
 // DocumentIDEQ applies the EQ predicate on the "document_id" field.
@@ -243,6 +389,71 @@ func PositionLT(v int) predicate.DocumentEmbedding {
 // PositionLTE applies the LTE predicate on the "position" field.
 func PositionLTE(v int) predicate.DocumentEmbedding {
 	return predicate.DocumentEmbedding(sql.FieldLTE(FieldPosition, v))
+}
+
+// ContentEQ applies the EQ predicate on the "content" field.
+func ContentEQ(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldEQ(FieldContent, v))
+}
+
+// ContentNEQ applies the NEQ predicate on the "content" field.
+func ContentNEQ(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldNEQ(FieldContent, v))
+}
+
+// ContentIn applies the In predicate on the "content" field.
+func ContentIn(vs ...string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldIn(FieldContent, vs...))
+}
+
+// ContentNotIn applies the NotIn predicate on the "content" field.
+func ContentNotIn(vs ...string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldNotIn(FieldContent, vs...))
+}
+
+// ContentGT applies the GT predicate on the "content" field.
+func ContentGT(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldGT(FieldContent, v))
+}
+
+// ContentGTE applies the GTE predicate on the "content" field.
+func ContentGTE(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldGTE(FieldContent, v))
+}
+
+// ContentLT applies the LT predicate on the "content" field.
+func ContentLT(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldLT(FieldContent, v))
+}
+
+// ContentLTE applies the LTE predicate on the "content" field.
+func ContentLTE(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldLTE(FieldContent, v))
+}
+
+// ContentContains applies the Contains predicate on the "content" field.
+func ContentContains(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldContains(FieldContent, v))
+}
+
+// ContentHasPrefix applies the HasPrefix predicate on the "content" field.
+func ContentHasPrefix(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldHasPrefix(FieldContent, v))
+}
+
+// ContentHasSuffix applies the HasSuffix predicate on the "content" field.
+func ContentHasSuffix(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldHasSuffix(FieldContent, v))
+}
+
+// ContentEqualFold applies the EqualFold predicate on the "content" field.
+func ContentEqualFold(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldEqualFold(FieldContent, v))
+}
+
+// ContentContainsFold applies the ContainsFold predicate on the "content" field.
+func ContentContainsFold(v string) predicate.DocumentEmbedding {
+	return predicate.DocumentEmbedding(sql.FieldContainsFold(FieldContent, v))
 }
 
 // EmbeddingEQ applies the EQ predicate on the "embedding" field.

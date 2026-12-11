@@ -20,6 +20,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/google/uuid"
 	pgvector "github.com/pgvector/pgvector-go"
 )
 
@@ -46,10 +47,14 @@ type DocumentEmbeddingMutation struct {
 	config
 	op              Op
 	typ             string
-	id              *int
+	id              *uuid.UUID
+	owner_id        *string
+	index_run_id    *string
+	metadata        *map[string]interface{}
 	fingerprint     *string
 	position        *int
 	addposition     *int
+	content         *string
 	embedding       *pgvector.Vector
 	clearedFields   map[string]struct{}
 	document        *string
@@ -79,7 +84,7 @@ func newDocumentEmbeddingMutation(c config, op Op, opts ...documentembeddingOpti
 }
 
 // withDocumentEmbeddingID sets the ID field of the mutation.
-func withDocumentEmbeddingID(id int) documentembeddingOption {
+func withDocumentEmbeddingID(id uuid.UUID) documentembeddingOption {
 	return func(m *DocumentEmbeddingMutation) {
 		var (
 			err   error
@@ -129,9 +134,15 @@ func (m DocumentEmbeddingMutation) Tx() (*Tx, error) {
 	return tx, nil
 }
 
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DocumentEmbedding entities.
+func (m *DocumentEmbeddingMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
 // ID returns the ID value in the mutation. Note that the ID is only available
 // if it was provided to the builder or after it was returned from the database.
-func (m *DocumentEmbeddingMutation) ID() (id int, exists bool) {
+func (m *DocumentEmbeddingMutation) ID() (id uuid.UUID, exists bool) {
 	if m.id == nil {
 		return
 	}
@@ -142,12 +153,12 @@ func (m *DocumentEmbeddingMutation) ID() (id int, exists bool) {
 // That means, if the mutation is applied within a transaction with an isolation level such
 // as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
 // or updated by the mutation.
-func (m *DocumentEmbeddingMutation) IDs(ctx context.Context) ([]int, error) {
+func (m *DocumentEmbeddingMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
 	switch {
 	case m.op.Is(OpUpdateOne | OpDeleteOne):
 		id, exists := m.ID()
 		if exists {
-			return []int{id}, nil
+			return []uuid.UUID{id}, nil
 		}
 		fallthrough
 	case m.op.Is(OpUpdate | OpDelete):
@@ -155,6 +166,114 @@ func (m *DocumentEmbeddingMutation) IDs(ctx context.Context) ([]int, error) {
 	default:
 		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
 	}
+}
+
+// SetOwnerID sets the "owner_id" field.
+func (m *DocumentEmbeddingMutation) SetOwnerID(s string) {
+	m.owner_id = &s
+}
+
+// OwnerID returns the value of the "owner_id" field in the mutation.
+func (m *DocumentEmbeddingMutation) OwnerID() (r string, exists bool) {
+	v := m.owner_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwnerID returns the old "owner_id" field's value of the DocumentEmbedding entity.
+// If the DocumentEmbedding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocumentEmbeddingMutation) OldOwnerID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwnerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwnerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwnerID: %w", err)
+	}
+	return oldValue.OwnerID, nil
+}
+
+// ResetOwnerID resets all changes to the "owner_id" field.
+func (m *DocumentEmbeddingMutation) ResetOwnerID() {
+	m.owner_id = nil
+}
+
+// SetIndexRunID sets the "index_run_id" field.
+func (m *DocumentEmbeddingMutation) SetIndexRunID(s string) {
+	m.index_run_id = &s
+}
+
+// IndexRunID returns the value of the "index_run_id" field in the mutation.
+func (m *DocumentEmbeddingMutation) IndexRunID() (r string, exists bool) {
+	v := m.index_run_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIndexRunID returns the old "index_run_id" field's value of the DocumentEmbedding entity.
+// If the DocumentEmbedding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocumentEmbeddingMutation) OldIndexRunID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIndexRunID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIndexRunID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIndexRunID: %w", err)
+	}
+	return oldValue.IndexRunID, nil
+}
+
+// ResetIndexRunID resets all changes to the "index_run_id" field.
+func (m *DocumentEmbeddingMutation) ResetIndexRunID() {
+	m.index_run_id = nil
+}
+
+// SetMetadata sets the "metadata" field.
+func (m *DocumentEmbeddingMutation) SetMetadata(value map[string]interface{}) {
+	m.metadata = &value
+}
+
+// Metadata returns the value of the "metadata" field in the mutation.
+func (m *DocumentEmbeddingMutation) Metadata() (r map[string]interface{}, exists bool) {
+	v := m.metadata
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMetadata returns the old "metadata" field's value of the DocumentEmbedding entity.
+// If the DocumentEmbedding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocumentEmbeddingMutation) OldMetadata(ctx context.Context) (v map[string]interface{}, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMetadata is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMetadata requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMetadata: %w", err)
+	}
+	return oldValue.Metadata, nil
+}
+
+// ResetMetadata resets all changes to the "metadata" field.
+func (m *DocumentEmbeddingMutation) ResetMetadata() {
+	m.metadata = nil
 }
 
 // SetDocumentID sets the "document_id" field.
@@ -285,6 +404,42 @@ func (m *DocumentEmbeddingMutation) ResetPosition() {
 	m.addposition = nil
 }
 
+// SetContent sets the "content" field.
+func (m *DocumentEmbeddingMutation) SetContent(s string) {
+	m.content = &s
+}
+
+// Content returns the value of the "content" field in the mutation.
+func (m *DocumentEmbeddingMutation) Content() (r string, exists bool) {
+	v := m.content
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldContent returns the old "content" field's value of the DocumentEmbedding entity.
+// If the DocumentEmbedding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocumentEmbeddingMutation) OldContent(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldContent is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldContent requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldContent: %w", err)
+	}
+	return oldValue.Content, nil
+}
+
+// ResetContent resets all changes to the "content" field.
+func (m *DocumentEmbeddingMutation) ResetContent() {
+	m.content = nil
+}
+
 // SetEmbedding sets the "embedding" field.
 func (m *DocumentEmbeddingMutation) SetEmbedding(pg pgvector.Vector) {
 	m.embedding = &pg
@@ -382,7 +537,16 @@ func (m *DocumentEmbeddingMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DocumentEmbeddingMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 8)
+	if m.owner_id != nil {
+		fields = append(fields, documentembedding.FieldOwnerID)
+	}
+	if m.index_run_id != nil {
+		fields = append(fields, documentembedding.FieldIndexRunID)
+	}
+	if m.metadata != nil {
+		fields = append(fields, documentembedding.FieldMetadata)
+	}
 	if m.document != nil {
 		fields = append(fields, documentembedding.FieldDocumentID)
 	}
@@ -391,6 +555,9 @@ func (m *DocumentEmbeddingMutation) Fields() []string {
 	}
 	if m.position != nil {
 		fields = append(fields, documentembedding.FieldPosition)
+	}
+	if m.content != nil {
+		fields = append(fields, documentembedding.FieldContent)
 	}
 	if m.embedding != nil {
 		fields = append(fields, documentembedding.FieldEmbedding)
@@ -403,12 +570,20 @@ func (m *DocumentEmbeddingMutation) Fields() []string {
 // schema.
 func (m *DocumentEmbeddingMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case documentembedding.FieldOwnerID:
+		return m.OwnerID()
+	case documentembedding.FieldIndexRunID:
+		return m.IndexRunID()
+	case documentembedding.FieldMetadata:
+		return m.Metadata()
 	case documentembedding.FieldDocumentID:
 		return m.DocumentID()
 	case documentembedding.FieldFingerprint:
 		return m.Fingerprint()
 	case documentembedding.FieldPosition:
 		return m.Position()
+	case documentembedding.FieldContent:
+		return m.Content()
 	case documentembedding.FieldEmbedding:
 		return m.Embedding()
 	}
@@ -420,12 +595,20 @@ func (m *DocumentEmbeddingMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *DocumentEmbeddingMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case documentembedding.FieldOwnerID:
+		return m.OldOwnerID(ctx)
+	case documentembedding.FieldIndexRunID:
+		return m.OldIndexRunID(ctx)
+	case documentembedding.FieldMetadata:
+		return m.OldMetadata(ctx)
 	case documentembedding.FieldDocumentID:
 		return m.OldDocumentID(ctx)
 	case documentembedding.FieldFingerprint:
 		return m.OldFingerprint(ctx)
 	case documentembedding.FieldPosition:
 		return m.OldPosition(ctx)
+	case documentembedding.FieldContent:
+		return m.OldContent(ctx)
 	case documentembedding.FieldEmbedding:
 		return m.OldEmbedding(ctx)
 	}
@@ -437,6 +620,27 @@ func (m *DocumentEmbeddingMutation) OldField(ctx context.Context, name string) (
 // type.
 func (m *DocumentEmbeddingMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case documentembedding.FieldOwnerID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwnerID(v)
+		return nil
+	case documentembedding.FieldIndexRunID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIndexRunID(v)
+		return nil
+	case documentembedding.FieldMetadata:
+		v, ok := value.(map[string]interface{})
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMetadata(v)
+		return nil
 	case documentembedding.FieldDocumentID:
 		v, ok := value.(string)
 		if !ok {
@@ -457,6 +661,13 @@ func (m *DocumentEmbeddingMutation) SetField(name string, value ent.Value) error
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPosition(v)
+		return nil
+	case documentembedding.FieldContent:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetContent(v)
 		return nil
 	case documentembedding.FieldEmbedding:
 		v, ok := value.(pgvector.Vector)
@@ -529,6 +740,15 @@ func (m *DocumentEmbeddingMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *DocumentEmbeddingMutation) ResetField(name string) error {
 	switch name {
+	case documentembedding.FieldOwnerID:
+		m.ResetOwnerID()
+		return nil
+	case documentembedding.FieldIndexRunID:
+		m.ResetIndexRunID()
+		return nil
+	case documentembedding.FieldMetadata:
+		m.ResetMetadata()
+		return nil
 	case documentembedding.FieldDocumentID:
 		m.ResetDocumentID()
 		return nil
@@ -537,6 +757,9 @@ func (m *DocumentEmbeddingMutation) ResetField(name string) error {
 		return nil
 	case documentembedding.FieldPosition:
 		m.ResetPosition()
+		return nil
+	case documentembedding.FieldContent:
+		m.ResetContent()
 		return nil
 	case documentembedding.FieldEmbedding:
 		m.ResetEmbedding()
@@ -1152,32 +1375,40 @@ func (m *ImageGrantMutation) ResetEdge(name string) error {
 // KnowledgeDocumentMutation represents an operation that mutates the KnowledgeDocument nodes in the graph.
 type KnowledgeDocumentMutation struct {
 	config
-	op                Op
-	typ               string
-	id                *string
-	file_name         *string
-	file_type         *knowledgedocument.FileType
-	size              *int
-	addsize           *int
-	status            *knowledgedocument.Status
-	payload           *[]byte
-	chunks            *[]string
-	appendchunks      []string
-	chunk_count       *int
-	addchunk_count    *int
-	lease_until       *int64
-	addlease_until    *int64
-	error_message     *string
-	created_at        *time.Time
-	clearedFields     map[string]struct{}
-	embeddings        map[int]struct{}
-	removedembeddings map[int]struct{}
-	clearedembeddings bool
-	owner             *string
-	clearedowner      bool
-	done              bool
-	oldValue          func(context.Context) (*KnowledgeDocument, error)
-	predicates        []predicate.KnowledgeDocument
+	op                       Op
+	typ                      string
+	id                       *string
+	file_name                *string
+	file_type                *knowledgedocument.FileType
+	size                     *int
+	addsize                  *int
+	status                   *knowledgedocument.Status
+	payload                  *[]byte
+	chunks                   *[]string
+	appendchunks             []string
+	chunk_count              *int
+	addchunk_count           *int
+	lease_until              *int64
+	addlease_until           *int64
+	error_message            *string
+	published_index_run_id   *string
+	embedding_run_id         *string
+	embedding_fingerprint    *string
+	embedding_status         *knowledgedocument.EmbeddingStatus
+	embedding_lease_until    *int64
+	addembedding_lease_until *int64
+	embedding_failures       *int
+	addembedding_failures    *int
+	created_at               *time.Time
+	clearedFields            map[string]struct{}
+	embeddings               map[uuid.UUID]struct{}
+	removedembeddings        map[uuid.UUID]struct{}
+	clearedembeddings        bool
+	owner                    *string
+	clearedowner             bool
+	done                     bool
+	oldValue                 func(context.Context) (*KnowledgeDocument, error)
+	predicates               []predicate.KnowledgeDocument
 }
 
 var _ ent.Mutation = (*KnowledgeDocumentMutation)(nil)
@@ -1746,6 +1977,262 @@ func (m *KnowledgeDocumentMutation) ResetErrorMessage() {
 	m.error_message = nil
 }
 
+// SetPublishedIndexRunID sets the "published_index_run_id" field.
+func (m *KnowledgeDocumentMutation) SetPublishedIndexRunID(s string) {
+	m.published_index_run_id = &s
+}
+
+// PublishedIndexRunID returns the value of the "published_index_run_id" field in the mutation.
+func (m *KnowledgeDocumentMutation) PublishedIndexRunID() (r string, exists bool) {
+	v := m.published_index_run_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPublishedIndexRunID returns the old "published_index_run_id" field's value of the KnowledgeDocument entity.
+// If the KnowledgeDocument object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *KnowledgeDocumentMutation) OldPublishedIndexRunID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPublishedIndexRunID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPublishedIndexRunID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPublishedIndexRunID: %w", err)
+	}
+	return oldValue.PublishedIndexRunID, nil
+}
+
+// ResetPublishedIndexRunID resets all changes to the "published_index_run_id" field.
+func (m *KnowledgeDocumentMutation) ResetPublishedIndexRunID() {
+	m.published_index_run_id = nil
+}
+
+// SetEmbeddingRunID sets the "embedding_run_id" field.
+func (m *KnowledgeDocumentMutation) SetEmbeddingRunID(s string) {
+	m.embedding_run_id = &s
+}
+
+// EmbeddingRunID returns the value of the "embedding_run_id" field in the mutation.
+func (m *KnowledgeDocumentMutation) EmbeddingRunID() (r string, exists bool) {
+	v := m.embedding_run_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEmbeddingRunID returns the old "embedding_run_id" field's value of the KnowledgeDocument entity.
+// If the KnowledgeDocument object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *KnowledgeDocumentMutation) OldEmbeddingRunID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEmbeddingRunID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEmbeddingRunID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEmbeddingRunID: %w", err)
+	}
+	return oldValue.EmbeddingRunID, nil
+}
+
+// ResetEmbeddingRunID resets all changes to the "embedding_run_id" field.
+func (m *KnowledgeDocumentMutation) ResetEmbeddingRunID() {
+	m.embedding_run_id = nil
+}
+
+// SetEmbeddingFingerprint sets the "embedding_fingerprint" field.
+func (m *KnowledgeDocumentMutation) SetEmbeddingFingerprint(s string) {
+	m.embedding_fingerprint = &s
+}
+
+// EmbeddingFingerprint returns the value of the "embedding_fingerprint" field in the mutation.
+func (m *KnowledgeDocumentMutation) EmbeddingFingerprint() (r string, exists bool) {
+	v := m.embedding_fingerprint
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEmbeddingFingerprint returns the old "embedding_fingerprint" field's value of the KnowledgeDocument entity.
+// If the KnowledgeDocument object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *KnowledgeDocumentMutation) OldEmbeddingFingerprint(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEmbeddingFingerprint is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEmbeddingFingerprint requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEmbeddingFingerprint: %w", err)
+	}
+	return oldValue.EmbeddingFingerprint, nil
+}
+
+// ResetEmbeddingFingerprint resets all changes to the "embedding_fingerprint" field.
+func (m *KnowledgeDocumentMutation) ResetEmbeddingFingerprint() {
+	m.embedding_fingerprint = nil
+}
+
+// SetEmbeddingStatus sets the "embedding_status" field.
+func (m *KnowledgeDocumentMutation) SetEmbeddingStatus(ks knowledgedocument.EmbeddingStatus) {
+	m.embedding_status = &ks
+}
+
+// EmbeddingStatus returns the value of the "embedding_status" field in the mutation.
+func (m *KnowledgeDocumentMutation) EmbeddingStatus() (r knowledgedocument.EmbeddingStatus, exists bool) {
+	v := m.embedding_status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEmbeddingStatus returns the old "embedding_status" field's value of the KnowledgeDocument entity.
+// If the KnowledgeDocument object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *KnowledgeDocumentMutation) OldEmbeddingStatus(ctx context.Context) (v knowledgedocument.EmbeddingStatus, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEmbeddingStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEmbeddingStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEmbeddingStatus: %w", err)
+	}
+	return oldValue.EmbeddingStatus, nil
+}
+
+// ResetEmbeddingStatus resets all changes to the "embedding_status" field.
+func (m *KnowledgeDocumentMutation) ResetEmbeddingStatus() {
+	m.embedding_status = nil
+}
+
+// SetEmbeddingLeaseUntil sets the "embedding_lease_until" field.
+func (m *KnowledgeDocumentMutation) SetEmbeddingLeaseUntil(i int64) {
+	m.embedding_lease_until = &i
+	m.addembedding_lease_until = nil
+}
+
+// EmbeddingLeaseUntil returns the value of the "embedding_lease_until" field in the mutation.
+func (m *KnowledgeDocumentMutation) EmbeddingLeaseUntil() (r int64, exists bool) {
+	v := m.embedding_lease_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEmbeddingLeaseUntil returns the old "embedding_lease_until" field's value of the KnowledgeDocument entity.
+// If the KnowledgeDocument object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *KnowledgeDocumentMutation) OldEmbeddingLeaseUntil(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEmbeddingLeaseUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEmbeddingLeaseUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEmbeddingLeaseUntil: %w", err)
+	}
+	return oldValue.EmbeddingLeaseUntil, nil
+}
+
+// AddEmbeddingLeaseUntil adds i to the "embedding_lease_until" field.
+func (m *KnowledgeDocumentMutation) AddEmbeddingLeaseUntil(i int64) {
+	if m.addembedding_lease_until != nil {
+		*m.addembedding_lease_until += i
+	} else {
+		m.addembedding_lease_until = &i
+	}
+}
+
+// AddedEmbeddingLeaseUntil returns the value that was added to the "embedding_lease_until" field in this mutation.
+func (m *KnowledgeDocumentMutation) AddedEmbeddingLeaseUntil() (r int64, exists bool) {
+	v := m.addembedding_lease_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetEmbeddingLeaseUntil resets all changes to the "embedding_lease_until" field.
+func (m *KnowledgeDocumentMutation) ResetEmbeddingLeaseUntil() {
+	m.embedding_lease_until = nil
+	m.addembedding_lease_until = nil
+}
+
+// SetEmbeddingFailures sets the "embedding_failures" field.
+func (m *KnowledgeDocumentMutation) SetEmbeddingFailures(i int) {
+	m.embedding_failures = &i
+	m.addembedding_failures = nil
+}
+
+// EmbeddingFailures returns the value of the "embedding_failures" field in the mutation.
+func (m *KnowledgeDocumentMutation) EmbeddingFailures() (r int, exists bool) {
+	v := m.embedding_failures
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEmbeddingFailures returns the old "embedding_failures" field's value of the KnowledgeDocument entity.
+// If the KnowledgeDocument object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *KnowledgeDocumentMutation) OldEmbeddingFailures(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEmbeddingFailures is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEmbeddingFailures requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEmbeddingFailures: %w", err)
+	}
+	return oldValue.EmbeddingFailures, nil
+}
+
+// AddEmbeddingFailures adds i to the "embedding_failures" field.
+func (m *KnowledgeDocumentMutation) AddEmbeddingFailures(i int) {
+	if m.addembedding_failures != nil {
+		*m.addembedding_failures += i
+	} else {
+		m.addembedding_failures = &i
+	}
+}
+
+// AddedEmbeddingFailures returns the value that was added to the "embedding_failures" field in this mutation.
+func (m *KnowledgeDocumentMutation) AddedEmbeddingFailures() (r int, exists bool) {
+	v := m.addembedding_failures
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetEmbeddingFailures resets all changes to the "embedding_failures" field.
+func (m *KnowledgeDocumentMutation) ResetEmbeddingFailures() {
+	m.embedding_failures = nil
+	m.addembedding_failures = nil
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *KnowledgeDocumentMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -1783,9 +2270,9 @@ func (m *KnowledgeDocumentMutation) ResetCreatedAt() {
 }
 
 // AddEmbeddingIDs adds the "embeddings" edge to the DocumentEmbedding entity by ids.
-func (m *KnowledgeDocumentMutation) AddEmbeddingIDs(ids ...int) {
+func (m *KnowledgeDocumentMutation) AddEmbeddingIDs(ids ...uuid.UUID) {
 	if m.embeddings == nil {
-		m.embeddings = make(map[int]struct{})
+		m.embeddings = make(map[uuid.UUID]struct{})
 	}
 	for i := range ids {
 		m.embeddings[ids[i]] = struct{}{}
@@ -1803,9 +2290,9 @@ func (m *KnowledgeDocumentMutation) EmbeddingsCleared() bool {
 }
 
 // RemoveEmbeddingIDs removes the "embeddings" edge to the DocumentEmbedding entity by IDs.
-func (m *KnowledgeDocumentMutation) RemoveEmbeddingIDs(ids ...int) {
+func (m *KnowledgeDocumentMutation) RemoveEmbeddingIDs(ids ...uuid.UUID) {
 	if m.removedembeddings == nil {
-		m.removedembeddings = make(map[int]struct{})
+		m.removedembeddings = make(map[uuid.UUID]struct{})
 	}
 	for i := range ids {
 		delete(m.embeddings, ids[i])
@@ -1814,7 +2301,7 @@ func (m *KnowledgeDocumentMutation) RemoveEmbeddingIDs(ids ...int) {
 }
 
 // RemovedEmbeddings returns the removed IDs of the "embeddings" edge to the DocumentEmbedding entity.
-func (m *KnowledgeDocumentMutation) RemovedEmbeddingsIDs() (ids []int) {
+func (m *KnowledgeDocumentMutation) RemovedEmbeddingsIDs() (ids []uuid.UUID) {
 	for id := range m.removedembeddings {
 		ids = append(ids, id)
 	}
@@ -1822,7 +2309,7 @@ func (m *KnowledgeDocumentMutation) RemovedEmbeddingsIDs() (ids []int) {
 }
 
 // EmbeddingsIDs returns the "embeddings" edge IDs in the mutation.
-func (m *KnowledgeDocumentMutation) EmbeddingsIDs() (ids []int) {
+func (m *KnowledgeDocumentMutation) EmbeddingsIDs() (ids []uuid.UUID) {
 	for id := range m.embeddings {
 		ids = append(ids, id)
 	}
@@ -1897,7 +2384,7 @@ func (m *KnowledgeDocumentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *KnowledgeDocumentMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 17)
 	if m.owner != nil {
 		fields = append(fields, knowledgedocument.FieldOwnerID)
 	}
@@ -1927,6 +2414,24 @@ func (m *KnowledgeDocumentMutation) Fields() []string {
 	}
 	if m.error_message != nil {
 		fields = append(fields, knowledgedocument.FieldErrorMessage)
+	}
+	if m.published_index_run_id != nil {
+		fields = append(fields, knowledgedocument.FieldPublishedIndexRunID)
+	}
+	if m.embedding_run_id != nil {
+		fields = append(fields, knowledgedocument.FieldEmbeddingRunID)
+	}
+	if m.embedding_fingerprint != nil {
+		fields = append(fields, knowledgedocument.FieldEmbeddingFingerprint)
+	}
+	if m.embedding_status != nil {
+		fields = append(fields, knowledgedocument.FieldEmbeddingStatus)
+	}
+	if m.embedding_lease_until != nil {
+		fields = append(fields, knowledgedocument.FieldEmbeddingLeaseUntil)
+	}
+	if m.embedding_failures != nil {
+		fields = append(fields, knowledgedocument.FieldEmbeddingFailures)
 	}
 	if m.created_at != nil {
 		fields = append(fields, knowledgedocument.FieldCreatedAt)
@@ -1959,6 +2464,18 @@ func (m *KnowledgeDocumentMutation) Field(name string) (ent.Value, bool) {
 		return m.LeaseUntil()
 	case knowledgedocument.FieldErrorMessage:
 		return m.ErrorMessage()
+	case knowledgedocument.FieldPublishedIndexRunID:
+		return m.PublishedIndexRunID()
+	case knowledgedocument.FieldEmbeddingRunID:
+		return m.EmbeddingRunID()
+	case knowledgedocument.FieldEmbeddingFingerprint:
+		return m.EmbeddingFingerprint()
+	case knowledgedocument.FieldEmbeddingStatus:
+		return m.EmbeddingStatus()
+	case knowledgedocument.FieldEmbeddingLeaseUntil:
+		return m.EmbeddingLeaseUntil()
+	case knowledgedocument.FieldEmbeddingFailures:
+		return m.EmbeddingFailures()
 	case knowledgedocument.FieldCreatedAt:
 		return m.CreatedAt()
 	}
@@ -1990,6 +2507,18 @@ func (m *KnowledgeDocumentMutation) OldField(ctx context.Context, name string) (
 		return m.OldLeaseUntil(ctx)
 	case knowledgedocument.FieldErrorMessage:
 		return m.OldErrorMessage(ctx)
+	case knowledgedocument.FieldPublishedIndexRunID:
+		return m.OldPublishedIndexRunID(ctx)
+	case knowledgedocument.FieldEmbeddingRunID:
+		return m.OldEmbeddingRunID(ctx)
+	case knowledgedocument.FieldEmbeddingFingerprint:
+		return m.OldEmbeddingFingerprint(ctx)
+	case knowledgedocument.FieldEmbeddingStatus:
+		return m.OldEmbeddingStatus(ctx)
+	case knowledgedocument.FieldEmbeddingLeaseUntil:
+		return m.OldEmbeddingLeaseUntil(ctx)
+	case knowledgedocument.FieldEmbeddingFailures:
+		return m.OldEmbeddingFailures(ctx)
 	case knowledgedocument.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	}
@@ -2071,6 +2600,48 @@ func (m *KnowledgeDocumentMutation) SetField(name string, value ent.Value) error
 		}
 		m.SetErrorMessage(v)
 		return nil
+	case knowledgedocument.FieldPublishedIndexRunID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPublishedIndexRunID(v)
+		return nil
+	case knowledgedocument.FieldEmbeddingRunID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEmbeddingRunID(v)
+		return nil
+	case knowledgedocument.FieldEmbeddingFingerprint:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEmbeddingFingerprint(v)
+		return nil
+	case knowledgedocument.FieldEmbeddingStatus:
+		v, ok := value.(knowledgedocument.EmbeddingStatus)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEmbeddingStatus(v)
+		return nil
+	case knowledgedocument.FieldEmbeddingLeaseUntil:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEmbeddingLeaseUntil(v)
+		return nil
+	case knowledgedocument.FieldEmbeddingFailures:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEmbeddingFailures(v)
+		return nil
 	case knowledgedocument.FieldCreatedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -2095,6 +2666,12 @@ func (m *KnowledgeDocumentMutation) AddedFields() []string {
 	if m.addlease_until != nil {
 		fields = append(fields, knowledgedocument.FieldLeaseUntil)
 	}
+	if m.addembedding_lease_until != nil {
+		fields = append(fields, knowledgedocument.FieldEmbeddingLeaseUntil)
+	}
+	if m.addembedding_failures != nil {
+		fields = append(fields, knowledgedocument.FieldEmbeddingFailures)
+	}
 	return fields
 }
 
@@ -2109,6 +2686,10 @@ func (m *KnowledgeDocumentMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedChunkCount()
 	case knowledgedocument.FieldLeaseUntil:
 		return m.AddedLeaseUntil()
+	case knowledgedocument.FieldEmbeddingLeaseUntil:
+		return m.AddedEmbeddingLeaseUntil()
+	case knowledgedocument.FieldEmbeddingFailures:
+		return m.AddedEmbeddingFailures()
 	}
 	return nil, false
 }
@@ -2138,6 +2719,20 @@ func (m *KnowledgeDocumentMutation) AddField(name string, value ent.Value) error
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddLeaseUntil(v)
+		return nil
+	case knowledgedocument.FieldEmbeddingLeaseUntil:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddEmbeddingLeaseUntil(v)
+		return nil
+	case knowledgedocument.FieldEmbeddingFailures:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddEmbeddingFailures(v)
 		return nil
 	}
 	return fmt.Errorf("unknown KnowledgeDocument numeric field %s", name)
@@ -2210,6 +2805,24 @@ func (m *KnowledgeDocumentMutation) ResetField(name string) error {
 		return nil
 	case knowledgedocument.FieldErrorMessage:
 		m.ResetErrorMessage()
+		return nil
+	case knowledgedocument.FieldPublishedIndexRunID:
+		m.ResetPublishedIndexRunID()
+		return nil
+	case knowledgedocument.FieldEmbeddingRunID:
+		m.ResetEmbeddingRunID()
+		return nil
+	case knowledgedocument.FieldEmbeddingFingerprint:
+		m.ResetEmbeddingFingerprint()
+		return nil
+	case knowledgedocument.FieldEmbeddingStatus:
+		m.ResetEmbeddingStatus()
+		return nil
+	case knowledgedocument.FieldEmbeddingLeaseUntil:
+		m.ResetEmbeddingLeaseUntil()
+		return nil
+	case knowledgedocument.FieldEmbeddingFailures:
+		m.ResetEmbeddingFailures()
 		return nil
 	case knowledgedocument.FieldCreatedAt:
 		m.ResetCreatedAt()

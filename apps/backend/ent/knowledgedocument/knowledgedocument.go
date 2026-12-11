@@ -35,6 +35,18 @@ const (
 	FieldLeaseUntil = "lease_until"
 	// FieldErrorMessage holds the string denoting the error_message field in the database.
 	FieldErrorMessage = "error_message"
+	// FieldPublishedIndexRunID holds the string denoting the published_index_run_id field in the database.
+	FieldPublishedIndexRunID = "published_index_run_id"
+	// FieldEmbeddingRunID holds the string denoting the embedding_run_id field in the database.
+	FieldEmbeddingRunID = "embedding_run_id"
+	// FieldEmbeddingFingerprint holds the string denoting the embedding_fingerprint field in the database.
+	FieldEmbeddingFingerprint = "embedding_fingerprint"
+	// FieldEmbeddingStatus holds the string denoting the embedding_status field in the database.
+	FieldEmbeddingStatus = "embedding_status"
+	// FieldEmbeddingLeaseUntil holds the string denoting the embedding_lease_until field in the database.
+	FieldEmbeddingLeaseUntil = "embedding_lease_until"
+	// FieldEmbeddingFailures holds the string denoting the embedding_failures field in the database.
+	FieldEmbeddingFailures = "embedding_failures"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// EdgeEmbeddings holds the string denoting the embeddings edge name in mutations.
@@ -44,10 +56,10 @@ const (
 	// Table holds the table name of the knowledgedocument in the database.
 	Table = "knowledge_documents"
 	// EmbeddingsTable is the table that holds the embeddings relation/edge.
-	EmbeddingsTable = "document_embeddings"
+	EmbeddingsTable = "document_chunk_vectors"
 	// EmbeddingsInverseTable is the table name for the DocumentEmbedding entity.
 	// It exists in this package in order to avoid circular dependency with the "documentembedding" package.
-	EmbeddingsInverseTable = "document_embeddings"
+	EmbeddingsInverseTable = "document_chunk_vectors"
 	// EmbeddingsColumn is the table column denoting the embeddings relation/edge.
 	EmbeddingsColumn = "document_id"
 	// OwnerTable is the table that holds the owner relation/edge.
@@ -72,6 +84,12 @@ var Columns = []string{
 	FieldChunkCount,
 	FieldLeaseUntil,
 	FieldErrorMessage,
+	FieldPublishedIndexRunID,
+	FieldEmbeddingRunID,
+	FieldEmbeddingFingerprint,
+	FieldEmbeddingStatus,
+	FieldEmbeddingLeaseUntil,
+	FieldEmbeddingFailures,
 	FieldCreatedAt,
 }
 
@@ -100,6 +118,24 @@ var (
 	DefaultLeaseUntil int64
 	// DefaultErrorMessage holds the default value on creation for the "error_message" field.
 	DefaultErrorMessage string
+	// DefaultPublishedIndexRunID holds the default value on creation for the "published_index_run_id" field.
+	DefaultPublishedIndexRunID string
+	// PublishedIndexRunIDValidator is a validator for the "published_index_run_id" field. It is called by the builders before save.
+	PublishedIndexRunIDValidator func(string) error
+	// DefaultEmbeddingRunID holds the default value on creation for the "embedding_run_id" field.
+	DefaultEmbeddingRunID string
+	// EmbeddingRunIDValidator is a validator for the "embedding_run_id" field. It is called by the builders before save.
+	EmbeddingRunIDValidator func(string) error
+	// DefaultEmbeddingFingerprint holds the default value on creation for the "embedding_fingerprint" field.
+	DefaultEmbeddingFingerprint string
+	// EmbeddingFingerprintValidator is a validator for the "embedding_fingerprint" field. It is called by the builders before save.
+	EmbeddingFingerprintValidator func(string) error
+	// DefaultEmbeddingLeaseUntil holds the default value on creation for the "embedding_lease_until" field.
+	DefaultEmbeddingLeaseUntil int64
+	// DefaultEmbeddingFailures holds the default value on creation for the "embedding_failures" field.
+	DefaultEmbeddingFailures int
+	// EmbeddingFailuresValidator is a validator for the "embedding_failures" field. It is called by the builders before save.
+	EmbeddingFailuresValidator func(int) error
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultID holds the default value on creation for the "id" field.
@@ -161,6 +197,34 @@ func StatusValidator(s Status) error {
 	}
 }
 
+// EmbeddingStatus defines the type for the "embedding_status" enum field.
+type EmbeddingStatus string
+
+// EmbeddingStatusPending is the default value of the EmbeddingStatus enum.
+const DefaultEmbeddingStatus = EmbeddingStatusPending
+
+// EmbeddingStatus values.
+const (
+	EmbeddingStatusPending    EmbeddingStatus = "pending"
+	EmbeddingStatusProcessing EmbeddingStatus = "processing"
+	EmbeddingStatusReady      EmbeddingStatus = "ready"
+	EmbeddingStatusFailed     EmbeddingStatus = "failed"
+)
+
+func (es EmbeddingStatus) String() string {
+	return string(es)
+}
+
+// EmbeddingStatusValidator is a validator for the "embedding_status" field enum values. It is called by the builders before save.
+func EmbeddingStatusValidator(es EmbeddingStatus) error {
+	switch es {
+	case EmbeddingStatusPending, EmbeddingStatusProcessing, EmbeddingStatusReady, EmbeddingStatusFailed:
+		return nil
+	default:
+		return fmt.Errorf("knowledgedocument: invalid enum value for embedding_status field: %q", es)
+	}
+}
+
 // OrderOption defines the ordering options for the KnowledgeDocument queries.
 type OrderOption func(*sql.Selector)
 
@@ -207,6 +271,36 @@ func ByLeaseUntil(opts ...sql.OrderTermOption) OrderOption {
 // ByErrorMessage orders the results by the error_message field.
 func ByErrorMessage(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldErrorMessage, opts...).ToFunc()
+}
+
+// ByPublishedIndexRunID orders the results by the published_index_run_id field.
+func ByPublishedIndexRunID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPublishedIndexRunID, opts...).ToFunc()
+}
+
+// ByEmbeddingRunID orders the results by the embedding_run_id field.
+func ByEmbeddingRunID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEmbeddingRunID, opts...).ToFunc()
+}
+
+// ByEmbeddingFingerprint orders the results by the embedding_fingerprint field.
+func ByEmbeddingFingerprint(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEmbeddingFingerprint, opts...).ToFunc()
+}
+
+// ByEmbeddingStatus orders the results by the embedding_status field.
+func ByEmbeddingStatus(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEmbeddingStatus, opts...).ToFunc()
+}
+
+// ByEmbeddingLeaseUntil orders the results by the embedding_lease_until field.
+func ByEmbeddingLeaseUntil(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEmbeddingLeaseUntil, opts...).ToFunc()
+}
+
+// ByEmbeddingFailures orders the results by the embedding_failures field.
+func ByEmbeddingFailures(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEmbeddingFailures, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

@@ -18,8 +18,8 @@ export interface SelectedDocument {
 const label: Record<Document['status'], string> = {
     pending: '待处理',
     processing: '解析中',
-    ready: '解析完成',
-    failed: '解析失败'
+    ready: '可用于出题',
+    failed: '处理失败'
 };
 
 const statusTone: Record<Document['status'], string> = {
@@ -108,7 +108,7 @@ function DocumentPage({
     return (
         <View className={cn(onChoose && 'mt-3 border-t border-solid border-line pt-3')}>
             {onChoose ? (
-                <Text className="block text-sm text-muted">选择一份已解析的文档</Text>
+                <Text className="block text-sm text-muted">选择一份已就绪的文档</Text>
             ) : (
                 <>
                     <Button
@@ -136,7 +136,7 @@ function DocumentPage({
                                 <Text className="block font-bold break-all">{doc.fileName}</Text>
                                 <View className="mt-2 flex flex-wrap items-center gap-2">
                                     <Text className={cn('rounded-full px-2 py-1 text-xs font-bold', statusTone[doc.status])}>
-                                        {label[doc.status]}
+                                        {doc.status === 'processing' && doc.chunkCount > 0 ? '建立索引中' : label[doc.status]}
                                     </Text>
                                     {doc.status === 'ready' ? <Text className="text-xs text-muted">{doc.chunkCount} 个片段</Text> : null}
                                 </View>

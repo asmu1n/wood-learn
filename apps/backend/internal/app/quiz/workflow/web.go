@@ -25,10 +25,6 @@ func (w *webTools) collect(ctx context.Context, req quiz.Request) webContext {
 	if !req.WebSearch && len(req.SourceURLs) == 0 {
 		return result
 	}
-	if w == nil {
-		result.note("web_unavailable", "联网服务未启用或未配置，本次根据主题出题")
-		return result
-	}
 	ctx, cancel := context.WithTimeout(ctx, w.timeout)
 	defer cancel()
 

@@ -13,6 +13,11 @@ type Repository interface {
 	LockDocument(ctx context.Context, ownerID, id string) error
 	LockReadyDocument(ctx context.Context, ownerID, id string) error
 	DeleteDocument(ctx context.Context, ownerID, id string) error
-	ClaimDocument(context.Context, time.Duration) (*ParseJob, error)
-	FinishDocument(context.Context, ParseJob, []string, string) error
+}
+
+type DocumentJobs interface {
+	ClaimDocument(ctx context.Context, duration time.Duration) (*ParseJob, error)
+	FinishDocument(ctx context.Context, job ParseJob, chunks []string, failure string) (bool, error)
+	ClaimEmbedding(ctx context.Context, documentID, fingerprint string, duration time.Duration) (*EmbeddingJob, error)
+	FinishEmbedding(ctx context.Context, job EmbeddingJob, status string, failures int, retryAt time.Time) (bool, error)
 }

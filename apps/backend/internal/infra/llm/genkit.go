@@ -5,19 +5,21 @@ import (
 	"io/fs"
 
 	"github.com/firebase/genkit/go/ai"
+	"github.com/firebase/genkit/go/core/api"
 	"github.com/firebase/genkit/go/genkit"
 	"github.com/firebase/genkit/go/plugins/compat_oai"
 
 	"wood-learn/backend/internal/config"
 )
 
-func NewGenkit(ctx context.Context, cfg config.LLM, prompts fs.FS) *genkit.Genkit {
+func NewGenkit(ctx context.Context, cfg config.LLM, prompts fs.FS, plugins ...api.Plugin) *genkit.Genkit {
+	plugins = append(plugins, &compat_oai.OpenAICompatible{
+		Provider: cfg.Provider,
+		BaseURL:  cfg.BaseURL,
+		APIKey:   cfg.APIKey,
+	})
 	return genkit.Init(ctx,
-		genkit.WithPlugins(&compat_oai.OpenAICompatible{
-			Provider: cfg.Provider,
-			BaseURL:  cfg.BaseURL,
-			APIKey:   cfg.APIKey,
-		}),
+		genkit.WithPlugins(plugins...),
 		genkit.WithDefaultModel(compat_oai.ActionName(cfg.Provider, cfg.Model)),
 		genkit.WithPromptFS(prompts),
 	)

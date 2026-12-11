@@ -252,19 +252,37 @@ class Client:
         raise AssertionError(f"{path} did not finish")
 
 
+def server_environment(dsn, address):
+    return {
+        **os.environ,
+        "HTTP_ADDR": address,
+        "POSTGRES_DSN": dsn,
+        "SILICONFLOW_API_KEY": "fixture-key",
+        "WOOD_TEST_EMBEDDING_API_KEY": "fixture-embedding-key",
+        "WECHAT_APP_SECRET": "fixture-wechat-secret",
+        "TAVILY_API_KEY": "fixture-tavily-key",
+        "DASHSCOPE_API_KEY": "fixture-image-key",
+        "APP_R2_ACCESS_KEY_ID": "fixture-storage-id",
+        "APP_R2_SECRET_ACCESS_KEY": "fixture-storage-key",
+    }
+
+
+def verify_startup_validation(binary, dsn, config):
+    for variable in ("POSTGRES_DSN", "TAVILY_API_KEY", "DASHSCOPE_API_KEY", "APP_R2_SECRET_ACCESS_KEY"):
+        env = server_environment(dsn, "127.0.0.1:0")
+        env[variable] = ""
+        process = subprocess.run([binary, "-config", config], env=env, capture_output=True, text=True, timeout=5)
+        assert process.returncode == 1 and "server.config_failed" in process.stderr, process.stderr
+        assert variable in process.stderr and "server.listening" not in process.stderr, process.stderr
+    print("PASS: missing required credentials prevent the HTTP server from starting")
+
+
 @contextmanager
-def run_server(binary, dsn, model_config, *, tavily_key="fixture-tavily-key"):
+def run_server(binary, dsn, model_config):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    env = {
-        **os.environ,
-        "HTTP_ADDR": f"127.0.0.1:{port}",
-        "POSTGRES_DSN": dsn,
-        "SILICONFLOW_API_KEY": "fixture-key",
-        "WECHAT_APP_SECRET": "fixture-wechat-secret",
-        "TAVILY_API_KEY": tavily_key,
-    }
+    env = server_environment(dsn, f"127.0.0.1:{port}")
     process = subprocess.Popen([binary, "-config", model_config], env=env)
     client = Client(f"http://127.0.0.1:{port}")
     try:
@@ -543,19 +561,11 @@ def verify_web(binary, dsn, model_config):
             }, code=40000)
         assert len(calls) == before
 
-    with run_server(binary, dsn, model_config, tavily_key="") as anonymous:
-        client = Client(anonymous.base, client.token)
+    with run_server(binary, dsn, model_config) as restarted:
+        client = Client(restarted.base, client.token)
         assert client.request(search_path, 200)[0]["data"]["result"] == search
         assert client.request(combined_path, 200)[0]["data"]["result"] == both
-        fallback = client.poll(create_quiz(client, "qa-web-not-configured", webSearch=True), "completed")["result"]
-        assert fallback["webNotices"][0]["code"] == "web_unavailable" and len(calls) == before
-
-    disabled = model_config.with_name("web-disabled.yml")
-    disabled.write_text(model_config.read_text().replace("enabled: true", "enabled: false"))
-    with run_server(binary, dsn, disabled) as anonymous:
-        client = Client(anonymous.base, client.token)
-        fallback = client.poll(create_quiz(client, "qa-web-disabled", webSearch=True), "completed")["result"]
-        assert fallback["webNotices"][0]["code"] == "web_unavailable" and len(calls) == before
+        assert len(calls) == before
 
     print("PASS: Tavily search, extraction, grounded prompts, notices, links, and persisted sources")
 
@@ -563,6 +573,7 @@ def verify_web(binary, dsn, model_config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
+    parser.add_argument("--pdf-command", default="pdftotext")
     args = parser.parse_args()
     dsn = os.environ.get("WOOD_TEST_POSTGRES_DSN")
     if not dsn:
@@ -594,14 +605,36 @@ wechat:
 knowledge:
   max_documents_per_user: 10
   parse_timeout: 15s
-  pdf_command: pdftotext
+  pdf_command: {json.dumps(args.pdf_command)}
+rag:
+  timeout: 1s
+  embedding:
+    base_url: "http://127.0.0.1:{model.server_port}/embedding"
+    model: fixture-embedding
+    dimensions: 1024
+    api_key: "${{WOOD_TEST_EMBEDDING_API_KEY}}"
 tavily:
-  enabled: true
   api_key: "${{TAVILY_API_KEY}}"
   base_url: "http://127.0.0.1:{model.server_port}/tavily"
   timeout: 250ms
+images:
+  endpoint: "http://127.0.0.1:{model.server_port}/unused-images"
+  model: fixture-image
+  size: "1024*1024"
+  timeout: 2s
+  concurrency: 1
+  daily_limit: 2
+  download_hosts: ["127.0.0.1"]
+  api_key: "${{DASHSCOPE_API_KEY}}"
+r2:
+  endpoint: "http://127.0.0.1:{model.server_port}"
+  bucket: fixture-bucket
+  timeout: 2s
+  access_key_id: "${{APP_R2_ACCESS_KEY_ID}}"
+  secret_access_key: "${{APP_R2_SECRET_ACCESS_KEY}}"
 """, encoding="utf-8")
             binary = str(args.binary.resolve())
+            verify_startup_validation(binary, dsn, config)
             verify(binary, dsn, config)
             verify_web(binary, dsn, config)
     finally:

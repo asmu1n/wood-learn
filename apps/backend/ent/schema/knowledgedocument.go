@@ -28,6 +28,12 @@ func (KnowledgeDocument) Fields() []ent.Field {
 		field.Int("chunk_count").Default(0).NonNegative(),
 		field.Int64("lease_until").Default(0),
 		field.String("error_message").Default(""),
+		field.String("published_index_run_id").MaxLen(36).Default(""),
+		field.String("embedding_run_id").MaxLen(36).Default(""),
+		field.String("embedding_fingerprint").MaxLen(64).Default(""),
+		field.Enum("embedding_status").Values("pending", "processing", "ready", "failed").Default("pending"),
+		field.Int64("embedding_lease_until").Default(0),
+		field.Int("embedding_failures").Default(0).NonNegative(),
 		field.Time("created_at").Default(time.Now).Immutable(),
 	}
 }
@@ -43,5 +49,6 @@ func (KnowledgeDocument) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("owner_id", "created_at", "id"),
 		index.Fields("status", "lease_until", "created_at"),
+		index.Fields("status", "embedding_fingerprint", "embedding_status", "embedding_lease_until"),
 	}
 }

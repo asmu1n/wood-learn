@@ -15,6 +15,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/google/uuid"
 )
 
 // KnowledgeDocumentCreate is the builder for creating a KnowledgeDocument entity.
@@ -117,6 +118,90 @@ func (_c *KnowledgeDocumentCreate) SetNillableErrorMessage(v *string) *Knowledge
 	return _c
 }
 
+// SetPublishedIndexRunID sets the "published_index_run_id" field.
+func (_c *KnowledgeDocumentCreate) SetPublishedIndexRunID(v string) *KnowledgeDocumentCreate {
+	_c.mutation.SetPublishedIndexRunID(v)
+	return _c
+}
+
+// SetNillablePublishedIndexRunID sets the "published_index_run_id" field if the given value is not nil.
+func (_c *KnowledgeDocumentCreate) SetNillablePublishedIndexRunID(v *string) *KnowledgeDocumentCreate {
+	if v != nil {
+		_c.SetPublishedIndexRunID(*v)
+	}
+	return _c
+}
+
+// SetEmbeddingRunID sets the "embedding_run_id" field.
+func (_c *KnowledgeDocumentCreate) SetEmbeddingRunID(v string) *KnowledgeDocumentCreate {
+	_c.mutation.SetEmbeddingRunID(v)
+	return _c
+}
+
+// SetNillableEmbeddingRunID sets the "embedding_run_id" field if the given value is not nil.
+func (_c *KnowledgeDocumentCreate) SetNillableEmbeddingRunID(v *string) *KnowledgeDocumentCreate {
+	if v != nil {
+		_c.SetEmbeddingRunID(*v)
+	}
+	return _c
+}
+
+// SetEmbeddingFingerprint sets the "embedding_fingerprint" field.
+func (_c *KnowledgeDocumentCreate) SetEmbeddingFingerprint(v string) *KnowledgeDocumentCreate {
+	_c.mutation.SetEmbeddingFingerprint(v)
+	return _c
+}
+
+// SetNillableEmbeddingFingerprint sets the "embedding_fingerprint" field if the given value is not nil.
+func (_c *KnowledgeDocumentCreate) SetNillableEmbeddingFingerprint(v *string) *KnowledgeDocumentCreate {
+	if v != nil {
+		_c.SetEmbeddingFingerprint(*v)
+	}
+	return _c
+}
+
+// SetEmbeddingStatus sets the "embedding_status" field.
+func (_c *KnowledgeDocumentCreate) SetEmbeddingStatus(v knowledgedocument.EmbeddingStatus) *KnowledgeDocumentCreate {
+	_c.mutation.SetEmbeddingStatus(v)
+	return _c
+}
+
+// SetNillableEmbeddingStatus sets the "embedding_status" field if the given value is not nil.
+func (_c *KnowledgeDocumentCreate) SetNillableEmbeddingStatus(v *knowledgedocument.EmbeddingStatus) *KnowledgeDocumentCreate {
+	if v != nil {
+		_c.SetEmbeddingStatus(*v)
+	}
+	return _c
+}
+
+// SetEmbeddingLeaseUntil sets the "embedding_lease_until" field.
+func (_c *KnowledgeDocumentCreate) SetEmbeddingLeaseUntil(v int64) *KnowledgeDocumentCreate {
+	_c.mutation.SetEmbeddingLeaseUntil(v)
+	return _c
+}
+
+// SetNillableEmbeddingLeaseUntil sets the "embedding_lease_until" field if the given value is not nil.
+func (_c *KnowledgeDocumentCreate) SetNillableEmbeddingLeaseUntil(v *int64) *KnowledgeDocumentCreate {
+	if v != nil {
+		_c.SetEmbeddingLeaseUntil(*v)
+	}
+	return _c
+}
+
+// SetEmbeddingFailures sets the "embedding_failures" field.
+func (_c *KnowledgeDocumentCreate) SetEmbeddingFailures(v int) *KnowledgeDocumentCreate {
+	_c.mutation.SetEmbeddingFailures(v)
+	return _c
+}
+
+// SetNillableEmbeddingFailures sets the "embedding_failures" field if the given value is not nil.
+func (_c *KnowledgeDocumentCreate) SetNillableEmbeddingFailures(v *int) *KnowledgeDocumentCreate {
+	if v != nil {
+		_c.SetEmbeddingFailures(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *KnowledgeDocumentCreate) SetCreatedAt(v time.Time) *KnowledgeDocumentCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -146,14 +231,14 @@ func (_c *KnowledgeDocumentCreate) SetNillableID(v *string) *KnowledgeDocumentCr
 }
 
 // AddEmbeddingIDs adds the "embeddings" edge to the DocumentEmbedding entity by IDs.
-func (_c *KnowledgeDocumentCreate) AddEmbeddingIDs(ids ...int) *KnowledgeDocumentCreate {
+func (_c *KnowledgeDocumentCreate) AddEmbeddingIDs(ids ...uuid.UUID) *KnowledgeDocumentCreate {
 	_c.mutation.AddEmbeddingIDs(ids...)
 	return _c
 }
 
 // AddEmbeddings adds the "embeddings" edges to the DocumentEmbedding entity.
 func (_c *KnowledgeDocumentCreate) AddEmbeddings(v ...*DocumentEmbedding) *KnowledgeDocumentCreate {
-	ids := make([]int, len(v))
+	ids := make([]uuid.UUID, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
@@ -215,6 +300,30 @@ func (_c *KnowledgeDocumentCreate) defaults() {
 	if _, ok := _c.mutation.ErrorMessage(); !ok {
 		v := knowledgedocument.DefaultErrorMessage
 		_c.mutation.SetErrorMessage(v)
+	}
+	if _, ok := _c.mutation.PublishedIndexRunID(); !ok {
+		v := knowledgedocument.DefaultPublishedIndexRunID
+		_c.mutation.SetPublishedIndexRunID(v)
+	}
+	if _, ok := _c.mutation.EmbeddingRunID(); !ok {
+		v := knowledgedocument.DefaultEmbeddingRunID
+		_c.mutation.SetEmbeddingRunID(v)
+	}
+	if _, ok := _c.mutation.EmbeddingFingerprint(); !ok {
+		v := knowledgedocument.DefaultEmbeddingFingerprint
+		_c.mutation.SetEmbeddingFingerprint(v)
+	}
+	if _, ok := _c.mutation.EmbeddingStatus(); !ok {
+		v := knowledgedocument.DefaultEmbeddingStatus
+		_c.mutation.SetEmbeddingStatus(v)
+	}
+	if _, ok := _c.mutation.EmbeddingLeaseUntil(); !ok {
+		v := knowledgedocument.DefaultEmbeddingLeaseUntil
+		_c.mutation.SetEmbeddingLeaseUntil(v)
+	}
+	if _, ok := _c.mutation.EmbeddingFailures(); !ok {
+		v := knowledgedocument.DefaultEmbeddingFailures
+		_c.mutation.SetEmbeddingFailures(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := knowledgedocument.DefaultCreatedAt()
@@ -281,6 +390,49 @@ func (_c *KnowledgeDocumentCreate) check() error {
 	}
 	if _, ok := _c.mutation.ErrorMessage(); !ok {
 		return &ValidationError{Name: "error_message", err: errors.New(`ent: missing required field "KnowledgeDocument.error_message"`)}
+	}
+	if _, ok := _c.mutation.PublishedIndexRunID(); !ok {
+		return &ValidationError{Name: "published_index_run_id", err: errors.New(`ent: missing required field "KnowledgeDocument.published_index_run_id"`)}
+	}
+	if v, ok := _c.mutation.PublishedIndexRunID(); ok {
+		if err := knowledgedocument.PublishedIndexRunIDValidator(v); err != nil {
+			return &ValidationError{Name: "published_index_run_id", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.published_index_run_id": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.EmbeddingRunID(); !ok {
+		return &ValidationError{Name: "embedding_run_id", err: errors.New(`ent: missing required field "KnowledgeDocument.embedding_run_id"`)}
+	}
+	if v, ok := _c.mutation.EmbeddingRunID(); ok {
+		if err := knowledgedocument.EmbeddingRunIDValidator(v); err != nil {
+			return &ValidationError{Name: "embedding_run_id", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_run_id": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.EmbeddingFingerprint(); !ok {
+		return &ValidationError{Name: "embedding_fingerprint", err: errors.New(`ent: missing required field "KnowledgeDocument.embedding_fingerprint"`)}
+	}
+	if v, ok := _c.mutation.EmbeddingFingerprint(); ok {
+		if err := knowledgedocument.EmbeddingFingerprintValidator(v); err != nil {
+			return &ValidationError{Name: "embedding_fingerprint", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_fingerprint": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.EmbeddingStatus(); !ok {
+		return &ValidationError{Name: "embedding_status", err: errors.New(`ent: missing required field "KnowledgeDocument.embedding_status"`)}
+	}
+	if v, ok := _c.mutation.EmbeddingStatus(); ok {
+		if err := knowledgedocument.EmbeddingStatusValidator(v); err != nil {
+			return &ValidationError{Name: "embedding_status", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_status": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.EmbeddingLeaseUntil(); !ok {
+		return &ValidationError{Name: "embedding_lease_until", err: errors.New(`ent: missing required field "KnowledgeDocument.embedding_lease_until"`)}
+	}
+	if _, ok := _c.mutation.EmbeddingFailures(); !ok {
+		return &ValidationError{Name: "embedding_failures", err: errors.New(`ent: missing required field "KnowledgeDocument.embedding_failures"`)}
+	}
+	if v, ok := _c.mutation.EmbeddingFailures(); ok {
+		if err := knowledgedocument.EmbeddingFailuresValidator(v); err != nil {
+			return &ValidationError{Name: "embedding_failures", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_failures": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "KnowledgeDocument.created_at"`)}
@@ -365,6 +517,30 @@ func (_c *KnowledgeDocumentCreate) createSpec() (*KnowledgeDocument, *sqlgraph.C
 		_spec.SetField(knowledgedocument.FieldErrorMessage, field.TypeString, value)
 		_node.ErrorMessage = value
 	}
+	if value, ok := _c.mutation.PublishedIndexRunID(); ok {
+		_spec.SetField(knowledgedocument.FieldPublishedIndexRunID, field.TypeString, value)
+		_node.PublishedIndexRunID = value
+	}
+	if value, ok := _c.mutation.EmbeddingRunID(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingRunID, field.TypeString, value)
+		_node.EmbeddingRunID = value
+	}
+	if value, ok := _c.mutation.EmbeddingFingerprint(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingFingerprint, field.TypeString, value)
+		_node.EmbeddingFingerprint = value
+	}
+	if value, ok := _c.mutation.EmbeddingStatus(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingStatus, field.TypeEnum, value)
+		_node.EmbeddingStatus = value
+	}
+	if value, ok := _c.mutation.EmbeddingLeaseUntil(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingLeaseUntil, field.TypeInt64, value)
+		_node.EmbeddingLeaseUntil = value
+	}
+	if value, ok := _c.mutation.EmbeddingFailures(); ok {
+		_spec.SetField(knowledgedocument.FieldEmbeddingFailures, field.TypeInt, value)
+		_node.EmbeddingFailures = value
+	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(knowledgedocument.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
@@ -377,7 +553,7 @@ func (_c *KnowledgeDocumentCreate) createSpec() (*KnowledgeDocument, *sqlgraph.C
 			Columns: []string{knowledgedocument.EmbeddingsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt),
+				IDSpec: sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -547,6 +723,90 @@ func (u *KnowledgeDocumentUpsert) SetErrorMessage(v string) *KnowledgeDocumentUp
 // UpdateErrorMessage sets the "error_message" field to the value that was provided on create.
 func (u *KnowledgeDocumentUpsert) UpdateErrorMessage() *KnowledgeDocumentUpsert {
 	u.SetExcluded(knowledgedocument.FieldErrorMessage)
+	return u
+}
+
+// SetPublishedIndexRunID sets the "published_index_run_id" field.
+func (u *KnowledgeDocumentUpsert) SetPublishedIndexRunID(v string) *KnowledgeDocumentUpsert {
+	u.Set(knowledgedocument.FieldPublishedIndexRunID, v)
+	return u
+}
+
+// UpdatePublishedIndexRunID sets the "published_index_run_id" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsert) UpdatePublishedIndexRunID() *KnowledgeDocumentUpsert {
+	u.SetExcluded(knowledgedocument.FieldPublishedIndexRunID)
+	return u
+}
+
+// SetEmbeddingRunID sets the "embedding_run_id" field.
+func (u *KnowledgeDocumentUpsert) SetEmbeddingRunID(v string) *KnowledgeDocumentUpsert {
+	u.Set(knowledgedocument.FieldEmbeddingRunID, v)
+	return u
+}
+
+// UpdateEmbeddingRunID sets the "embedding_run_id" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsert) UpdateEmbeddingRunID() *KnowledgeDocumentUpsert {
+	u.SetExcluded(knowledgedocument.FieldEmbeddingRunID)
+	return u
+}
+
+// SetEmbeddingFingerprint sets the "embedding_fingerprint" field.
+func (u *KnowledgeDocumentUpsert) SetEmbeddingFingerprint(v string) *KnowledgeDocumentUpsert {
+	u.Set(knowledgedocument.FieldEmbeddingFingerprint, v)
+	return u
+}
+
+// UpdateEmbeddingFingerprint sets the "embedding_fingerprint" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsert) UpdateEmbeddingFingerprint() *KnowledgeDocumentUpsert {
+	u.SetExcluded(knowledgedocument.FieldEmbeddingFingerprint)
+	return u
+}
+
+// SetEmbeddingStatus sets the "embedding_status" field.
+func (u *KnowledgeDocumentUpsert) SetEmbeddingStatus(v knowledgedocument.EmbeddingStatus) *KnowledgeDocumentUpsert {
+	u.Set(knowledgedocument.FieldEmbeddingStatus, v)
+	return u
+}
+
+// UpdateEmbeddingStatus sets the "embedding_status" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsert) UpdateEmbeddingStatus() *KnowledgeDocumentUpsert {
+	u.SetExcluded(knowledgedocument.FieldEmbeddingStatus)
+	return u
+}
+
+// SetEmbeddingLeaseUntil sets the "embedding_lease_until" field.
+func (u *KnowledgeDocumentUpsert) SetEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpsert {
+	u.Set(knowledgedocument.FieldEmbeddingLeaseUntil, v)
+	return u
+}
+
+// UpdateEmbeddingLeaseUntil sets the "embedding_lease_until" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsert) UpdateEmbeddingLeaseUntil() *KnowledgeDocumentUpsert {
+	u.SetExcluded(knowledgedocument.FieldEmbeddingLeaseUntil)
+	return u
+}
+
+// AddEmbeddingLeaseUntil adds v to the "embedding_lease_until" field.
+func (u *KnowledgeDocumentUpsert) AddEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpsert {
+	u.Add(knowledgedocument.FieldEmbeddingLeaseUntil, v)
+	return u
+}
+
+// SetEmbeddingFailures sets the "embedding_failures" field.
+func (u *KnowledgeDocumentUpsert) SetEmbeddingFailures(v int) *KnowledgeDocumentUpsert {
+	u.Set(knowledgedocument.FieldEmbeddingFailures, v)
+	return u
+}
+
+// UpdateEmbeddingFailures sets the "embedding_failures" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsert) UpdateEmbeddingFailures() *KnowledgeDocumentUpsert {
+	u.SetExcluded(knowledgedocument.FieldEmbeddingFailures)
+	return u
+}
+
+// AddEmbeddingFailures adds v to the "embedding_failures" field.
+func (u *KnowledgeDocumentUpsert) AddEmbeddingFailures(v int) *KnowledgeDocumentUpsert {
+	u.Add(knowledgedocument.FieldEmbeddingFailures, v)
 	return u
 }
 
@@ -722,6 +982,104 @@ func (u *KnowledgeDocumentUpsertOne) SetErrorMessage(v string) *KnowledgeDocumen
 func (u *KnowledgeDocumentUpsertOne) UpdateErrorMessage() *KnowledgeDocumentUpsertOne {
 	return u.Update(func(s *KnowledgeDocumentUpsert) {
 		s.UpdateErrorMessage()
+	})
+}
+
+// SetPublishedIndexRunID sets the "published_index_run_id" field.
+func (u *KnowledgeDocumentUpsertOne) SetPublishedIndexRunID(v string) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetPublishedIndexRunID(v)
+	})
+}
+
+// UpdatePublishedIndexRunID sets the "published_index_run_id" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertOne) UpdatePublishedIndexRunID() *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdatePublishedIndexRunID()
+	})
+}
+
+// SetEmbeddingRunID sets the "embedding_run_id" field.
+func (u *KnowledgeDocumentUpsertOne) SetEmbeddingRunID(v string) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetEmbeddingRunID(v)
+	})
+}
+
+// UpdateEmbeddingRunID sets the "embedding_run_id" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertOne) UpdateEmbeddingRunID() *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateEmbeddingRunID()
+	})
+}
+
+// SetEmbeddingFingerprint sets the "embedding_fingerprint" field.
+func (u *KnowledgeDocumentUpsertOne) SetEmbeddingFingerprint(v string) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetEmbeddingFingerprint(v)
+	})
+}
+
+// UpdateEmbeddingFingerprint sets the "embedding_fingerprint" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertOne) UpdateEmbeddingFingerprint() *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateEmbeddingFingerprint()
+	})
+}
+
+// SetEmbeddingStatus sets the "embedding_status" field.
+func (u *KnowledgeDocumentUpsertOne) SetEmbeddingStatus(v knowledgedocument.EmbeddingStatus) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetEmbeddingStatus(v)
+	})
+}
+
+// UpdateEmbeddingStatus sets the "embedding_status" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertOne) UpdateEmbeddingStatus() *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateEmbeddingStatus()
+	})
+}
+
+// SetEmbeddingLeaseUntil sets the "embedding_lease_until" field.
+func (u *KnowledgeDocumentUpsertOne) SetEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetEmbeddingLeaseUntil(v)
+	})
+}
+
+// AddEmbeddingLeaseUntil adds v to the "embedding_lease_until" field.
+func (u *KnowledgeDocumentUpsertOne) AddEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.AddEmbeddingLeaseUntil(v)
+	})
+}
+
+// UpdateEmbeddingLeaseUntil sets the "embedding_lease_until" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertOne) UpdateEmbeddingLeaseUntil() *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateEmbeddingLeaseUntil()
+	})
+}
+
+// SetEmbeddingFailures sets the "embedding_failures" field.
+func (u *KnowledgeDocumentUpsertOne) SetEmbeddingFailures(v int) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetEmbeddingFailures(v)
+	})
+}
+
+// AddEmbeddingFailures adds v to the "embedding_failures" field.
+func (u *KnowledgeDocumentUpsertOne) AddEmbeddingFailures(v int) *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.AddEmbeddingFailures(v)
+	})
+}
+
+// UpdateEmbeddingFailures sets the "embedding_failures" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertOne) UpdateEmbeddingFailures() *KnowledgeDocumentUpsertOne {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateEmbeddingFailures()
 	})
 }
 
@@ -1064,6 +1422,104 @@ func (u *KnowledgeDocumentUpsertBulk) SetErrorMessage(v string) *KnowledgeDocume
 func (u *KnowledgeDocumentUpsertBulk) UpdateErrorMessage() *KnowledgeDocumentUpsertBulk {
 	return u.Update(func(s *KnowledgeDocumentUpsert) {
 		s.UpdateErrorMessage()
+	})
+}
+
+// SetPublishedIndexRunID sets the "published_index_run_id" field.
+func (u *KnowledgeDocumentUpsertBulk) SetPublishedIndexRunID(v string) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetPublishedIndexRunID(v)
+	})
+}
+
+// UpdatePublishedIndexRunID sets the "published_index_run_id" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertBulk) UpdatePublishedIndexRunID() *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdatePublishedIndexRunID()
+	})
+}
+
+// SetEmbeddingRunID sets the "embedding_run_id" field.
+func (u *KnowledgeDocumentUpsertBulk) SetEmbeddingRunID(v string) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetEmbeddingRunID(v)
+	})
+}
+
+// UpdateEmbeddingRunID sets the "embedding_run_id" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertBulk) UpdateEmbeddingRunID() *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateEmbeddingRunID()
+	})
+}
+
+// SetEmbeddingFingerprint sets the "embedding_fingerprint" field.
+func (u *KnowledgeDocumentUpsertBulk) SetEmbeddingFingerprint(v string) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetEmbeddingFingerprint(v)
+	})
+}
+
+// UpdateEmbeddingFingerprint sets the "embedding_fingerprint" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertBulk) UpdateEmbeddingFingerprint() *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateEmbeddingFingerprint()
+	})
+}
+
+// SetEmbeddingStatus sets the "embedding_status" field.
+func (u *KnowledgeDocumentUpsertBulk) SetEmbeddingStatus(v knowledgedocument.EmbeddingStatus) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetEmbeddingStatus(v)
+	})
+}
+
+// UpdateEmbeddingStatus sets the "embedding_status" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertBulk) UpdateEmbeddingStatus() *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateEmbeddingStatus()
+	})
+}
+
+// SetEmbeddingLeaseUntil sets the "embedding_lease_until" field.
+func (u *KnowledgeDocumentUpsertBulk) SetEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetEmbeddingLeaseUntil(v)
+	})
+}
+
+// AddEmbeddingLeaseUntil adds v to the "embedding_lease_until" field.
+func (u *KnowledgeDocumentUpsertBulk) AddEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.AddEmbeddingLeaseUntil(v)
+	})
+}
+
+// UpdateEmbeddingLeaseUntil sets the "embedding_lease_until" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertBulk) UpdateEmbeddingLeaseUntil() *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateEmbeddingLeaseUntil()
+	})
+}
+
+// SetEmbeddingFailures sets the "embedding_failures" field.
+func (u *KnowledgeDocumentUpsertBulk) SetEmbeddingFailures(v int) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.SetEmbeddingFailures(v)
+	})
+}
+
+// AddEmbeddingFailures adds v to the "embedding_failures" field.
+func (u *KnowledgeDocumentUpsertBulk) AddEmbeddingFailures(v int) *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.AddEmbeddingFailures(v)
+	})
+}
+
+// UpdateEmbeddingFailures sets the "embedding_failures" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertBulk) UpdateEmbeddingFailures() *KnowledgeDocumentUpsertBulk {
+	return u.Update(func(s *KnowledgeDocumentUpsert) {
+		s.UpdateEmbeddingFailures()
 	})
 }
 

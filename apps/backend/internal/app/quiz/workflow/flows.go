@@ -24,10 +24,8 @@ type Flows struct {
 	image    ai.Prompt
 }
 
-var _ port.QuizAI = (*Flows)(nil)
-
 // NewFlows 注册出题和复盘流程，绑定嵌入的提示词，并按出题请求启用联网检索。
-func NewFlows(g *genkit.Genkit, lookup port.WebLookup, webTimeout time.Duration, opts ...ai.PromptExecuteOption) (*Flows, error) {
+func NewFlows(g *genkit.Genkit, websearch port.WebSearch, webTimeout time.Duration, opts ...ai.PromptExecuteOption) (*Flows, error) {
 	registerPromptSchemas(g)
 	generate := genkit.LookupDataPrompt[QuizPromptInput, *quiz.QuizContent](g, promptQuiz)
 	feedback := genkit.LookupDataPrompt[FeedbackPromptInput, *quiz.Feedback](g, promptFeedback)
@@ -36,7 +34,7 @@ func NewFlows(g *genkit.Genkit, lookup port.WebLookup, webTimeout time.Duration,
 		return nil, errors.New("required quiz prompts are missing")
 	}
 
-	web := registerWebTools(g, lookup, webTimeout)
+	web := registerWebTools(g, websearch, webTimeout)
 	f := &Flows{image: image}
 	f.quiz = genkit.DefineFlow(g, "generateQuiz", func(ctx context.Context, input generateQuizInput) (*quiz.Quiz, error) {
 		request := input.Request

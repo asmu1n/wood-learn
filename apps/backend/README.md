@@ -19,7 +19,7 @@
 
 ## 启动答题服务
 
-准备一个安装了 pgvector 的 PostgreSQL 18 数据库。服务启动时启用 `vector` 扩展，并由 Ent 创建或更新所需的表。数据库用户需要迁移和读写权限。使用托管服务时，可以先由管理员启用扩展。默认的 `database.dsn` 和 `llm.api_key` 分别引用 `POSTGRES_DSN` 和 `SILICONFLOW_API_KEY`。两个变量同时缺失或留空时启动健康检查模式，只提供一个会报配置错误。答题和学习记录接口需要微信登录。
+准备一个安装了 pgvector 的 PostgreSQL 18 数据库。服务启动时启用 `vector` 扩展，并由 Ent 创建或更新所需的表。Genkit 在同一张物理表中写入和检索文档向量。数据库用户需要迁移和读写权限。使用托管服务时，可以先由管理员启用扩展。服务在监听前校验所有模块的配置与必填凭证，配置缺失或无效时退出。默认使用 Poppler 的 `pdftotext` 解析 PDF，请在启动前安装并加入 `PATH`。答题和学习记录接口需要微信登录。
 
 本地可启动带 pgvector 的 PostgreSQL 容器。先在当前终端设置 `POSTGRES_PASSWORD`，再执行：
 
@@ -30,7 +30,7 @@ docker run -d --name wood-learn-postgres \
   -v wood-learn-postgres-data:/var/lib/postgresql pgvector/pgvector:pg18
 ```
 
-本地联调时，从 [环境变量模板](.env.example) 建立 `.env`，填入 PostgreSQL 连接串、硅基流动 API Key 和微信 AppSecret。连接串或密钥含 `#`、`$` 等字符时，用单引号包裹整个值。各依赖的启用条件和配置优先级见 [基础设施文档](internal/infra/README.md)。
+本地联调时，从 [环境变量模板](.env.example) 建立 `.env`，填入 PostgreSQL 连接串、硅基流动 API Key、微信 AppSecret、Tavily API Key、百炼 API Key 和 R2 凭证。连接串或密钥含 `#`、`$` 等字符时，用单引号包裹整个值。各依赖的必填配置和取值优先级见 [基础设施文档](internal/infra/README.md)。
 
 ```sh
 if [ ! -f .env ]; then (umask 077; cp .env.example .env); fi

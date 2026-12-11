@@ -78,7 +78,7 @@ type SubmissionDetail struct {
 }
 
 // CreateTask 保存待出题任务，提交后唤醒后台 worker。
-// 引用文档时持有用户行锁，直到文档检查和任务保存完成。
+// 引用文档时持有文档行锁，直到索引就绪检查和任务保存完成。
 func (s *Service) CreateTask(ctx context.Context, ownerID string, req domain.Request) (string, error) {
 	req.Topic = strings.TrimSpace(req.Topic)
 	if req.Topic == "" || utf8.RuneCountInString(req.Topic) > 2000 {
@@ -180,9 +180,6 @@ func (s *Service) Image(ctx context.Context, ownerID, quizID, questionID string)
 	}
 	if task == nil || task.Status != domain.Completed || task.Quiz.ImageKeys[questionID] == "" {
 		return nil, "", response.NewBizError(response.NotFound)
-	}
-	if s.storage == nil {
-		return nil, "", response.NewBizError(response.Unavailable)
 	}
 	body, contentType, err := s.storage.OpenImage(ctx, task.Quiz.ImageKeys[questionID])
 	if err != nil {

@@ -12,7 +12,7 @@ from pathlib import Path
 import socket
 import subprocess
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Event, Thread
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urlsplit
@@ -29,6 +29,8 @@ PRIVATE_FACT = "蓝桐账本的档案编号是 J-921B。"
 class Fixtures(FixtureProviders):
     objects = {}
     requests = []
+    private_document_embedded = Event()
+    release_private_embedding = Event()
 
     def do_POST(self):
         if self.path == "/embedding/embeddings":
@@ -81,7 +83,7 @@ class Fixtures(FixtureProviders):
         })
 
     def embed(self):
-        if self.headers.get("Authorization") != "Bearer image-fixture-key":
+        if self.headers.get("Authorization") != "Bearer fixture-embedding-key":
             self.send_error(401)
             return
         request = self.read_request()
@@ -92,6 +94,11 @@ class Fixtures(FixtureProviders):
             relevant = PRIVATE_FACT in value or "semantic-signal" in value
             direction = [0, 1] if relevant else [1, 0]
             data.append({"index": index, "embedding": direction + [0] * 1022})
+        if any(PRIVATE_FACT in value for value in request["input"]):
+            self.private_document_embedded.set()
+            if not self.release_private_embedding.wait(6):
+                self.send_error(503)
+                return
         self.write_json({"data": list(reversed(data))})
 
     def generate_image(self):
@@ -256,7 +263,7 @@ def wait_document(client, path, status):
 
 
 @contextmanager
-def server(binary, dsn, config, *, enable_images=True):
+def server(binary, dsn, config):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -266,8 +273,9 @@ def server(binary, dsn, config, *, enable_images=True):
         "POSTGRES_DSN": dsn,
         "WECHAT_APP_SECRET": "fixture-wechat-secret",
         "SILICONFLOW_API_KEY": "fixture-key",
-        "TAVILY_API_KEY": "",
-        "DASHSCOPE_API_KEY": "image-fixture-key" if enable_images else "",
+        "TAVILY_API_KEY": "fixture-tavily-key",
+        "WOOD_TEST_EMBEDDING_API_KEY": "fixture-embedding-key",
+        "DASHSCOPE_API_KEY": "image-fixture-key",
         "APP_R2_ACCESS_KEY_ID": "fixture-r2-id",
         "APP_R2_SECRET_ACCESS_KEY": "fixture-r2-key",
     }
@@ -318,6 +326,15 @@ def verify(binary, dsn, config):
             owner.request(f"/api/knowledge/documents?{query}", 400, code=40000)
 
         doc_path = upload(owner, "notes.md", ("早年气象测量。 " * 1000 + PRIVATE_FACT).encode())
+        try:
+            assert Fixtures.private_document_embedded.wait(5), "upload did not start embedding before the first quiz"
+            processing = owner.request(doc_path, 200)[0]["data"]
+            assert processing["status"] == "processing" and processing["chunkCount"] > 4, processing
+            owner.request("/api/quizzes/tasks", 409, payload={
+                "topic": "qa-kb-indexing", "questionCount": 3, "documentId": processing["documentId"],
+            }, code=40900)
+        finally:
+            Fixtures.release_private_embedding.set()
         doc = wait_document(owner, doc_path, "ready")
         assert doc["chunkCount"] > 4
         other.request(doc_path, 404, code=40001)
@@ -397,13 +414,11 @@ def verify(binary, dsn, config):
     )
     changed_prefix = config.with_name("different-r2-prefix.yml")
     changed_prefix.write_text(config.read_text().replace("key_prefix: wood-check", "key_prefix: newer-assets"))
-    with server(binary, dsn, changed_prefix, enable_images=False) as guest:
+    with server(binary, dsn, changed_prefix) as guest:
         owner = Client(guest.base, owner.token)
         assert owner.request(quiz_path, 200)[0]["data"]["result"] == quiz
         read_image(owner, images[0])
         assert owner.request(doc_path, 200)[0]["data"] == doc
-        result = owner.poll(create_quiz(owner, "qa-no-image-config", generateImages=True), "completed")["result"]
-        assert result["imageNotices"][0]["code"] == "images_unavailable"
         assert owner.request(doc_path, 200, method="DELETE")[0]["data"] is None
         owner.request(doc_path, 404, code=40001)
         owner.request(doc_path, 404, code=40001, method="DELETE")
@@ -480,15 +495,17 @@ knowledge:
   parse_timeout: 8s
   pdf_command: {json.dumps(args.pdf_command)}
 rag:
-  enabled: true
-  timeout: 2s
+  timeout: 8s
   embedding:
     base_url: "{url}/embedding"
     model: text-embedding-v4
     dimensions: 1024
-    api_key: "${{DASHSCOPE_API_KEY}}"
+    api_key: "${{WOOD_TEST_EMBEDDING_API_KEY}}"
+tavily:
+  base_url: "{url}/tavily"
+  api_key: "${{TAVILY_API_KEY}}"
+  timeout: 2s
 images:
-  enabled: true
   api_key: "${{DASHSCOPE_API_KEY}}"
   endpoint: "{url}/dashscope/generation"
   model: qwen-image-3.0

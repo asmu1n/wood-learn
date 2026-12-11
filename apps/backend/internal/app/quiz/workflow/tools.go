@@ -27,10 +27,7 @@ type webTools struct {
 	timeout time.Duration
 }
 
-func registerWebTools(g *genkit.Genkit, lookup port.WebLookup, timeout time.Duration) *webTools {
-	if lookup == nil {
-		return nil
-	}
+func registerWebTools(g *genkit.Genkit, lookup port.WebSearch, timeout time.Duration) *webTools {
 	return &webTools{
 		timeout: timeout,
 		search: genkit.DefineTool(g, "tavily_search", "搜索公开网页并返回与学习主题相关的摘要", func(ctx *ai.ToolContext, in searchInput) ([]port.WebArticle, error) {

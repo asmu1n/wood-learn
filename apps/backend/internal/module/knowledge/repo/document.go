@@ -26,6 +26,7 @@ var documentMetadata = []string{
 	knowledgedocument.FieldID, knowledgedocument.FieldFileName, knowledgedocument.FieldFileType,
 	knowledgedocument.FieldSize, knowledgedocument.FieldStatus, knowledgedocument.FieldChunkCount,
 	knowledgedocument.FieldErrorMessage, knowledgedocument.FieldCreatedAt,
+	knowledgedocument.FieldEmbeddingStatus, knowledgedocument.FieldPublishedIndexRunID,
 }
 
 func (s *KnowledgeRepository) CreateDocument(ctx context.Context, ownerID, name, kind string, payload []byte) (*knowledge.Document, error) {
@@ -63,21 +64,22 @@ func (s *KnowledgeRepository) LockReadyDocument(ctx context.Context, ownerID, id
 	}
 	row, err := client.KnowledgeDocument.Query().
 		Where(knowledgedocument.IDEQ(id), knowledgedocument.OwnerIDEQ(ownerID)).
-		Select(knowledgedocument.FieldStatus).ForUpdate().Only(ctx)
+		Select(knowledgedocument.FieldStatus, knowledgedocument.FieldEmbeddingStatus, knowledgedocument.FieldPublishedIndexRunID).
+		ForUpdate().Only(ctx)
 	if ent.IsNotFound(err) {
 		return knowledge.ErrDocumentMissing
 	}
 	if err != nil {
 		return err
 	}
-	if row.Status != knowledgedocument.StatusReady {
+	if documentStatus(row) != knowledge.Ready {
 		return knowledge.ErrDocumentNotReady
 	}
 	return nil
 }
 
 func (s *KnowledgeRepository) OwnedDocument(ctx context.Context, ownerID, id string) (*knowledge.Document, error) {
-	fields := append([]string{knowledgedocument.FieldChunks}, documentMetadata...)
+	fields := append([]string{knowledgedocument.FieldChunks, knowledgedocument.FieldEmbeddingFingerprint}, documentMetadata...)
 	row, err := s.db.Cli(ctx).KnowledgeDocument.Query().
 		Where(knowledgedocument.IDEQ(id), knowledgedocument.OwnerIDEQ(ownerID)).
 		Select(fields...).Only(ctx)
@@ -120,6 +122,7 @@ func (s *KnowledgeRepository) ClaimDocument(ctx context.Context, duration time.D
 		knowledgedocument.StatusEQ(knowledgedocument.StatusPending),
 		knowledgedocument.And(
 			knowledgedocument.StatusEQ(knowledgedocument.StatusProcessing),
+			knowledgedocument.ChunkCountEQ(0),
 			knowledgedocument.LeaseUntilLTE(now.UnixMilli()),
 		),
 	)).Select(
@@ -155,8 +158,8 @@ func (s *KnowledgeRepository) ClaimDocument(ctx context.Context, duration time.D
 	return &knowledge.ParseJob{ID: job.ID, Kind: string(job.FileType), Lease: lease, Payload: job.Payload}, nil
 }
 
-// FinishDocument 仅在租约匹配时保存解析结果并清除上传原件。
-func (s *KnowledgeRepository) FinishDocument(ctx context.Context, job knowledge.ParseJob, chunks []string, failure string) error {
+// FinishDocument 保存切片并清除原件，文档在索引发布前继续处于处理中。
+func (s *KnowledgeRepository) FinishDocument(ctx context.Context, job knowledge.ParseJob, chunks []string, failure string) (bool, error) {
 	update := s.db.Cli(ctx).KnowledgeDocument.Update().Where(
 		knowledgedocument.IDEQ(job.ID),
 		knowledgedocument.StatusEQ(knowledgedocument.StatusProcessing),
@@ -165,16 +168,35 @@ func (s *KnowledgeRepository) FinishDocument(ctx context.Context, job knowledge.
 	if failure != "" {
 		update.SetStatus(knowledgedocument.StatusFailed).SetErrorMessage(failure)
 	} else {
-		update.SetStatus(knowledgedocument.StatusReady).SetChunks(chunks).SetChunkCount(len(chunks))
+		update.SetChunks(chunks).SetChunkCount(len(chunks))
 	}
-	_, err := update.Save(ctx)
-	return err
+	count, err := update.Save(ctx)
+	return count != 0, err
 }
 
 func documentFromRow(row *ent.KnowledgeDocument) knowledge.Document {
+	status := documentStatus(row)
+	failure := row.ErrorMessage
+	if status == knowledge.Failed && failure == "" && row.EmbeddingStatus == knowledgedocument.EmbeddingStatusFailed {
+		failure = embeddingFailure
+	}
 	return knowledge.Document{
 		ID: row.ID, FileName: row.FileName, FileType: string(row.FileType), Size: row.Size,
-		Status: string(row.Status), Chunks: row.Chunks, ChunkCount: row.ChunkCount,
-		Error: row.ErrorMessage, CreatedAt: row.CreatedAt.UTC(),
+		Status: status, Chunks: row.Chunks, ChunkCount: row.ChunkCount,
+		Error: failure, CreatedAt: row.CreatedAt.UTC(),
+		PublishedIndexRunID: row.PublishedIndexRunID, EmbeddingFingerprint: row.EmbeddingFingerprint, EmbeddingStatus: string(row.EmbeddingStatus),
 	}
+}
+
+// 兼容旧版本在解析完成后就标记 ready 的文档。
+func documentStatus(row *ent.KnowledgeDocument) string {
+	if row.Status == knowledgedocument.StatusReady {
+		if row.EmbeddingStatus == knowledgedocument.EmbeddingStatusFailed {
+			return knowledge.Failed
+		}
+		if row.EmbeddingStatus != knowledgedocument.EmbeddingStatusReady || row.PublishedIndexRunID == "" {
+			return knowledge.Processing
+		}
+	}
+	return string(row.Status)
 }

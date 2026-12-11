@@ -15,9 +15,9 @@
 
 每次请求只保存 `file` 字段里的第一个文件。可选的 `fileName` 使用第一个文本值，其余表单字段不参与处理。
 
-支持 UTF-8 TXT、Markdown、DOCX 和带文本层的 PDF。文件大小上限 10 MiB，解析文本上限 512 KiB。PDF 文本通过 Poppler 的 `pdftotext` 提取。扫描件需要先完成 OCR 才能提供文本层。状态为 `pending`、`processing`、`ready` 或 `failed`。解析结束后，PostgreSQL 保留元数据与文本片段，上传原件从任务记录中清除。接口只返回元数据。
+支持 UTF-8 TXT、Markdown、DOCX 和带文本层的 PDF。文件大小上限 10 MiB，解析文本上限 512 KiB。PDF 文本通过 Poppler 的 `pdftotext` 提取。扫描件需要先完成 OCR 才能提供文本层。状态为 `pending`、`processing`、`ready` 或 `failed`。解析结束后，PostgreSQL 保留元数据与文本片段，上传原件从任务记录中清除。`processing` 覆盖解析、切片和建立向量索引。索引发布后才返回 `ready`。解析失败或索引重试耗尽后返回 `failed` 和失败原因。接口只返回元数据。
 
-文档归属不符或不存在时返回 `404 / 40001`。将未就绪或解析失败的文档用于出题时返回 `409 / 40900`。超过上传大小限制时返回 `413 / 40000`。
+文档归属不符或不存在时返回 `404 / 40001`。将尚未就绪或处理失败的文档用于出题时返回 `409 / 40900`。超过上传大小限制时返回 `413 / 40000`。
 
 每人默认最多保存 10 篇文档，可通过 `knowledge.max_documents_per_user` 调整。达到上限时，上传返回 `409 / 40900`。删除会清除该文档的元数据、片段与仍留存的上传原件，并释放一个名额。文档用于排队或执行中的出题任务时，删除返回 `409 / 40900`。已完成的测验及作答仍可查询。
 
@@ -33,9 +33,9 @@
 }
 ```
 
-在 `POST /api/quizzes/tasks` 请求中选择 `documentId`。配置语义检索后，服务用百炼生成主题向量，由 pgvector 在当前用户的指定文档中查找最相关的至多四段。文档在首次引用时建立索引，`ready` 表示解析完成。缺少 Embedding 密钥或语义检索失败时，使用词项匹配；没有词项匹配时使用文档开头。Genkit 将选中的片段作为参考资料交给配置的模型。若同时启用联网出题，私有片段优先用于生成题目，Tavily 只接收请求中的主题或 URL。完成后，`result.knowledgeSource` 返回 `documentId`、`fileName` 和实际使用的 `chunkCount`。
+在 `POST /api/quizzes/tasks` 请求中选择 `documentId`。Genkit PostgreSQL 检索器调用百炼生成主题向量，由 pgvector 在当前用户的指定文档中查找最相关的至多四段。知识库 worker 保存切片后继续为同一篇文档分批并发生成向量，整篇成功后由 Genkit 批量写入。worker 再发布本轮 runID，出题只检索已发布轮次。向量化失败时用已保存的片段整篇重试。就绪文档在运行时遇到语义检索超时或失败时，服务使用词项匹配。没有词项匹配时使用文档开头。Genkit 将选中的片段作为参考资料交给配置的模型。若同时启用联网出题，私有片段优先用于生成题目，Tavily 只接收请求中的主题或 URL。完成后，`result.knowledgeSource` 返回 `documentId`、`fileName` 和实际使用的 `chunkCount`。
 
-删除文档和级联删除其向量记录在同一个 PostgreSQL 事务内完成。已有活跃测验任务引用文档时，删除仍返回 `409 / 40900`。
+删除文档和级联删除其向量记录在同一个 PostgreSQL 事务内完成。后台索引任务发现文档已删除时会结束。已有活跃测验任务引用文档时，删除仍返回 `409 / 40900`。
 
 ## 可选配图
 
@@ -45,11 +45,10 @@
 
 配图默认每个用户每天 20 次，以 UTC 自然日计。服务在请求上游之前为任务预留额度，同一个任务重跑沿用已预留的额度。上游或存储失败仍计入预留，以覆盖可能已提交的生成请求。
 
-配图遇到问题时，实际生成的题目仍以 `200 / completed` 返回，`result.imageNotices` 包含对应说明。
+百炼和 R2 凭证是启动必填项。运行时配图遇到问题时，实际生成的题目仍以 `200 / completed` 返回，`result.imageNotices` 包含对应说明。
 
 | 代码 | 含义 |
 | --- | --- |
-| `images_unavailable` | DashScope 或 R2 未配置，或配图已关闭 |
 | `image_quota_unavailable` | 无法确认额度 |
 | `image_quota_exhausted` | 当日配图额度已用完 |
 | `image_quota_partial` | 剩余额度只够部分题目 |
