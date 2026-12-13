@@ -4,9 +4,11 @@ import { request, upload } from '@/lib/api/client';
 export interface Document {
     documentId: string;
     fileName: string;
+    // 已保存的历史文档仍可能返回 pdf。
     fileType: 'txt' | 'md' | 'docx' | 'pdf';
     size: number;
-    status: 'pending' | 'processing' | 'ready' | 'failed';
+    status: 'pending' | 'ready';
+    retryExhausted: boolean;
     chunkCount: number;
     createdAt: string;
     error?: string;
@@ -42,4 +44,8 @@ export function uploadDocument(filePath: string, fileName: string, userId?: stri
 
 export function deleteDocument(documentId: string, userId: string) {
     return withSession(({ token }) => request<null>(`${documentsPath}/${encodeURIComponent(documentId)}`, { method: 'DELETE', token }), userId);
+}
+
+export function retryDocumentIndex(documentId: string, userId: string) {
+    return withSession(({ token }) => request<null>(`${documentsPath}/${encodeURIComponent(documentId)}/retry`, { method: 'POST', token }), userId);
 }

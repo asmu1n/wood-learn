@@ -31,7 +31,6 @@ tavily:
 knowledge:
     max_documents_per_user: 10
     parse_timeout: 15s
-    pdf_command: pdftotext
 
 rag:
     timeout: 60s

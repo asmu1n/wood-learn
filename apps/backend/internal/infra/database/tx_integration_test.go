@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -67,19 +68,76 @@ func (testQueryEmbedder) Embed(_ context.Context, texts []string) ([][]float32, 
 func (testQueryEmbedder) Fingerprint() string { return strings.Repeat("a", 64) }
 
 type testDocumentParser struct {
-	calls int
+	calls atomic.Int32
+}
+
+type documentClaimProbe struct {
+	*knowledgerepo.KnowledgeRepository
+	firstClaim    chan struct{}
+	continueClaim <-chan struct{}
+	overlap       chan struct{}
+	started       atomic.Bool
+	inFlight      atomic.Int32
+}
+
+func (p *documentClaimProbe) startClaim(ctx context.Context) func() {
+	if p.inFlight.Add(1) > 1 {
+		select {
+		case p.overlap <- struct{}{}:
+		default:
+		}
+	}
+	if p.started.CompareAndSwap(false, true) {
+		close(p.firstClaim)
+		select {
+		case <-p.continueClaim:
+		case <-ctx.Done():
+		}
+	}
+	return func() { p.inFlight.Add(-1) }
+}
+
+func (p *documentClaimProbe) ClaimEmbedding(ctx context.Context, documentID, fingerprint string, duration time.Duration) (*knowledgedomain.EmbeddingJob, error) {
+	finishClaim := p.startClaim(ctx)
+	defer finishClaim()
+	return p.KnowledgeRepository.ClaimEmbedding(ctx, documentID, fingerprint, duration)
 }
 
 func (p *testDocumentParser) Text(_ context.Context, _ string, payload []byte) (string, error) {
-	p.calls++
+	p.calls.Add(1)
 	return string(payload), nil
+}
+
+type blockingEmbedder struct {
+	testQueryEmbedder
+	started   chan string
+	canceled  chan string
+	first     <-chan struct{}
+	allowExit <-chan struct{}
+}
+
+func (p blockingEmbedder) Embed(ctx context.Context, texts []string) ([][]float32, error) {
+	name := texts[0]
+	p.started <- name
+	var release <-chan struct{}
+	if name == "first" {
+		release = p.first
+	}
+	select {
+	case <-release:
+		return p.testQueryEmbedder.Embed(ctx, texts)
+	case <-ctx.Done():
+		p.canceled <- name
+		<-p.allowExit
+		return nil, ctx.Err()
+	}
 }
 
 type failFirstIndexPublication struct {
 	*knowledgerepo.KnowledgeRepository
 	attempts   chan knowledgedomain.EmbeddingJob
 	documentID string
-	failed     bool
+	failed     atomic.Bool
 }
 
 func (j *failFirstIndexPublication) FinishEmbedding(ctx context.Context, job knowledgedomain.EmbeddingJob, status string, failures int, retryAt time.Time) (bool, error) {
@@ -89,8 +147,7 @@ func (j *failFirstIndexPublication) FinishEmbedding(ctx context.Context, job kno
 		case <-ctx.Done():
 			return false, ctx.Err()
 		}
-		if job.DocumentID == j.documentID && !j.failed {
-			j.failed = true
+		if job.DocumentID == j.documentID && j.failed.CompareAndSwap(false, true) {
 			return false, errors.New("interrupted before publication")
 		}
 	}
@@ -129,7 +186,7 @@ func TestPostgresTransactions(t *testing.T) {
 	users := userrepo.NewUserRepository(tx)
 	quizzes := quizrepo.NewQuizRepository(tx)
 	documents := knowledgerepo.NewKnowledgeRepository(tx)
-	knowledge := knowledgeapp.NewService(documents, tx, users, quizzes, 2, nil, 0, nil)
+	knowledge := knowledgeapp.NewService(documents, tx, users, quizzes, &testDocumentParser{}, time.Second, 2, nil, 0, nil)
 	quota := quizapp.NewImageQuota(quizzes, tx, users)
 
 	t.Run("embedding leases and document deletion", func(t *testing.T) {
@@ -142,24 +199,8 @@ func TestPostgresTransactions(t *testing.T) {
 			t.Fatal(err)
 		}
 		fingerprint := strings.Repeat("a", 64)
-		if job, err := documents.ClaimEmbedding(ctx, "", fingerprint, time.Minute); err != nil || job != nil {
-			t.Fatalf("unparsed document claimed: %+v, err = %v", job, err)
-		}
-		parse, err := documents.ClaimDocument(ctx, time.Minute)
-		if err != nil || parse == nil || parse.ID != doc.ID {
-			t.Fatalf("unexpected parse job: %+v, err = %v", parse, err)
-		}
-		if saved, err := documents.FinishDocument(ctx, *parse, []string{"example"}, ""); err != nil || !saved {
-			t.Fatalf("save parsed chunks: saved = %t, err = %v", saved, err)
-		}
-
-		if _, err := db.Client.KnowledgeDocument.UpdateOneID(doc.ID).
-			SetStatus("ready").SetEmbeddingStatus("ready").SetEmbeddingFingerprint(fingerprint).Save(ctx); err != nil {
-			t.Fatal(err)
-		}
-		legacy, err := documents.OwnedDocument(ctx, owner, doc.ID)
-		if err != nil || legacy == nil || legacy.Status != knowledgedomain.Processing {
-			t.Fatalf("legacy document without published index = %+v, err = %v", legacy, err)
+		if doc.Status != knowledgedomain.Pending || doc.ChunkCount != 1 || doc.Chunks[0] != "example" {
+			t.Fatalf("unexpected uploaded document: %+v", doc)
 		}
 		otherDocuments := knowledgerepo.NewKnowledgeRepository(other)
 		var claims sync.WaitGroup
@@ -187,6 +228,9 @@ func TestPostgresTransactions(t *testing.T) {
 		if retry, err := otherDocuments.ClaimEmbedding(ctx, doc.ID, fingerprint, time.Minute); err != nil || retry != nil {
 			t.Fatalf("retry claimed early: %+v, err = %v", retry, err)
 		}
+		if err := db.Client.KnowledgeDocument.UpdateOneID(doc.ID).SetLeaseUntil(0).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
 		newFingerprint := strings.Repeat("b", 64)
 		newJob, err := otherDocuments.ClaimEmbedding(ctx, doc.ID, newFingerprint, time.Minute)
 		if err != nil || newJob == nil || newJob.DocumentID != doc.ID || newJob.Failures != 0 {
@@ -207,24 +251,138 @@ func TestPostgresTransactions(t *testing.T) {
 		}
 	})
 
-	t.Run("document worker indexes immediately and retries only saved chunks", func(t *testing.T) {
+	t.Run("document scheduler serializes claims and waits at shutdown", func(t *testing.T) {
+		uploads := make(map[string]*knowledgedomain.Document)
+		owners := make(map[string]string)
+		for _, name := range []string{"first", "second", "third"} {
+			owner, err := users.FindOrCreateUser(ctx, user.WeChatIdentity{AppID: "test", OpenID: uuid.NewString()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			doc, err := knowledge.Upload(ctx, owner, name+".txt", []byte(name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			owners[name], uploads[name] = owner, doc
+		}
+
+		first, allowExit := make(chan struct{}), make(chan struct{}, 2)
+		embedder := blockingEmbedder{
+			started: make(chan string, 3), canceled: make(chan string, 3), first: first, allowExit: allowExit,
+		}
+		continueClaim := make(chan struct{})
+		jobs := &documentClaimProbe{KnowledgeRepository: documents, firstClaim: make(chan struct{}),
+			continueClaim: continueClaim, overlap: make(chan struct{}, 1)}
+		blockedPlugin := &postgresql.Postgres{Engine: engine}
+		blockedRuntime := genkit.Init(ctx, genkit.WithPlugins(blockedPlugin))
+		blockedStore, _, err := knowledgeapp.DefineRetriever(ctx, blockedRuntime, blockedPlugin, embedder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		worker := knowledgeapp.NewWorkerPool(jobs, blockedStore, 15*time.Second,
+			slog.New(slog.NewTextHandler(io.Discard, nil)))
+		workerCtx, stop := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			worker.Run(workerCtx)
+		}()
+		defer func() {
+			stop()
+			close(allowExit)
+			<-done
+		}()
+		awaitDocument := func(events <-chan string) string {
+			t.Helper()
+			select {
+			case name := <-events:
+				return name
+			case <-time.After(4 * time.Second):
+				t.Fatal("timed out waiting for a worker event")
+				return ""
+			}
+		}
+
+		select {
+		case <-jobs.firstClaim:
+		case <-time.After(4 * time.Second):
+			t.Fatal("scheduler did not start the first claim")
+		}
+		select {
+		case <-jobs.overlap:
+			t.Fatal("scheduler started another claim while the first was blocked")
+		case <-time.After(75 * time.Millisecond):
+		}
+		close(continueClaim)
+
+		active := map[string]bool{awaitDocument(embedder.started): true, awaitDocument(embedder.started): true}
+		if !active["first"] || !active["second"] {
+			t.Fatalf("first two documents in progress = %v", active)
+		}
+		// 经过一个空闲轮询周期后，第三篇仍未被领取。
+		select {
+		case name := <-embedder.started:
+			t.Fatalf("document %q started while both workers were busy", name)
+		case <-time.After(600 * time.Millisecond):
+		}
+		third, err := documents.OwnedDocument(ctx, owners["third"], uploads["third"].ID)
+		if err != nil || third == nil || third.Status != knowledgedomain.Pending {
+			t.Fatalf("third document claimed before capacity was available: %+v, err = %v", third, err)
+		}
+
+		close(first)
+		if name := awaitDocument(embedder.started); name != "third" {
+			t.Fatalf("next document = %q, want third", name)
+		}
+		if _, err := knowledge.ReadyDocument(ctx, owners["first"], uploads["first"].ID); err != nil {
+			t.Fatalf("first document was not indexed before the slot took the third: %v", err)
+		}
+
+		stop()
+		canceled := map[string]bool{awaitDocument(embedder.canceled): true, awaitDocument(embedder.canceled): true}
+		if !canceled["second"] || !canceled["third"] {
+			t.Fatalf("canceled documents = %v, want second and third", canceled)
+		}
+		select {
+		case <-done:
+			t.Fatal("Run returned before both embedding calls exited")
+		case <-time.After(50 * time.Millisecond):
+		}
+		allowExit <- struct{}{}
+		allowExit <- struct{}{}
+		select {
+		case <-done:
+		case <-time.After(4 * time.Second):
+			t.Fatal("Run did not return after both embedding calls exited")
+		}
+		select {
+		case <-jobs.overlap:
+			t.Fatal("scheduler overlapped document or index claims")
+		default:
+		}
+		for name, doc := range uploads {
+			if err := knowledge.Delete(ctx, owners[name], doc.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+
+	t.Run("document workers resume expired leases and retry only saved chunks", func(t *testing.T) {
 		owner, err := users.FindOrCreateUser(ctx, user.WeChatIdentity{AppID: "test", OpenID: uuid.NewString()})
 		if err != nil {
 			t.Fatal(err)
 		}
+		parser := &testDocumentParser{}
+		knowledge := knowledgeapp.NewService(documents, tx, users, quizzes, parser, time.Second, 2, nil, 0, nil)
 		older, err := knowledge.Upload(ctx, owner, "older.txt", []byte("older"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		parse, err := documents.ClaimDocument(ctx, time.Minute)
-		if err != nil || parse == nil || parse.ID != older.ID {
-			t.Fatalf("unexpected parse job: %+v, err = %v", parse, err)
+		// 模拟上个进程在索引期间退出后留下的过期租约。
+		expired, err := documents.ClaimEmbedding(ctx, older.ID, store.Fingerprint(), -time.Second)
+		if err != nil || expired == nil {
+			t.Fatalf("create expired index lease: %+v, err = %v", expired, err)
 		}
-		if saved, err := documents.FinishDocument(ctx, *parse, []string{"older"}, ""); err != nil || !saved {
-			t.Fatalf("save older chunks: saved = %t, err = %v", saved, err)
-		}
-
-		// 已有片段的旧文档排在索引队列前面，新文档仍应在切片后立即向量化。
 		const chunkCount = 23
 		doc, err := knowledge.Upload(ctx, owner, "atomic.txt", []byte(strings.Repeat("x", 15200)))
 		if err != nil {
@@ -244,31 +402,35 @@ func TestPostgresTransactions(t *testing.T) {
 
 		attempts := make(chan knowledgedomain.EmbeddingJob, 3)
 		jobs := &failFirstIndexPublication{KnowledgeRepository: documents, attempts: attempts, documentID: doc.ID}
-		parser := &testDocumentParser{}
-		worker := knowledgeapp.NewWorker(jobs, parser, store, time.Second, time.Second,
-			slog.New(slog.NewTextHandler(io.Discard, nil)))
-		workerCtx, stop := context.WithCancel(ctx)
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			worker.Run(workerCtx)
-		}()
-		defer func() { stop(); <-done }()
+		startWorker := func() func() {
+			worker := knowledgeapp.NewWorkerPool(jobs, store, time.Second,
+				slog.New(slog.NewTextHandler(io.Discard, nil)))
+			workerCtx, stop := context.WithCancel(ctx)
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				worker.Run(workerCtx)
+			}()
+			stopAndWait := func() { stop(); <-done }
+			t.Cleanup(stopAndWait)
+			return stopAndWait
+		}
+		stop := startWorker()
 
-		waitStatus := func(status string) {
+		waitStatus := func(documentID, status string) {
 			t.Helper()
 			deadline := time.Now().Add(8 * time.Second)
 			for time.Now().Before(deadline) {
-				current, err := documents.OwnedDocument(ctx, owner, doc.ID)
+				current, err := documents.OwnedDocument(ctx, owner, documentID)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if current != nil && current.EmbeddingFingerprint == store.Fingerprint() && current.EmbeddingStatus == status {
+				if current != nil && current.EmbeddingFingerprint == store.Fingerprint() && current.Status == status && (status != knowledgedomain.Pending || current.Error != "") {
 					return
 				}
 				time.Sleep(20 * time.Millisecond)
 			}
-			t.Fatalf("timed out waiting for embedding status %q", status)
+			t.Fatalf("timed out waiting for document %s embedding status %q", documentID, status)
 		}
 		countRows := func(expected int) {
 			t.Helper()
@@ -278,15 +440,18 @@ func TestPostgresTransactions(t *testing.T) {
 			}
 		}
 
-		waitStatus(knowledgedomain.Pending)
+		waitStatus(doc.ID, knowledgedomain.Pending)
+		stop()
 		countRows(chunkCount)
 		pending, err := documents.OwnedDocument(ctx, owner, doc.ID)
-		if err != nil || pending == nil || pending.Status != knowledgedomain.Processing ||
+		if err != nil || pending == nil || pending.Status != knowledgedomain.Pending ||
 			pending.ChunkCount != chunkCount || pending.PublishedIndexRunID != "" {
 			t.Fatalf("unpublished run visible: %v, %v", pending, err)
 		}
 		requireUnavailable()
-		waitStatus(knowledgedomain.Ready)
+		stop = startWorker()
+		waitStatus(doc.ID, knowledgedomain.Ready)
+		waitStatus(older.ID, knowledgedomain.Ready)
 		current, err := knowledge.ReadyDocument(ctx, owner, doc.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -295,26 +460,38 @@ func TestPostgresTransactions(t *testing.T) {
 		if err != nil || len(hits) != chunkCount {
 			t.Fatalf("published hits=%d err=%v", len(hits), err)
 		}
-		for i, wantID := range []string{doc.ID, older.ID, doc.ID} {
+		var retryRuns []string
+		var recoveredRun string
+		for range 3 {
 			select {
 			case attempt := <-attempts:
-				if attempt.DocumentID != wantID {
-					t.Fatalf("attempt %d indexed document %s, want %s", i+1, attempt.DocumentID, wantID)
-				}
-				if wantID == doc.ID && !reflect.DeepEqual(attempt.Chunks, pending.Chunks) {
-					t.Fatalf("attempt %d did not index the previously saved chunks", i+1)
+				switch attempt.DocumentID {
+				case doc.ID:
+					if !reflect.DeepEqual(attempt.Chunks, pending.Chunks) {
+						t.Fatal("attempt did not index the previously saved chunks")
+					}
+					retryRuns = append(retryRuns, attempt.RunID)
+				case older.ID:
+					recoveredRun = attempt.RunID
+				default:
+					t.Fatalf("unexpected document indexed: %s", attempt.DocumentID)
 				}
 			default:
 				t.Fatal("missing indexing attempt")
 			}
 		}
+		if len(retryRuns) != 2 || retryRuns[0] == retryRuns[1] || retryRuns[1] != current.PublishedIndexRunID {
+			t.Fatalf("retry runs = %v, published = %s", retryRuns, current.PublishedIndexRunID)
+		}
+		if recoveredRun == "" || recoveredRun == expired.RunID {
+			t.Fatalf("recovery run = %q, expired run = %q", recoveredRun, expired.RunID)
+		}
 		if _, err := quiz.CreateTask(ctx, owner, req); err != nil {
 			t.Fatalf("published index could not be used for a quiz: %v", err)
 		}
 		stop()
-		<-done
-		if parser.calls != 1 {
-			t.Fatalf("parser called %d times, want one call", parser.calls)
+		if calls := parser.calls.Load(); calls != 2 {
+			t.Fatalf("parser called %d times, want two uploads", calls)
 		}
 		if err := knowledge.Delete(ctx, owner, older.ID); err != nil {
 			t.Fatal(err)
@@ -324,14 +501,21 @@ func TestPostgresTransactions(t *testing.T) {
 			t.Fatalf("model change did not schedule rebuild: %+v, err = %v", newModel, err)
 		}
 		requireUnavailable()
-		if ok, err := documents.FinishEmbedding(ctx, *newModel, knowledgedomain.Failed, 3, time.Time{}); err != nil || !ok {
+		if ok, err := documents.FinishEmbedding(ctx, *newModel, knowledgedomain.Pending, 3, time.Time{}); err != nil || !ok {
 			t.Fatalf("record terminal index failure: updated = %t, err = %v", ok, err)
 		}
 		failed, err := documents.OwnedDocument(ctx, owner, doc.ID)
-		if err != nil || failed == nil || failed.Status != knowledgedomain.Failed || failed.Error == "" {
+		if err != nil || failed == nil || !failed.RetryExhausted || failed.Status != knowledgedomain.Pending || failed.Error == "" {
 			t.Fatalf("terminal index failure = %+v, err = %v", failed, err)
 		}
 		requireUnavailable()
+		if err := knowledge.RetryIndex(ctx, owner, doc.ID); err != nil {
+			t.Fatal(err)
+		}
+		retry, err := documents.ClaimEmbedding(ctx, doc.ID, newModel.Fingerprint, time.Minute)
+		if err != nil || retry == nil || retry.Failures != 0 || retry.RunID == newModel.RunID {
+			t.Fatalf("manual retry: %+v, %v", retry, err)
+		}
 		// 本用例仅检查任务提交。删除前结束已创建的测验任务。
 		task, err := quizzes.ClaimTask(ctx, time.Minute)
 		if err != nil || task == nil {
@@ -493,13 +677,6 @@ func TestPostgresTransactions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			job, err := documents.ClaimDocument(ctx, time.Minute)
-			if err != nil || job == nil || job.ID != doc.ID {
-				t.Fatalf("claim = %v, error = %v, want document %s", job, err, doc.ID)
-			}
-			if saved, err := documents.FinishDocument(ctx, *job, []string{"reference"}, ""); err != nil || !saved {
-				t.Fatalf("save fixture chunks: saved = %t, err = %v", saved, err)
-			}
 			indexJob, err := documents.ClaimEmbedding(ctx, doc.ID, store.Fingerprint(), time.Minute)
 			if err != nil || indexJob == nil || indexJob.DocumentID != doc.ID {
 				t.Fatalf("claim index = %v, error = %v, want document %s", indexJob, err, doc.ID)
@@ -521,7 +698,7 @@ func TestPostgresTransactions(t *testing.T) {
 				t.Errorf("create during delete = %v, want deadline exceeded", err)
 			}
 		}}
-		deleting := knowledgeapp.NewService(documents, tx, users, check, 2, nil, 0, nil)
+		deleting := knowledgeapp.NewService(documents, tx, users, check, &testDocumentParser{}, time.Second, 2, nil, 0, nil)
 		if err := deleting.Delete(ctx, owner, req.DocumentID); err != nil {
 			t.Fatal(err)
 		}
@@ -572,16 +749,9 @@ func TestPostgresTransactions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		doc, err := knowledge.Upload(ctx, owner, "vectors.txt", []byte("example"))
+		doc, err := documents.CreateDocument(ctx, owner, "vectors.txt", "txt", 12, []string{"first", "second"})
 		if err != nil {
 			t.Fatal(err)
-		}
-		parse, err := documents.ClaimDocument(ctx, time.Minute)
-		if err != nil || parse == nil || parse.ID != doc.ID {
-			t.Fatalf("claim ranking document: %+v, err = %v", parse, err)
-		}
-		if saved, err := documents.FinishDocument(ctx, *parse, []string{"first", "second"}, ""); err != nil || !saved {
-			t.Fatalf("save ranking document: saved=%t, err=%v", saved, err)
 		}
 		job, err := documents.ClaimEmbedding(ctx, doc.ID, store.Fingerprint(), time.Minute)
 		if err != nil || job == nil {

@@ -6,16 +6,17 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	domain "wood-learn/backend/internal/module/knowledge"
+	"wood-learn/backend/internal/pkg/pool"
 	"wood-learn/backend/internal/port"
 
 	"github.com/firebase/genkit/go/ai"
 	"github.com/firebase/genkit/go/genkit"
 	"github.com/firebase/genkit/go/plugins/postgresql"
 	"github.com/google/uuid"
-	"golang.org/x/sync/errgroup"
 )
 
 type documentEmbeddingKey struct{}
@@ -93,7 +94,7 @@ func (r *Retriever) Retrieve(ctx context.Context, ownerID, topic string, doc *do
 		return nil, errors.New("semantic retrieval requires chunks and a positive limit")
 	}
 	fingerprint := r.Fingerprint()
-	if doc.PublishedIndexRunID == "" || doc.EmbeddingFingerprint != fingerprint || doc.EmbeddingStatus != domain.Ready {
+	if doc.PublishedIndexRunID == "" || doc.EmbeddingFingerprint != fingerprint || doc.Status != domain.Ready {
 		return nil, errors.New("document embedding index is not ready")
 	}
 
@@ -148,36 +149,46 @@ func defineEmbedder(runtime *genkit.Genkit, embedder port.Embedder) *ai.Embedder
 				}
 				inputs[i] = doc.Content[0].Text
 			}
-			response := &ai.EmbedResponse{Embeddings: make([]*ai.Embedding, len(inputs))}
-			// 使用并发批处理进行向量计算，限制并发度和批次大小。
-			group, batchCtx := errgroup.WithContext(ctx)
-			group.SetLimit(embeddingConcurrency)
-			// 批次循环
-			for start := 0; start < len(inputs); start += embeddingBatchSize {
-				batch := inputs[start:min(start+embeddingBatchSize, len(inputs))]
-				group.Go(func() error {
-					if err := batchCtx.Err(); err != nil {
-						return err
-					}
-					vectors, err := embedder.Embed(batchCtx, batch)
+			response := &ai.EmbedResponse{Embeddings: make([]*ai.Embedding, 0, len(inputs))}
+			// 按批次并发进行向量请求
+			p := pool.NewPool[[][]float32](ctx, embeddingConcurrency, embeddingConcurrency)
+			defer p.Stop()
+			for startIndex := 0; startIndex < len(inputs); startIndex += embeddingBatchSize {
+				batch := inputs[startIndex:min(startIndex+embeddingBatchSize, len(inputs))]
+
+				err := p.AddTask(strconv.Itoa(startIndex), func(ctx context.Context) ([][]float32, error) {
+					vectors, err := embedder.Embed(ctx, batch)
 					if err != nil {
-						return err
+						return nil, err
 					}
 					if len(vectors) != len(batch) {
-						return errors.New("incomplete document embeddings")
+						return nil, fmt.Errorf("embedding batch at %d returned %d vectors for %d inputs", startIndex, len(vectors), len(batch))
 					}
-					// 单批次内结果插入
-					for offset, v := range vectors {
-						if len(v) != domain.EmbeddingDimensions {
-							return errors.New("invalid document embedding dimension")
+					for offset, vector := range vectors {
+						if len(vector) != domain.EmbeddingDimensions {
+							return nil, fmt.Errorf("embedding at %d has %d dimensions, want %d", startIndex+offset, len(vector), domain.EmbeddingDimensions)
 						}
-						response.Embeddings[start+offset] = &ai.Embedding{Embedding: v}
 					}
-					return nil
+					return vectors, nil
 				})
+
+				if err != nil {
+					return nil, err
+				}
 			}
-			if err := group.Wait(); err != nil {
-				return nil, err
+
+			results := p.CollectResults()
+			// 任务池按提交顺序返回批次，逐批追加即可保持原始切片顺序。
+			for _, result := range results {
+				if result.Error != nil {
+					return nil, result.Error
+				}
+
+				for _, vector := range *result.Value {
+					response.Embeddings = append(response.Embeddings, &ai.Embedding{
+						Embedding: vector,
+					})
+				}
 			}
 			return response, nil
 		})

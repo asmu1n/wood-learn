@@ -9,17 +9,18 @@
 | `POST /api/knowledge/documents` | `202` | 以 `multipart/form-data` 的 `file` 字段上传，可附带 `fileName` 文本字段保留原始文件名，返回文档元数据和 `Location` |
 | `GET /api/knowledge/documents?page=1&pageSize=10` | `200` | 当前用户的 `items`、`page`、`pageSize`，每页最多 50 条 |
 | `GET /api/knowledge/documents/{documentId}` | `200` | `documentId`、`fileName`、`fileType`、`size`、`status`、`chunkCount` 和 `createdAt`，失败时附 `error` |
+| `POST /api/knowledge/documents/{documentId}/retry` | `200` | 重启已耗尽重试次数的索引任务，返回空数据。无需重试时返回 `409`。 |
 | `DELETE /api/knowledge/documents/{documentId}` | `200` | 删除自己拥有的文档，响应 `data` 为 `null` |
 
 省略 `page` 或 `pageSize` 时分别使用 1 和 10。`page` 须为 1 至 1000000 的整数，`pageSize` 须为 1 至 50 的整数，传空值或超出范围返回 `400 / 40000`。
 
 每次请求只保存 `file` 字段里的第一个文件。可选的 `fileName` 使用第一个文本值，其余表单字段不参与处理。
 
-支持 UTF-8 TXT、Markdown、DOCX 和带文本层的 PDF。文件大小上限 10 MiB，解析文本上限 512 KiB。PDF 文本通过 Poppler 的 `pdftotext` 提取。扫描件需要先完成 OCR 才能提供文本层。状态为 `pending`、`processing`、`ready` 或 `failed`。解析结束后，PostgreSQL 保留元数据与文本片段，上传原件从任务记录中清除。`processing` 覆盖解析、切片和建立向量索引。索引发布后才返回 `ready`。解析失败或索引重试耗尽后返回 `failed` 和失败原因。接口只返回元数据。
+支持 UTF-8 TXT、UTF-8 Markdown 和 DOCX。文件大小上限 10 MiB，解析文本上限 512 KiB。上传 PDF 等其他格式会返回 `400 / 40000`。已有切片的历史 PDF 仍可读取和建立索引。上传完成解析切片并提交事务后返回 202、`status=pending` 和实际 `chunkCount`。无效文件直接返回 400，不占额度。建索引期间保持 pending，发布成功后变为 ready。自动重试耗尽时返回 `retryExhausted=true` 和 `error`，客户端停止轮询并可发起手动重试。
 
 文档归属不符或不存在时返回 `404 / 40001`。将尚未就绪或处理失败的文档用于出题时返回 `409 / 40900`。超过上传大小限制时返回 `413 / 40000`。
 
-每人默认最多保存 10 篇文档，可通过 `knowledge.max_documents_per_user` 调整。达到上限时，上传返回 `409 / 40900`。删除会清除该文档的元数据、片段与仍留存的上传原件，并释放一个名额。文档用于排队或执行中的出题任务时，删除返回 `409 / 40900`。已完成的测验及作答仍可查询。
+每人默认最多保存 10 篇文档，可通过 `knowledge.max_documents_per_user` 调整。达到上限时，上传返回 `409 / 40900`。删除会清除该文档的元数据、片段与向量，并释放一个名额。文档用于排队或执行中的出题任务时，删除返回 `409 / 40900`。已完成的测验及作答仍可查询。
 
 ## 基于文档出题
 
@@ -33,7 +34,7 @@
 }
 ```
 
-在 `POST /api/quizzes/tasks` 请求中选择 `documentId`。Genkit PostgreSQL 检索器调用百炼生成主题向量，由 pgvector 在当前用户的指定文档中查找最相关的至多四段。知识库 worker 保存切片后继续为同一篇文档分批并发生成向量，整篇成功后由 Genkit 批量写入。worker 再发布本轮 runID，出题只检索已发布轮次。向量化失败时用已保存的片段整篇重试。就绪文档在运行时遇到语义检索超时或失败时，服务使用词项匹配。没有词项匹配时使用文档开头。Genkit 将选中的片段作为参考资料交给配置的模型。若同时启用联网出题，私有片段优先用于生成题目，Tavily 只接收请求中的主题或 URL。完成后，`result.knowledgeSource` 返回 `documentId`、`fileName` 和实际使用的 `chunkCount`。
+在 `POST /api/quizzes/tasks` 请求中选择 `documentId`。Genkit PostgreSQL 检索器调用百炼生成主题向量，由 pgvector 在当前用户的指定文档中查找最相关的至多四段。知识库 worker 读取保存的切片，为整篇文档分批并发生成向量，整篇成功后由 Genkit 批量写入。worker 再发布本轮 runID，出题只检索已发布轮次。向量化失败时用已保存的片段整篇重试。就绪文档在运行时遇到语义检索超时或失败时，服务使用词项匹配。没有词项匹配时使用文档开头。Genkit 将选中的片段作为参考资料交给配置的模型。若同时启用联网出题，私有片段优先用于生成题目，Tavily 只接收请求中的主题或 URL。完成后，`result.knowledgeSource` 返回 `documentId`、`fileName` 和实际使用的 `chunkCount`。
 
 删除文档和级联删除其向量记录在同一个 PostgreSQL 事务内完成。后台索引任务发现文档已删除时会结束。已有活跃测验任务引用文档时，删除仍返回 `409 / 40900`。
 
@@ -57,11 +58,11 @@
 
 ## HTTP 验收
 
-用 [knowledge-images.http](../../test/http/knowledge-images.http) 重放上传、轮询、出题与配图读取。自动验收使用真实 PostgreSQL 与 pgvector 和 Poppler，微信、Genkit 模型、DashScope 和 R2 使用 HTTP 替身。
+用 [knowledge-images.http](../../test/http/knowledge-images.http) 重放上传、轮询、出题与配图读取。自动验收使用真实 PostgreSQL 与 pgvector，微信、Genkit 模型、DashScope 和 R2 使用 HTTP 替身。
 
 | 场景 | 2026-12-06 实测结果 |
 | --- | --- |
-| 四种文档格式 | TXT、Markdown、DOCX 和 PDF 均解析为 `ready`；无效 UTF-8 文档进入 `failed`，超大文件返回 `413`。 |
+| 文档格式与大小限制 | TXT、Markdown 和 DOCX 可处理至 `ready`。PDF 上传返回 `400`，无效 UTF-8 在上传时返回 `400`，超大文件返回 `413`。 |
 | 文档检索与归属 | 题目包含文档后半部分的档案编号；其他账号查询文档或引用它出题均返回 `404`。 |
 | 配图与 R2 | AWS SDK 发送 R2 S3 签名上传与读取请求，当前用户可读取 PNG，匿名请求返回 `401`，另一用户返回 `404`。 |
 | 配图额度 | 测试额度为 2 张，两个后端进程并发领取同一用户的任务时，合计只生成 2 张配图，额度耗尽的任务仍返回题目。 |

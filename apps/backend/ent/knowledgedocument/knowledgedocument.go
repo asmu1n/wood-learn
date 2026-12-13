@@ -25,8 +25,6 @@ const (
 	FieldSize = "size"
 	// FieldStatus holds the string denoting the status field in the database.
 	FieldStatus = "status"
-	// FieldPayload holds the string denoting the payload field in the database.
-	FieldPayload = "payload"
 	// FieldChunks holds the string denoting the chunks field in the database.
 	FieldChunks = "chunks"
 	// FieldChunkCount holds the string denoting the chunk_count field in the database.
@@ -35,16 +33,10 @@ const (
 	FieldLeaseUntil = "lease_until"
 	// FieldErrorMessage holds the string denoting the error_message field in the database.
 	FieldErrorMessage = "error_message"
-	// FieldPublishedIndexRunID holds the string denoting the published_index_run_id field in the database.
-	FieldPublishedIndexRunID = "published_index_run_id"
-	// FieldEmbeddingRunID holds the string denoting the embedding_run_id field in the database.
-	FieldEmbeddingRunID = "embedding_run_id"
+	// FieldIndexRunID holds the string denoting the index_run_id field in the database.
+	FieldIndexRunID = "index_run_id"
 	// FieldEmbeddingFingerprint holds the string denoting the embedding_fingerprint field in the database.
 	FieldEmbeddingFingerprint = "embedding_fingerprint"
-	// FieldEmbeddingStatus holds the string denoting the embedding_status field in the database.
-	FieldEmbeddingStatus = "embedding_status"
-	// FieldEmbeddingLeaseUntil holds the string denoting the embedding_lease_until field in the database.
-	FieldEmbeddingLeaseUntil = "embedding_lease_until"
 	// FieldEmbeddingFailures holds the string denoting the embedding_failures field in the database.
 	FieldEmbeddingFailures = "embedding_failures"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -79,16 +71,12 @@ var Columns = []string{
 	FieldFileType,
 	FieldSize,
 	FieldStatus,
-	FieldPayload,
 	FieldChunks,
 	FieldChunkCount,
 	FieldLeaseUntil,
 	FieldErrorMessage,
-	FieldPublishedIndexRunID,
-	FieldEmbeddingRunID,
+	FieldIndexRunID,
 	FieldEmbeddingFingerprint,
-	FieldEmbeddingStatus,
-	FieldEmbeddingLeaseUntil,
 	FieldEmbeddingFailures,
 	FieldCreatedAt,
 }
@@ -110,28 +98,20 @@ var (
 	FileNameValidator func(string) error
 	// SizeValidator is a validator for the "size" field. It is called by the builders before save.
 	SizeValidator func(int) error
-	// DefaultChunkCount holds the default value on creation for the "chunk_count" field.
-	DefaultChunkCount int
 	// ChunkCountValidator is a validator for the "chunk_count" field. It is called by the builders before save.
 	ChunkCountValidator func(int) error
 	// DefaultLeaseUntil holds the default value on creation for the "lease_until" field.
 	DefaultLeaseUntil int64
 	// DefaultErrorMessage holds the default value on creation for the "error_message" field.
 	DefaultErrorMessage string
-	// DefaultPublishedIndexRunID holds the default value on creation for the "published_index_run_id" field.
-	DefaultPublishedIndexRunID string
-	// PublishedIndexRunIDValidator is a validator for the "published_index_run_id" field. It is called by the builders before save.
-	PublishedIndexRunIDValidator func(string) error
-	// DefaultEmbeddingRunID holds the default value on creation for the "embedding_run_id" field.
-	DefaultEmbeddingRunID string
-	// EmbeddingRunIDValidator is a validator for the "embedding_run_id" field. It is called by the builders before save.
-	EmbeddingRunIDValidator func(string) error
+	// DefaultIndexRunID holds the default value on creation for the "index_run_id" field.
+	DefaultIndexRunID string
+	// IndexRunIDValidator is a validator for the "index_run_id" field. It is called by the builders before save.
+	IndexRunIDValidator func(string) error
 	// DefaultEmbeddingFingerprint holds the default value on creation for the "embedding_fingerprint" field.
 	DefaultEmbeddingFingerprint string
 	// EmbeddingFingerprintValidator is a validator for the "embedding_fingerprint" field. It is called by the builders before save.
 	EmbeddingFingerprintValidator func(string) error
-	// DefaultEmbeddingLeaseUntil holds the default value on creation for the "embedding_lease_until" field.
-	DefaultEmbeddingLeaseUntil int64
 	// DefaultEmbeddingFailures holds the default value on creation for the "embedding_failures" field.
 	DefaultEmbeddingFailures int
 	// EmbeddingFailuresValidator is a validator for the "embedding_failures" field. It is called by the builders before save.
@@ -177,10 +157,8 @@ const DefaultStatus = StatusPending
 
 // Status values.
 const (
-	StatusPending    Status = "pending"
-	StatusProcessing Status = "processing"
-	StatusReady      Status = "ready"
-	StatusFailed     Status = "failed"
+	StatusPending Status = "pending"
+	StatusReady   Status = "ready"
 )
 
 func (s Status) String() string {
@@ -190,38 +168,10 @@ func (s Status) String() string {
 // StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
 func StatusValidator(s Status) error {
 	switch s {
-	case StatusPending, StatusProcessing, StatusReady, StatusFailed:
+	case StatusPending, StatusReady:
 		return nil
 	default:
 		return fmt.Errorf("knowledgedocument: invalid enum value for status field: %q", s)
-	}
-}
-
-// EmbeddingStatus defines the type for the "embedding_status" enum field.
-type EmbeddingStatus string
-
-// EmbeddingStatusPending is the default value of the EmbeddingStatus enum.
-const DefaultEmbeddingStatus = EmbeddingStatusPending
-
-// EmbeddingStatus values.
-const (
-	EmbeddingStatusPending    EmbeddingStatus = "pending"
-	EmbeddingStatusProcessing EmbeddingStatus = "processing"
-	EmbeddingStatusReady      EmbeddingStatus = "ready"
-	EmbeddingStatusFailed     EmbeddingStatus = "failed"
-)
-
-func (es EmbeddingStatus) String() string {
-	return string(es)
-}
-
-// EmbeddingStatusValidator is a validator for the "embedding_status" field enum values. It is called by the builders before save.
-func EmbeddingStatusValidator(es EmbeddingStatus) error {
-	switch es {
-	case EmbeddingStatusPending, EmbeddingStatusProcessing, EmbeddingStatusReady, EmbeddingStatusFailed:
-		return nil
-	default:
-		return fmt.Errorf("knowledgedocument: invalid enum value for embedding_status field: %q", es)
 	}
 }
 
@@ -273,29 +223,14 @@ func ByErrorMessage(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldErrorMessage, opts...).ToFunc()
 }
 
-// ByPublishedIndexRunID orders the results by the published_index_run_id field.
-func ByPublishedIndexRunID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldPublishedIndexRunID, opts...).ToFunc()
-}
-
-// ByEmbeddingRunID orders the results by the embedding_run_id field.
-func ByEmbeddingRunID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldEmbeddingRunID, opts...).ToFunc()
+// ByIndexRunID orders the results by the index_run_id field.
+func ByIndexRunID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldIndexRunID, opts...).ToFunc()
 }
 
 // ByEmbeddingFingerprint orders the results by the embedding_fingerprint field.
 func ByEmbeddingFingerprint(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldEmbeddingFingerprint, opts...).ToFunc()
-}
-
-// ByEmbeddingStatus orders the results by the embedding_status field.
-func ByEmbeddingStatus(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldEmbeddingStatus, opts...).ToFunc()
-}
-
-// ByEmbeddingLeaseUntil orders the results by the embedding_lease_until field.
-func ByEmbeddingLeaseUntil(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldEmbeddingLeaseUntil, opts...).ToFunc()
 }
 
 // ByEmbeddingFailures orders the results by the embedding_failures field.

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net"
 	"net/url"
-	"os/exec"
 	"regexp"
 	"strings"
 	"time"
@@ -67,7 +66,6 @@ type LLM struct {
 type Knowledge struct {
 	MaxDocuments int           `mapstructure:"max_documents_per_user"`
 	Timeout      time.Duration `mapstructure:"parse_timeout"`
-	PDFCommand   string        `mapstructure:"pdf_command"`
 }
 
 type RAG struct {
@@ -171,11 +169,8 @@ func (cfg *Config) validate(refs envReferences) error {
 	if err := cfg.LLM.validate(); err != nil {
 		return err
 	}
-	if cfg.Knowledge.Timeout <= 0 || cfg.Knowledge.Timeout > time.Minute || strings.TrimSpace(cfg.Knowledge.PDFCommand) == "" {
-		return fmt.Errorf("knowledge requires pdf_command and parse_timeout up to 1m")
-	}
-	if _, err := exec.LookPath(cfg.Knowledge.PDFCommand); err != nil {
-		return fmt.Errorf("%s must point to an executable PDF parser", refs.describe("knowledge.pdf_command"))
+	if cfg.Knowledge.Timeout <= 0 || cfg.Knowledge.Timeout > time.Minute {
+		return fmt.Errorf("knowledge.parse_timeout must be a positive duration up to 1m")
 	}
 	if cfg.Knowledge.MaxDocuments < 1 {
 		return fmt.Errorf("knowledge.max_documents_per_user must be positive")

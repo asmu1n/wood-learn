@@ -29,8 +29,6 @@ type KnowledgeDocument struct {
 	Size int `json:"size,omitempty"`
 	// Status holds the value of the "status" field.
 	Status knowledgedocument.Status `json:"status,omitempty"`
-	// Payload holds the value of the "payload" field.
-	Payload []byte `json:"-"`
 	// Chunks holds the value of the "chunks" field.
 	Chunks []string `json:"-"`
 	// ChunkCount holds the value of the "chunk_count" field.
@@ -39,16 +37,10 @@ type KnowledgeDocument struct {
 	LeaseUntil int64 `json:"lease_until,omitempty"`
 	// ErrorMessage holds the value of the "error_message" field.
 	ErrorMessage string `json:"error_message,omitempty"`
-	// PublishedIndexRunID holds the value of the "published_index_run_id" field.
-	PublishedIndexRunID string `json:"published_index_run_id,omitempty"`
-	// EmbeddingRunID holds the value of the "embedding_run_id" field.
-	EmbeddingRunID string `json:"embedding_run_id,omitempty"`
+	// IndexRunID holds the value of the "index_run_id" field.
+	IndexRunID string `json:"index_run_id,omitempty"`
 	// EmbeddingFingerprint holds the value of the "embedding_fingerprint" field.
 	EmbeddingFingerprint string `json:"embedding_fingerprint,omitempty"`
-	// EmbeddingStatus holds the value of the "embedding_status" field.
-	EmbeddingStatus knowledgedocument.EmbeddingStatus `json:"embedding_status,omitempty"`
-	// EmbeddingLeaseUntil holds the value of the "embedding_lease_until" field.
-	EmbeddingLeaseUntil int64 `json:"embedding_lease_until,omitempty"`
 	// EmbeddingFailures holds the value of the "embedding_failures" field.
 	EmbeddingFailures int `json:"embedding_failures,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -95,11 +87,11 @@ func (*KnowledgeDocument) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case knowledgedocument.FieldPayload, knowledgedocument.FieldChunks:
+		case knowledgedocument.FieldChunks:
 			values[i] = new([]byte)
-		case knowledgedocument.FieldSize, knowledgedocument.FieldChunkCount, knowledgedocument.FieldLeaseUntil, knowledgedocument.FieldEmbeddingLeaseUntil, knowledgedocument.FieldEmbeddingFailures:
+		case knowledgedocument.FieldSize, knowledgedocument.FieldChunkCount, knowledgedocument.FieldLeaseUntil, knowledgedocument.FieldEmbeddingFailures:
 			values[i] = new(sql.NullInt64)
-		case knowledgedocument.FieldID, knowledgedocument.FieldOwnerID, knowledgedocument.FieldFileName, knowledgedocument.FieldFileType, knowledgedocument.FieldStatus, knowledgedocument.FieldErrorMessage, knowledgedocument.FieldPublishedIndexRunID, knowledgedocument.FieldEmbeddingRunID, knowledgedocument.FieldEmbeddingFingerprint, knowledgedocument.FieldEmbeddingStatus:
+		case knowledgedocument.FieldID, knowledgedocument.FieldOwnerID, knowledgedocument.FieldFileName, knowledgedocument.FieldFileType, knowledgedocument.FieldStatus, knowledgedocument.FieldErrorMessage, knowledgedocument.FieldIndexRunID, knowledgedocument.FieldEmbeddingFingerprint:
 			values[i] = new(sql.NullString)
 		case knowledgedocument.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -154,12 +146,6 @@ func (_m *KnowledgeDocument) assignValues(columns []string, values []any) error 
 			} else if value.Valid {
 				_m.Status = knowledgedocument.Status(value.String)
 			}
-		case knowledgedocument.FieldPayload:
-			if value, ok := values[i].(*[]byte); !ok {
-				return fmt.Errorf("unexpected type %T for field payload", values[i])
-			} else if value != nil {
-				_m.Payload = *value
-			}
 		case knowledgedocument.FieldChunks:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field chunks", values[i])
@@ -186,35 +172,17 @@ func (_m *KnowledgeDocument) assignValues(columns []string, values []any) error 
 			} else if value.Valid {
 				_m.ErrorMessage = value.String
 			}
-		case knowledgedocument.FieldPublishedIndexRunID:
+		case knowledgedocument.FieldIndexRunID:
 			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field published_index_run_id", values[i])
+				return fmt.Errorf("unexpected type %T for field index_run_id", values[i])
 			} else if value.Valid {
-				_m.PublishedIndexRunID = value.String
-			}
-		case knowledgedocument.FieldEmbeddingRunID:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field embedding_run_id", values[i])
-			} else if value.Valid {
-				_m.EmbeddingRunID = value.String
+				_m.IndexRunID = value.String
 			}
 		case knowledgedocument.FieldEmbeddingFingerprint:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field embedding_fingerprint", values[i])
 			} else if value.Valid {
 				_m.EmbeddingFingerprint = value.String
-			}
-		case knowledgedocument.FieldEmbeddingStatus:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field embedding_status", values[i])
-			} else if value.Valid {
-				_m.EmbeddingStatus = knowledgedocument.EmbeddingStatus(value.String)
-			}
-		case knowledgedocument.FieldEmbeddingLeaseUntil:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field embedding_lease_until", values[i])
-			} else if value.Valid {
-				_m.EmbeddingLeaseUntil = value.Int64
 			}
 		case knowledgedocument.FieldEmbeddingFailures:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -289,8 +257,6 @@ func (_m *KnowledgeDocument) String() string {
 	builder.WriteString("status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Status))
 	builder.WriteString(", ")
-	builder.WriteString("payload=<sensitive>")
-	builder.WriteString(", ")
 	builder.WriteString("chunks=<sensitive>")
 	builder.WriteString(", ")
 	builder.WriteString("chunk_count=")
@@ -302,20 +268,11 @@ func (_m *KnowledgeDocument) String() string {
 	builder.WriteString("error_message=")
 	builder.WriteString(_m.ErrorMessage)
 	builder.WriteString(", ")
-	builder.WriteString("published_index_run_id=")
-	builder.WriteString(_m.PublishedIndexRunID)
-	builder.WriteString(", ")
-	builder.WriteString("embedding_run_id=")
-	builder.WriteString(_m.EmbeddingRunID)
+	builder.WriteString("index_run_id=")
+	builder.WriteString(_m.IndexRunID)
 	builder.WriteString(", ")
 	builder.WriteString("embedding_fingerprint=")
 	builder.WriteString(_m.EmbeddingFingerprint)
-	builder.WriteString(", ")
-	builder.WriteString("embedding_status=")
-	builder.WriteString(fmt.Sprintf("%v", _m.EmbeddingStatus))
-	builder.WriteString(", ")
-	builder.WriteString("embedding_lease_until=")
-	builder.WriteString(fmt.Sprintf("%v", _m.EmbeddingLeaseUntil))
 	builder.WriteString(", ")
 	builder.WriteString("embedding_failures=")
 	builder.WriteString(fmt.Sprintf("%v", _m.EmbeddingFailures))

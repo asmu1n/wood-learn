@@ -80,11 +80,6 @@ func Size(v int) predicate.KnowledgeDocument {
 	return predicate.KnowledgeDocument(sql.FieldEQ(FieldSize, v))
 }
 
-// Payload applies equality check predicate on the "payload" field. It's identical to PayloadEQ.
-func Payload(v []byte) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldEQ(FieldPayload, v))
-}
-
 // ChunkCount applies equality check predicate on the "chunk_count" field. It's identical to ChunkCountEQ.
 func ChunkCount(v int) predicate.KnowledgeDocument {
 	return predicate.KnowledgeDocument(sql.FieldEQ(FieldChunkCount, v))
@@ -100,24 +95,14 @@ func ErrorMessage(v string) predicate.KnowledgeDocument {
 	return predicate.KnowledgeDocument(sql.FieldEQ(FieldErrorMessage, v))
 }
 
-// PublishedIndexRunID applies equality check predicate on the "published_index_run_id" field. It's identical to PublishedIndexRunIDEQ.
-func PublishedIndexRunID(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldEQ(FieldPublishedIndexRunID, v))
-}
-
-// EmbeddingRunID applies equality check predicate on the "embedding_run_id" field. It's identical to EmbeddingRunIDEQ.
-func EmbeddingRunID(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldEQ(FieldEmbeddingRunID, v))
+// IndexRunID applies equality check predicate on the "index_run_id" field. It's identical to IndexRunIDEQ.
+func IndexRunID(v string) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(sql.FieldEQ(FieldIndexRunID, v))
 }
 
 // EmbeddingFingerprint applies equality check predicate on the "embedding_fingerprint" field. It's identical to EmbeddingFingerprintEQ.
 func EmbeddingFingerprint(v string) predicate.KnowledgeDocument {
 	return predicate.KnowledgeDocument(sql.FieldEQ(FieldEmbeddingFingerprint, v))
-}
-
-// EmbeddingLeaseUntil applies equality check predicate on the "embedding_lease_until" field. It's identical to EmbeddingLeaseUntilEQ.
-func EmbeddingLeaseUntil(v int64) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldEQ(FieldEmbeddingLeaseUntil, v))
 }
 
 // EmbeddingFailures applies equality check predicate on the "embedding_failures" field. It's identical to EmbeddingFailuresEQ.
@@ -340,66 +325,6 @@ func StatusNotIn(vs ...Status) predicate.KnowledgeDocument {
 	return predicate.KnowledgeDocument(sql.FieldNotIn(FieldStatus, vs...))
 }
 
-// PayloadEQ applies the EQ predicate on the "payload" field.
-func PayloadEQ(v []byte) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldEQ(FieldPayload, v))
-}
-
-// PayloadNEQ applies the NEQ predicate on the "payload" field.
-func PayloadNEQ(v []byte) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldNEQ(FieldPayload, v))
-}
-
-// PayloadIn applies the In predicate on the "payload" field.
-func PayloadIn(vs ...[]byte) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldIn(FieldPayload, vs...))
-}
-
-// PayloadNotIn applies the NotIn predicate on the "payload" field.
-func PayloadNotIn(vs ...[]byte) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldNotIn(FieldPayload, vs...))
-}
-
-// PayloadGT applies the GT predicate on the "payload" field.
-func PayloadGT(v []byte) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldGT(FieldPayload, v))
-}
-
-// PayloadGTE applies the GTE predicate on the "payload" field.
-func PayloadGTE(v []byte) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldGTE(FieldPayload, v))
-}
-
-// PayloadLT applies the LT predicate on the "payload" field.
-func PayloadLT(v []byte) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldLT(FieldPayload, v))
-}
-
-// PayloadLTE applies the LTE predicate on the "payload" field.
-func PayloadLTE(v []byte) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldLTE(FieldPayload, v))
-}
-
-// PayloadIsNil applies the IsNil predicate on the "payload" field.
-func PayloadIsNil() predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldIsNull(FieldPayload))
-}
-
-// PayloadNotNil applies the NotNil predicate on the "payload" field.
-func PayloadNotNil() predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldNotNull(FieldPayload))
-}
-
-// ChunksIsNil applies the IsNil predicate on the "chunks" field.
-func ChunksIsNil() predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldIsNull(FieldChunks))
-}
-
-// ChunksNotNil applies the NotNil predicate on the "chunks" field.
-func ChunksNotNil() predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldNotNull(FieldChunks))
-}
-
 // ChunkCountEQ applies the EQ predicate on the "chunk_count" field.
 func ChunkCountEQ(v int) predicate.KnowledgeDocument {
 	return predicate.KnowledgeDocument(sql.FieldEQ(FieldChunkCount, v))
@@ -545,134 +470,69 @@ func ErrorMessageContainsFold(v string) predicate.KnowledgeDocument {
 	return predicate.KnowledgeDocument(sql.FieldContainsFold(FieldErrorMessage, v))
 }
 
-// PublishedIndexRunIDEQ applies the EQ predicate on the "published_index_run_id" field.
-func PublishedIndexRunIDEQ(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldEQ(FieldPublishedIndexRunID, v))
+// IndexRunIDEQ applies the EQ predicate on the "index_run_id" field.
+func IndexRunIDEQ(v string) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(sql.FieldEQ(FieldIndexRunID, v))
 }
 
-// PublishedIndexRunIDNEQ applies the NEQ predicate on the "published_index_run_id" field.
-func PublishedIndexRunIDNEQ(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldNEQ(FieldPublishedIndexRunID, v))
+// IndexRunIDNEQ applies the NEQ predicate on the "index_run_id" field.
+func IndexRunIDNEQ(v string) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(sql.FieldNEQ(FieldIndexRunID, v))
 }
 
-// PublishedIndexRunIDIn applies the In predicate on the "published_index_run_id" field.
-func PublishedIndexRunIDIn(vs ...string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldIn(FieldPublishedIndexRunID, vs...))
+// IndexRunIDIn applies the In predicate on the "index_run_id" field.
+func IndexRunIDIn(vs ...string) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(sql.FieldIn(FieldIndexRunID, vs...))
 }
 
-// PublishedIndexRunIDNotIn applies the NotIn predicate on the "published_index_run_id" field.
-func PublishedIndexRunIDNotIn(vs ...string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldNotIn(FieldPublishedIndexRunID, vs...))
+// IndexRunIDNotIn applies the NotIn predicate on the "index_run_id" field.
+func IndexRunIDNotIn(vs ...string) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(sql.FieldNotIn(FieldIndexRunID, vs...))
 }
 
-// PublishedIndexRunIDGT applies the GT predicate on the "published_index_run_id" field.
-func PublishedIndexRunIDGT(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldGT(FieldPublishedIndexRunID, v))
+// IndexRunIDGT applies the GT predicate on the "index_run_id" field.
+func IndexRunIDGT(v string) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(sql.FieldGT(FieldIndexRunID, v))
 }
 
-// PublishedIndexRunIDGTE applies the GTE predicate on the "published_index_run_id" field.
-func PublishedIndexRunIDGTE(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldGTE(FieldPublishedIndexRunID, v))
+// IndexRunIDGTE applies the GTE predicate on the "index_run_id" field.
+func IndexRunIDGTE(v string) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(sql.FieldGTE(FieldIndexRunID, v))
 }
 
-// PublishedIndexRunIDLT applies the LT predicate on the "published_index_run_id" field.
-func PublishedIndexRunIDLT(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldLT(FieldPublishedIndexRunID, v))
+// IndexRunIDLT applies the LT predicate on the "index_run_id" field.
+func IndexRunIDLT(v string) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(sql.FieldLT(FieldIndexRunID, v))
 }
 
-// PublishedIndexRunIDLTE applies the LTE predicate on the "published_index_run_id" field.
-func PublishedIndexRunIDLTE(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldLTE(FieldPublishedIndexRunID, v))
+// IndexRunIDLTE applies the LTE predicate on the "index_run_id" field.
+func IndexRunIDLTE(v string) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(sql.FieldLTE(FieldIndexRunID, v))
 }
 
-// PublishedIndexRunIDContains applies the Contains predicate on the "published_index_run_id" field.
-func PublishedIndexRunIDContains(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldContains(FieldPublishedIndexRunID, v))
+// IndexRunIDContains applies the Contains predicate on the "index_run_id" field.
+func IndexRunIDContains(v string) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(sql.FieldContains(FieldIndexRunID, v))
 }
 
-// PublishedIndexRunIDHasPrefix applies the HasPrefix predicate on the "published_index_run_id" field.
-func PublishedIndexRunIDHasPrefix(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldHasPrefix(FieldPublishedIndexRunID, v))
+// IndexRunIDHasPrefix applies the HasPrefix predicate on the "index_run_id" field.
+func IndexRunIDHasPrefix(v string) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(sql.FieldHasPrefix(FieldIndexRunID, v))
 }
 
-// PublishedIndexRunIDHasSuffix applies the HasSuffix predicate on the "published_index_run_id" field.
-func PublishedIndexRunIDHasSuffix(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldHasSuffix(FieldPublishedIndexRunID, v))
+// IndexRunIDHasSuffix applies the HasSuffix predicate on the "index_run_id" field.
+func IndexRunIDHasSuffix(v string) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(sql.FieldHasSuffix(FieldIndexRunID, v))
 }
 
-// PublishedIndexRunIDEqualFold applies the EqualFold predicate on the "published_index_run_id" field.
-func PublishedIndexRunIDEqualFold(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldEqualFold(FieldPublishedIndexRunID, v))
+// IndexRunIDEqualFold applies the EqualFold predicate on the "index_run_id" field.
+func IndexRunIDEqualFold(v string) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(sql.FieldEqualFold(FieldIndexRunID, v))
 }
 
-// PublishedIndexRunIDContainsFold applies the ContainsFold predicate on the "published_index_run_id" field.
-func PublishedIndexRunIDContainsFold(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldContainsFold(FieldPublishedIndexRunID, v))
-}
-
-// EmbeddingRunIDEQ applies the EQ predicate on the "embedding_run_id" field.
-func EmbeddingRunIDEQ(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldEQ(FieldEmbeddingRunID, v))
-}
-
-// EmbeddingRunIDNEQ applies the NEQ predicate on the "embedding_run_id" field.
-func EmbeddingRunIDNEQ(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldNEQ(FieldEmbeddingRunID, v))
-}
-
-// EmbeddingRunIDIn applies the In predicate on the "embedding_run_id" field.
-func EmbeddingRunIDIn(vs ...string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldIn(FieldEmbeddingRunID, vs...))
-}
-
-// EmbeddingRunIDNotIn applies the NotIn predicate on the "embedding_run_id" field.
-func EmbeddingRunIDNotIn(vs ...string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldNotIn(FieldEmbeddingRunID, vs...))
-}
-
-// EmbeddingRunIDGT applies the GT predicate on the "embedding_run_id" field.
-func EmbeddingRunIDGT(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldGT(FieldEmbeddingRunID, v))
-}
-
-// EmbeddingRunIDGTE applies the GTE predicate on the "embedding_run_id" field.
-func EmbeddingRunIDGTE(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldGTE(FieldEmbeddingRunID, v))
-}
-
-// EmbeddingRunIDLT applies the LT predicate on the "embedding_run_id" field.
-func EmbeddingRunIDLT(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldLT(FieldEmbeddingRunID, v))
-}
-
-// EmbeddingRunIDLTE applies the LTE predicate on the "embedding_run_id" field.
-func EmbeddingRunIDLTE(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldLTE(FieldEmbeddingRunID, v))
-}
-
-// EmbeddingRunIDContains applies the Contains predicate on the "embedding_run_id" field.
-func EmbeddingRunIDContains(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldContains(FieldEmbeddingRunID, v))
-}
-
-// EmbeddingRunIDHasPrefix applies the HasPrefix predicate on the "embedding_run_id" field.
-func EmbeddingRunIDHasPrefix(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldHasPrefix(FieldEmbeddingRunID, v))
-}
-
-// EmbeddingRunIDHasSuffix applies the HasSuffix predicate on the "embedding_run_id" field.
-func EmbeddingRunIDHasSuffix(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldHasSuffix(FieldEmbeddingRunID, v))
-}
-
-// EmbeddingRunIDEqualFold applies the EqualFold predicate on the "embedding_run_id" field.
-func EmbeddingRunIDEqualFold(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldEqualFold(FieldEmbeddingRunID, v))
-}
-
-// EmbeddingRunIDContainsFold applies the ContainsFold predicate on the "embedding_run_id" field.
-func EmbeddingRunIDContainsFold(v string) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldContainsFold(FieldEmbeddingRunID, v))
+// IndexRunIDContainsFold applies the ContainsFold predicate on the "index_run_id" field.
+func IndexRunIDContainsFold(v string) predicate.KnowledgeDocument {
+	return predicate.KnowledgeDocument(sql.FieldContainsFold(FieldIndexRunID, v))
 }
 
 // EmbeddingFingerprintEQ applies the EQ predicate on the "embedding_fingerprint" field.
@@ -738,66 +598,6 @@ func EmbeddingFingerprintEqualFold(v string) predicate.KnowledgeDocument {
 // EmbeddingFingerprintContainsFold applies the ContainsFold predicate on the "embedding_fingerprint" field.
 func EmbeddingFingerprintContainsFold(v string) predicate.KnowledgeDocument {
 	return predicate.KnowledgeDocument(sql.FieldContainsFold(FieldEmbeddingFingerprint, v))
-}
-
-// EmbeddingStatusEQ applies the EQ predicate on the "embedding_status" field.
-func EmbeddingStatusEQ(v EmbeddingStatus) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldEQ(FieldEmbeddingStatus, v))
-}
-
-// EmbeddingStatusNEQ applies the NEQ predicate on the "embedding_status" field.
-func EmbeddingStatusNEQ(v EmbeddingStatus) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldNEQ(FieldEmbeddingStatus, v))
-}
-
-// EmbeddingStatusIn applies the In predicate on the "embedding_status" field.
-func EmbeddingStatusIn(vs ...EmbeddingStatus) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldIn(FieldEmbeddingStatus, vs...))
-}
-
-// EmbeddingStatusNotIn applies the NotIn predicate on the "embedding_status" field.
-func EmbeddingStatusNotIn(vs ...EmbeddingStatus) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldNotIn(FieldEmbeddingStatus, vs...))
-}
-
-// EmbeddingLeaseUntilEQ applies the EQ predicate on the "embedding_lease_until" field.
-func EmbeddingLeaseUntilEQ(v int64) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldEQ(FieldEmbeddingLeaseUntil, v))
-}
-
-// EmbeddingLeaseUntilNEQ applies the NEQ predicate on the "embedding_lease_until" field.
-func EmbeddingLeaseUntilNEQ(v int64) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldNEQ(FieldEmbeddingLeaseUntil, v))
-}
-
-// EmbeddingLeaseUntilIn applies the In predicate on the "embedding_lease_until" field.
-func EmbeddingLeaseUntilIn(vs ...int64) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldIn(FieldEmbeddingLeaseUntil, vs...))
-}
-
-// EmbeddingLeaseUntilNotIn applies the NotIn predicate on the "embedding_lease_until" field.
-func EmbeddingLeaseUntilNotIn(vs ...int64) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldNotIn(FieldEmbeddingLeaseUntil, vs...))
-}
-
-// EmbeddingLeaseUntilGT applies the GT predicate on the "embedding_lease_until" field.
-func EmbeddingLeaseUntilGT(v int64) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldGT(FieldEmbeddingLeaseUntil, v))
-}
-
-// EmbeddingLeaseUntilGTE applies the GTE predicate on the "embedding_lease_until" field.
-func EmbeddingLeaseUntilGTE(v int64) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldGTE(FieldEmbeddingLeaseUntil, v))
-}
-
-// EmbeddingLeaseUntilLT applies the LT predicate on the "embedding_lease_until" field.
-func EmbeddingLeaseUntilLT(v int64) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldLT(FieldEmbeddingLeaseUntil, v))
-}
-
-// EmbeddingLeaseUntilLTE applies the LTE predicate on the "embedding_lease_until" field.
-func EmbeddingLeaseUntilLTE(v int64) predicate.KnowledgeDocument {
-	return predicate.KnowledgeDocument(sql.FieldLTE(FieldEmbeddingLeaseUntil, v))
 }
 
 // EmbeddingFailuresEQ applies the EQ predicate on the "embedding_failures" field.

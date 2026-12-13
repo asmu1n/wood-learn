@@ -9,6 +9,7 @@
 | 模块 | 阅读入口 |
 | --- | --- |
 | 基础设施与配置 | [基础设施](internal/infra/README.md) 说明 PostgreSQL、事务、Genkit、微信、Tavily、百炼、R2 和文档解析的接入方式 |
+| 数据库 | [表结构与字段说明](docs/database.md) 汇总 PostgreSQL 业务表、字段、索引与关联 |
 | 测验应用 | [测验模块](internal/app/quiz/README.md) 说明出题、作答、复盘、配图与额度 |
 | 知识库应用 | [知识库模块](internal/app/knowledge/README.md) 说明上传、解析、向量检索与删除 |
 | 用户应用 | [用户模块](internal/app/user/README.md) 说明登录、会话、鉴权与资料 |
@@ -19,7 +20,7 @@
 
 ## 启动答题服务
 
-准备一个安装了 pgvector 的 PostgreSQL 18 数据库。服务启动时启用 `vector` 扩展，并由 Ent 创建或更新所需的表。Genkit 在同一张物理表中写入和检索文档向量。数据库用户需要迁移和读写权限。使用托管服务时，可以先由管理员启用扩展。服务在监听前校验所有模块的配置与必填凭证，配置缺失或无效时退出。默认使用 Poppler 的 `pdftotext` 解析 PDF，请在启动前安装并加入 `PATH`。答题和学习记录接口需要微信登录。
+准备一个安装了 pgvector 的 PostgreSQL 18 数据库。服务启动时启用 `vector` 扩展，并由 Ent 创建或更新所需的表。Genkit 在同一张物理表中写入和检索文档向量。数据库用户需要迁移和读写权限。使用托管服务时，可以先由管理员启用扩展。服务在监听前校验所有模块的配置与必填凭证，配置缺失或无效时退出。答题和学习记录接口需要微信登录。
 
 本地可启动带 pgvector 的 PostgreSQL 容器。先在当前终端设置 `POSTGRES_PASSWORD`，再执行：
 
@@ -72,3 +73,7 @@ WOOD_TEST_POSTGRES_DSN='postgres://wood:your-password@127.0.0.1:5432/wood_learn_
 ```
 
 使用真实供应商时，从小程序取得一次性登录 `code`，用 `user.http` 换取令牌，再重放 `quiz.http` 核对题量和评分。模型生成的反馈文字可以变化。
+
+## 开发数据库重建
+
+开发阶段遇到旧表结构时，使用空的开发数据库。服务启动时启用 pgvector，并由 Ent 按当前 schema 建表。清空旧表里的记录仍会保留旧表结构。

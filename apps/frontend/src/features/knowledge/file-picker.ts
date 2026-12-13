@@ -7,7 +7,7 @@ interface PickedFile {
     release?: () => void;
 }
 
-const extensions = ['txt', 'md', 'docx', 'pdf'];
+const extensions = ['txt', 'md', 'docx'];
 
 function chooseBrowserFile(): Promise<PickedFile | undefined> {
     return new Promise((resolve) => {
@@ -49,7 +49,7 @@ export async function chooseDocument(): Promise<PickedFile | undefined> {
 export function validateDocument(file: PickedFile) {
     const extension = file.name.split('.').pop()?.toLowerCase();
     if (!extension || !file.name.includes('.') || !extensions.includes(extension)) {
-        throw new Error('请选择 TXT、Markdown、DOCX 或 PDF 文件');
+        throw new Error('请选择 TXT、Markdown 或 DOCX 文件');
     }
     if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
         throw new Error('文档大小必须大于 0 且不超过 10 MiB');

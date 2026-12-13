@@ -19,9 +19,9 @@
 | [embedding](embedding/) | `rag.timeout` 和 `rag.embedding.*`。默认百炼 `text-embedding-v4`、1024 维，单次索引任务和语义检索各有默认 60s 预算 | Embedding 密钥默认从 `DASHSCOPE_API_KEY` 读取密钥。[百炼 Embedding 客户端](embedding/dashscope.go) 负责向量化，向量由 [知识库 pgvector 适配](../app/knowledge/rag.go) 写入 PostgreSQL |
 | [imagegen](imagegen/) | `images.endpoint`、`api_key`、`model`、`size`、`timeout`、`download_hosts`。默认 `qwen-image-3.0`、1024×1024、配图预算 60s | 按出题请求生成配图。[DashScopeImageGenerator](imagegen/dashscope.go) 仅从配置允许的域名拉取模型返回的图片。应用层使用 `images.concurrency` 和 `images.daily_limit` 控制并发与每日额度，默认分别为 3 和 20 |
 | [objectstore](objectstore/) | `r2.bucket`、`r2.account_id` 或 `r2.endpoint`、`key_prefix`、`timeout`。凭证由 `APP_R2_ACCESS_KEY_ID` 和 `APP_R2_SECRET_ACCESS_KEY` 提供 | 私有 R2 客户端保存和读取测验配图。`key_prefix` 作用于新上传对象，读取使用数据库里保存的完整对象键 |
-| [document](document/) | `knowledge.pdf_command` 默认 `pdftotext`。`knowledge.parse_timeout` 默认 15s | PDF 解析需要本机可执行的 Poppler 工具。TXT、Markdown 和 DOCX 由 Go 进程解析，解析超时由 [文档 worker](../app/knowledge/worker.go) 控制 |
+| [document](document/) | `knowledge.parse_timeout` 默认 15s | Go 进程读取 TXT 和 Markdown 文本，并从 DOCX 中提取正文，解析超时由 [上传服务](../app/knowledge/service.go) 控制 |
 
-配置加载统一检查必填参数和凭证。校验通过后，启动入口装配全部客户端。旧配置需移除 `tavily.enabled` 和 `images.enabled`。百炼生图和 Embedding 默认共用 `DASHSCOPE_API_KEY`，凭证需要具备两项权限。供应商请求在业务执行时发出，临时调用失败沿用相应的任务降级行为。
+配置加载统一检查必填参数和凭证。校验通过后，启动入口装配全部客户端。旧配置需移除 `tavily.enabled`、`images.enabled` 和 `knowledge.pdf_command`。百炼生图和 Embedding 默认共用 `DASHSCOPE_API_KEY`，凭证需要具备两项权限。供应商请求在业务执行时发出，临时调用失败沿用相应的任务降级行为。
 
 如需从此前的 COS 配置切换，将本地配置里的 `images.cos_bucket_url` 换成 `r2` 配置。需要保留的对象应按原始对象键和 `Content-Type` 复制到目标 R2 桶。数据库中的对象键可继续用于读取。
 
@@ -46,7 +46,7 @@ Ent 创建物理表 `document_chunk_vectors`，Genkit 插件通过共享连接�
 
 | 锁定的记录 | 使用场景 | 持锁期间执行的操作 |
 | --- | --- | --- |
-| 用户行 | [上传文档](../app/knowledge/service.go) | 统计该用户的文档数，确认有名额后写入待解析文档 |
+| 用户行 | [上传文档](../app/knowledge/service.go) | 统计该用户的文档数，确认有名额后保存已切片的待索引文档 |
 | 用户行 | [预留配图额度](../app/quiz/image_quota.go) | 按任务查已有授权，汇总该用户 UTC 当日用量，再写入本次授权。重跑同一任务时复用已有授权 |
 | 文档行 | [基于文档创建测验](../app/quiz/service.go) | 锁定当前用户的目标文档，检查状态为 `ready`，再写入待处理任务 |
 | 文档行 | [删除文档](../app/knowledge/service.go) | 锁定同一篇文档，确认没有待处理或运行中的测验引用它，再删除 |

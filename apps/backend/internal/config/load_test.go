@@ -66,7 +66,7 @@ func TestLoadRejectsInvalidModuleSettings(t *testing.T) {
 	setTestCredentials(t)
 	for _, tc := range []struct{ old, new, want string }{
 		{"dimensions: 1024", "dimensions: 3", "rag.embedding"},
-		{"pdf_command: \"${WOOD_TEST_PDF_COMMAND}\"", "pdf_command: /missing/pdf-parser", "knowledge.pdf_command"},
+		{"parse_timeout: 15s", "parse_timeout: 0s", "knowledge.parse_timeout"},
 		{"concurrency: 3", "concurrency: 0", "images.concurrency"},
 		{"fixture-bucket", " ", "r2.bucket"},
 		{"endpoint: \"https://example.com\"", "endpoint: \"\"", "r2.account_id or r2.endpoint"},
@@ -237,7 +237,6 @@ llm:
 knowledge:
   max_documents_per_user: 10
   parse_timeout: 15s
-  pdf_command: "${WOOD_TEST_PDF_COMMAND}"
 `
 
 const storageTestConfig = `
@@ -283,11 +282,6 @@ images:
 
 func setTestCredentials(t *testing.T) {
 	t.Helper()
-	executable, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("WOOD_TEST_PDF_COMMAND", executable)
 	t.Setenv("WOOD_TEST_DATABASE_DSN", "postgres://fixture@localhost/learn")
 	t.Setenv("WOOD_TEST_MODEL_KEY", "fixture-model-key")
 	t.Setenv("WOOD_TEST_WECHAT_SECRET", "fixture-wechat-secret")

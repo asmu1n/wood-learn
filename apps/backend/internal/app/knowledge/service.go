@@ -20,6 +20,8 @@ import (
 )
 
 type Service struct {
+	parser           port.Parser
+	parseTimeout     time.Duration
 	repo             domain.Repository
 	tx               port.TxManager
 	userrepo         userdomain.Repository
@@ -34,10 +36,10 @@ const referenceLimit = 4
 
 func NewService(repo domain.Repository, tx port.TxManager, userrepo userdomain.Repository,
 	quizrepo quizdomain.Repository,
-	maxDocuments int, retriever *Retriever, timeout time.Duration, log *slog.Logger,
+	parser port.Parser, parseTimeout time.Duration, maxDocuments int, retriever *Retriever, timeout time.Duration, log *slog.Logger,
 ) *Service {
 	return &Service{
-		repo: repo, tx: tx, userrepo: userrepo, quizrepo: quizrepo, maxDocuments: maxDocuments,
+		parser: parser, parseTimeout: parseTimeout, repo: repo, tx: tx, userrepo: userrepo, quizrepo: quizrepo, maxDocuments: maxDocuments,
 		retriever: retriever, retrievalTimeout: timeout, log: log,
 	}
 }
@@ -46,20 +48,37 @@ func (s *Service) RetrievalTimeout() time.Duration {
 	return s.retrievalTimeout
 }
 
-// Upload 持有用户行锁检查文档数量并写入待解析任务，避免并发上传超出上限。
+// Upload 先解析切片，再在同一事务里检查用户额度并保存待索引文档。
 func (s *Service) Upload(ctx context.Context, ownerID, name string, data []byte) (*domain.Document, error) {
 	name = strings.TrimSpace(path.Base(strings.ReplaceAll(name, "\\", "/")))
 	kind := strings.TrimPrefix(strings.ToLower(path.Ext(name)), ".")
 	switch kind {
-	case "txt", "md", "pdf", "docx":
+	case "txt", "md", "docx":
 	default:
-		return nil, response.NewBizErrorWithDetail(response.ParamsError, "文档仅支持 TXT、Markdown、DOCX 和 PDF")
+		return nil, response.NewBizErrorWithDetail(response.ParamsError, "文档仅支持 TXT、Markdown 和 DOCX")
 	}
 	if len(name) > 255 || !utf8.ValidString(name) || strings.IndexFunc(name, unicode.IsControl) >= 0 {
 		return nil, response.NewBizErrorWithDetail(response.ParamsError, "文档文件名无效或超过 255 字节")
 	}
 	if len(data) == 0 || len(data) > domain.MaxBytes {
 		return nil, response.NewBizErrorWithDetail(response.ParamsError, "文档大小必须大于 0 且不超过 10 MiB")
+	}
+	parseCtx, cancel := context.WithTimeout(ctx, s.parseTimeout)
+	text, parseErr := s.parser.Text(parseCtx, kind, data)
+	chunks := split(text)
+	deadlineErr := parseCtx.Err()
+	cancel()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if deadlineErr != nil {
+		return nil, response.NewBizErrorWithDetail(response.ParamsError, "文档解析超时")
+	}
+	if parseErr != nil {
+		return nil, response.NewBizErrorWithDetail(response.ParamsError, parseErr.Error())
+	}
+	if len(chunks) == 0 || strings.ContainsRune(text, 0) {
+		return nil, response.NewBizErrorWithDetail(response.ParamsError, "文档为空或包含无效文本")
 	}
 	var doc *domain.Document
 	err := s.tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
@@ -73,7 +92,7 @@ func (s *Service) Upload(ctx context.Context, ownerID, name string, data []byte)
 		if count >= s.maxDocuments {
 			return domain.ErrDocumentLimit
 		}
-		doc, err = s.repo.CreateDocument(ctx, ownerID, name, kind, data)
+		doc, err = s.repo.CreateDocument(ctx, ownerID, name, kind, len(data), chunks)
 		return err
 	})
 	if errors.Is(err, domain.ErrDocumentLimit) {
@@ -214,4 +233,30 @@ func terms(text string) map[string]bool {
 	}
 	flush()
 	return result
+}
+
+func split(text string) []string {
+	const size, overlap = 800, 120
+	normalized := []rune(strings.Join(strings.Fields(text), " "))
+	var chunks []string
+	for start := 0; start < len(normalized); start += size - overlap {
+		end := min(start+size, len(normalized))
+		chunks = append(chunks, string(normalized[start:end]))
+		if end == len(normalized) {
+			break
+		}
+	}
+	return chunks
+}
+
+// RetryIndex 重新开放已耗尽重试次数的文档，仍使用上传时保存的切片。
+func (s *Service) RetryIndex(ctx context.Context, ownerID, id string) error {
+	updated, err := s.repo.RetryIndex(ctx, ownerID, id)
+	if err != nil || updated {
+		return err
+	}
+	if _, err := s.Document(ctx, ownerID, id); err != nil {
+		return err
+	}
+	return response.NewBizErrorWithDetail(response.Conflict, "文档当前无需手动重试")
 }

@@ -573,7 +573,6 @@ def verify_web(binary, dsn, model_config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
-    parser.add_argument("--pdf-command", default="pdftotext")
     args = parser.parse_args()
     dsn = os.environ.get("WOOD_TEST_POSTGRES_DSN")
     if not dsn:
@@ -605,7 +604,6 @@ wechat:
 knowledge:
   max_documents_per_user: 10
   parse_timeout: 15s
-  pdf_command: {json.dumps(args.pdf_command)}
 rag:
   timeout: 1s
   embedding:

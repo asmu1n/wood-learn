@@ -2,7 +2,6 @@ package repo
 
 import (
 	"context"
-	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
 
@@ -26,13 +25,13 @@ var documentMetadata = []string{
 	knowledgedocument.FieldID, knowledgedocument.FieldFileName, knowledgedocument.FieldFileType,
 	knowledgedocument.FieldSize, knowledgedocument.FieldStatus, knowledgedocument.FieldChunkCount,
 	knowledgedocument.FieldErrorMessage, knowledgedocument.FieldCreatedAt,
-	knowledgedocument.FieldEmbeddingStatus, knowledgedocument.FieldPublishedIndexRunID,
+	knowledgedocument.FieldEmbeddingFailures, knowledgedocument.FieldIndexRunID,
 }
 
-func (s *KnowledgeRepository) CreateDocument(ctx context.Context, ownerID, name, kind string, payload []byte) (*knowledge.Document, error) {
+func (s *KnowledgeRepository) CreateDocument(ctx context.Context, ownerID, name, kind string, size int, chunks []string) (*knowledge.Document, error) {
 	row, err := s.db.Cli(ctx).KnowledgeDocument.Create().SetOwnerID(ownerID).
 		SetFileName(name).SetFileType(knowledgedocument.FileType(kind)).
-		SetSize(len(payload)).SetPayload(payload).Save(ctx)
+		SetSize(size).SetChunks(chunks).SetChunkCount(len(chunks)).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +63,7 @@ func (s *KnowledgeRepository) LockReadyDocument(ctx context.Context, ownerID, id
 	}
 	row, err := client.KnowledgeDocument.Query().
 		Where(knowledgedocument.IDEQ(id), knowledgedocument.OwnerIDEQ(ownerID)).
-		Select(knowledgedocument.FieldStatus, knowledgedocument.FieldEmbeddingStatus, knowledgedocument.FieldPublishedIndexRunID).
+		Select(knowledgedocument.FieldStatus, knowledgedocument.FieldIndexRunID).
 		ForUpdate().Only(ctx)
 	if ent.IsNotFound(err) {
 		return knowledge.ErrDocumentMissing
@@ -72,7 +71,7 @@ func (s *KnowledgeRepository) LockReadyDocument(ctx context.Context, ownerID, id
 	if err != nil {
 		return err
 	}
-	if documentStatus(row) != knowledge.Ready {
+	if row.Status != knowledgedocument.StatusReady || row.IndexRunID == "" {
 		return knowledge.ErrDocumentNotReady
 	}
 	return nil
@@ -116,87 +115,25 @@ func (s *KnowledgeRepository) DeleteDocument(ctx context.Context, ownerID, id st
 	return err
 }
 
-func (s *KnowledgeRepository) ClaimDocument(ctx context.Context, duration time.Duration) (*knowledge.ParseJob, error) {
-	now := time.Now()
-	row, err := s.db.Cli(ctx).KnowledgeDocument.Query().Where(knowledgedocument.Or(
-		knowledgedocument.StatusEQ(knowledgedocument.StatusPending),
-		knowledgedocument.And(
-			knowledgedocument.StatusEQ(knowledgedocument.StatusProcessing),
-			knowledgedocument.ChunkCountEQ(0),
-			knowledgedocument.LeaseUntilLTE(now.UnixMilli()),
-		),
-	)).Select(
-		knowledgedocument.FieldID, knowledgedocument.FieldStatus, knowledgedocument.FieldLeaseUntil,
-	).Order(knowledgedocument.ByCreatedAt(), knowledgedocument.ByID()).First(ctx)
-	if ent.IsNotFound(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	lease := now.Add(duration).UnixMilli()
+// RetryIndex 仅重新开放当前用户已耗尽重试次数的任务。
+func (s *KnowledgeRepository) RetryIndex(ctx context.Context, ownerID, id string) (bool, error) {
 	count, err := s.db.Cli(ctx).KnowledgeDocument.Update().Where(
-		knowledgedocument.IDEQ(row.ID),
-		knowledgedocument.StatusEQ(row.Status),
-		knowledgedocument.LeaseUntilEQ(row.LeaseUntil),
-	).SetStatus(knowledgedocument.StatusProcessing).SetLeaseUntil(lease).Save(ctx)
-	if err != nil || count == 0 {
-		return nil, err
-	}
-
-	job, err := s.db.Cli(ctx).KnowledgeDocument.Query().Where(
-		knowledgedocument.IDEQ(row.ID),
-		knowledgedocument.StatusEQ(knowledgedocument.StatusProcessing),
-		knowledgedocument.LeaseUntilEQ(lease),
-	).Select(knowledgedocument.FieldID, knowledgedocument.FieldFileType, knowledgedocument.FieldPayload).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &knowledge.ParseJob{ID: job.ID, Kind: string(job.FileType), Lease: lease, Payload: job.Payload}, nil
-}
-
-// FinishDocument 保存切片并清除原件，文档在索引发布前继续处于处理中。
-func (s *KnowledgeRepository) FinishDocument(ctx context.Context, job knowledge.ParseJob, chunks []string, failure string) (bool, error) {
-	update := s.db.Cli(ctx).KnowledgeDocument.Update().Where(
-		knowledgedocument.IDEQ(job.ID),
-		knowledgedocument.StatusEQ(knowledgedocument.StatusProcessing),
-		knowledgedocument.LeaseUntilEQ(job.Lease),
-	).ClearPayload().SetLeaseUntil(0)
-	if failure != "" {
-		update.SetStatus(knowledgedocument.StatusFailed).SetErrorMessage(failure)
-	} else {
-		update.SetChunks(chunks).SetChunkCount(len(chunks))
-	}
-	count, err := update.Save(ctx)
-	return count != 0, err
+		knowledgedocument.IDEQ(id), knowledgedocument.OwnerIDEQ(ownerID),
+		knowledgedocument.StatusEQ(knowledgedocument.StatusPending),
+		knowledgedocument.EmbeddingFailuresGTE(knowledge.MaxIndexFailures),
+	).SetEmbeddingFailures(0).SetErrorMessage("").SetLeaseUntil(0).Save(ctx)
+	return count > 0, err
 }
 
 func documentFromRow(row *ent.KnowledgeDocument) knowledge.Document {
-	status := documentStatus(row)
-	failure := row.ErrorMessage
-	if status == knowledge.Failed && failure == "" && row.EmbeddingStatus == knowledgedocument.EmbeddingStatusFailed {
-		failure = embeddingFailure
-	}
-	return knowledge.Document{
+	doc := knowledge.Document{
 		ID: row.ID, FileName: row.FileName, FileType: string(row.FileType), Size: row.Size,
-		Status: status, Chunks: row.Chunks, ChunkCount: row.ChunkCount,
-		Error: failure, CreatedAt: row.CreatedAt.UTC(),
-		PublishedIndexRunID: row.PublishedIndexRunID, EmbeddingFingerprint: row.EmbeddingFingerprint, EmbeddingStatus: string(row.EmbeddingStatus),
+		Status: string(row.Status), Chunks: row.Chunks, ChunkCount: row.ChunkCount,
+		Error: row.ErrorMessage, CreatedAt: row.CreatedAt.UTC(), EmbeddingFingerprint: row.EmbeddingFingerprint,
+		RetryExhausted: row.EmbeddingFailures >= knowledge.MaxIndexFailures,
 	}
-}
-
-// 兼容旧版本在解析完成后就标记 ready 的文档。
-func documentStatus(row *ent.KnowledgeDocument) string {
 	if row.Status == knowledgedocument.StatusReady {
-		if row.EmbeddingStatus == knowledgedocument.EmbeddingStatusFailed {
-			return knowledge.Failed
-		}
-		if row.EmbeddingStatus != knowledgedocument.EmbeddingStatusReady || row.PublishedIndexRunID == "" {
-			return knowledge.Processing
-		}
+		doc.PublishedIndexRunID = row.IndexRunID
 	}
-	return string(row.Status)
+	return doc
 }

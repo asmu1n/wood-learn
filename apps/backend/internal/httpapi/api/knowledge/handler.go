@@ -90,3 +90,19 @@ func (h *Handler) delete(c *echo.Context) error {
 	}
 	return c.JSON(http.StatusOK, response.OK(nil))
 }
+
+func (h *Handler) retry(c *echo.Context) error {
+	actorID, err := middleware.GetLoginUserID(c)
+	if err != nil {
+		return err
+	}
+
+	var path documentPathParams
+	if err := binding.BindResourcePath(c, &path); err != nil {
+		return err
+	}
+	if err := h.service.RetryIndex(c.Request().Context(), actorID, strings.ToLower(path.DocumentID)); err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, response.OK(nil))
+}

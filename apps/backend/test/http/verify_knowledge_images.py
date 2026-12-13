@@ -191,28 +191,6 @@ def docx(message):
     return buffer.getvalue()
 
 
-def pdf():
-    content = b"BT /F1 12 Tf 20 70 Td (Visible PDF text for Wood Learn) Tj ET\n"
-    objects = [
-        b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 250 100] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
-        b"<< /Length " + str(len(content)).encode() + b" >>\nstream\n" + content + b"endstream",
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    ]
-    data = bytearray(b"%PDF-1.4\n")
-    offsets = []
-    for number, body in enumerate(objects, 1):
-        offsets.append(len(data))
-        data.extend(f"{number} 0 obj\n".encode() + body + b"\nendobj\n")
-    xref = len(data)
-    data.extend(f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode())
-    for offset in offsets:
-        data.extend(f"{offset:010d} 00000 n \n".encode())
-    data.extend(f"trailer\n<< /Size {len(objects)+1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode())
-    return bytes(data)
-
-
 def upload(client, filename, data, status=202, code=0, *, original_name=None, extra_parts=()):
     boundary = uuid4().hex
     parts = list(extra_parts)
@@ -243,6 +221,7 @@ def upload(client, filename, data, status=202, code=0, *, original_name=None, ex
             return
         path = result.headers["Location"]
         assert path.endswith(obj["data"]["documentId"]) and obj["data"]["status"] == "pending"
+        assert obj["data"]["chunkCount"] > 0 and not obj["data"]["retryExhausted"]
         assert "chunks" not in obj["data"] and "payload" not in obj["data"]
         print(f"POST /api/knowledge/documents {filename} -> 202")
         return path
@@ -254,7 +233,7 @@ def wait_document(client, path, status):
         body, _, _ = client.request(path, 200, show=False)
         doc = body["data"]
         assert "chunks" not in doc and "payload" not in doc
-        if doc["status"] in {"ready", "failed"}:
+        if doc["status"] == "ready" or doc["retryExhausted"]:
             assert doc["status"] == status, doc
             print(f"GET document {doc['fileName']} -> 200 {doc['status']} ({doc['chunkCount']} chunks)")
             return doc
@@ -329,7 +308,7 @@ def verify(binary, dsn, config):
         try:
             assert Fixtures.private_document_embedded.wait(5), "upload did not start embedding before the first quiz"
             processing = owner.request(doc_path, 200)[0]["data"]
-            assert processing["status"] == "processing" and processing["chunkCount"] > 4, processing
+            assert processing["status"] == "pending" and not processing["retryExhausted"] and processing["chunkCount"] > 4, processing
             owner.request("/api/quizzes/tasks", 409, payload={
                 "topic": "qa-kb-indexing", "questionCount": 3, "documentId": processing["documentId"],
             }, code=40900)
@@ -350,14 +329,13 @@ def verify(binary, dsn, config):
 
         plain_path = upload(owner, "temporary-upload", b"plain text", original_name="微信会话.txt")
         assert wait_document(owner, plain_path, "ready")["fileName"] == "微信会话.txt"
-        data = [("fixture.docx", docx("private DOCX text")), ("fixture.pdf", pdf())]
-        for name, contents in data:
-            assert wait_document(owner, upload(owner, name, contents), "ready")["chunkCount"] == 1
-        invalid = wait_document(owner, upload(owner, "invalid.txt", b"\xff"), "failed")
-        assert invalid["error"] and invalid["chunkCount"] == 0
-        owner.request("/api/quizzes/tasks", 409, payload={
-            "topic": "qa-kb-failed", "questionCount": 3, "documentId": invalid["documentId"],
-        }, code=40900)
+        word_path = upload(owner, "fixture.docx", docx("private DOCX text"))
+        assert wait_document(owner, word_path, "ready")["chunkCount"] == 1
+        upload(owner, "fixture.PDF", b"%PDF-1.4\n", 400, 40000)
+        upload(owner, "temporary-upload", b"%PDF-1.4\n", 400, 40000, original_name="fixture.pdf")
+        upload(owner, "invalid.txt", b"\xff", 400, 40000)
+        upload(owner, "empty.md", b"  ", 400, 40000)
+        upload(owner, "broken.docx", b"broken", 400, 40000)
         upload(owner, "format.exe", b"irrelevant", 400, 40000)
         for name in ("", "中" * 86):
             upload(owner, "valid.txt", b"plain text", 400, 40000, original_name=name)
@@ -372,7 +350,7 @@ def verify(binary, dsn, config):
         other.request(single_path, 200, method="DELETE")
         upload(owner, "large.txt", b"x" * (10 * 1024 * 1024 + 1), 413, 40000)
         items = owner.request("/api/knowledge/documents?page=1&pageSize=10", 200)[0]["data"]["items"]
-        assert len(items) == 5 and all("payload" not in item and "chunks" not in item for item in items)
+        assert len(items) == 3 and all("payload" not in item and "chunks" not in item for item in items)
 
         start_calls = len(Fixtures.requests)
         quiz_path = create_quiz(owner, "qa-kb-doc semantic-signal", documentId=doc["documentId"], generateImages=True)
@@ -461,7 +439,6 @@ def verify_concurrent_quota(binary, dsn, config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
-    parser.add_argument("--pdf-command", default="pdftotext")
     args = parser.parse_args()
     dsn = os.environ.get("WOOD_TEST_POSTGRES_DSN")
     if not dsn:
@@ -493,7 +470,6 @@ wechat:
 knowledge:
   max_documents_per_user: 10
   parse_timeout: 8s
-  pdf_command: {json.dumps(args.pdf_command)}
 rag:
   timeout: 8s
   embedding:

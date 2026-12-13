@@ -15,6 +15,7 @@ func Routes(service *knowledgeapp.Service, require echo.MiddlewareFunc) func(*ec
 		documents.POST("", h.upload, middleware.BodyLimit(domain.MaxBytes+64*1024))
 		documents.GET("", h.list)
 		documents.GET("/:documentId", h.status)
+		documents.POST("/:documentId/retry", h.retry)
 		documents.DELETE("/:documentId", h.delete)
 	}
 }

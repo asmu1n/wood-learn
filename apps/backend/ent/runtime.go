@@ -83,49 +83,37 @@ func init() {
 	// knowledgedocument.SizeValidator is a validator for the "size" field. It is called by the builders before save.
 	knowledgedocument.SizeValidator = knowledgedocumentDescSize.Validators[0].(func(int) error)
 	// knowledgedocumentDescChunkCount is the schema descriptor for chunk_count field.
-	knowledgedocumentDescChunkCount := knowledgedocumentFields[8].Descriptor()
-	// knowledgedocument.DefaultChunkCount holds the default value on creation for the chunk_count field.
-	knowledgedocument.DefaultChunkCount = knowledgedocumentDescChunkCount.Default.(int)
+	knowledgedocumentDescChunkCount := knowledgedocumentFields[7].Descriptor()
 	// knowledgedocument.ChunkCountValidator is a validator for the "chunk_count" field. It is called by the builders before save.
 	knowledgedocument.ChunkCountValidator = knowledgedocumentDescChunkCount.Validators[0].(func(int) error)
 	// knowledgedocumentDescLeaseUntil is the schema descriptor for lease_until field.
-	knowledgedocumentDescLeaseUntil := knowledgedocumentFields[9].Descriptor()
+	knowledgedocumentDescLeaseUntil := knowledgedocumentFields[8].Descriptor()
 	// knowledgedocument.DefaultLeaseUntil holds the default value on creation for the lease_until field.
 	knowledgedocument.DefaultLeaseUntil = knowledgedocumentDescLeaseUntil.Default.(int64)
 	// knowledgedocumentDescErrorMessage is the schema descriptor for error_message field.
-	knowledgedocumentDescErrorMessage := knowledgedocumentFields[10].Descriptor()
+	knowledgedocumentDescErrorMessage := knowledgedocumentFields[9].Descriptor()
 	// knowledgedocument.DefaultErrorMessage holds the default value on creation for the error_message field.
 	knowledgedocument.DefaultErrorMessage = knowledgedocumentDescErrorMessage.Default.(string)
-	// knowledgedocumentDescPublishedIndexRunID is the schema descriptor for published_index_run_id field.
-	knowledgedocumentDescPublishedIndexRunID := knowledgedocumentFields[11].Descriptor()
-	// knowledgedocument.DefaultPublishedIndexRunID holds the default value on creation for the published_index_run_id field.
-	knowledgedocument.DefaultPublishedIndexRunID = knowledgedocumentDescPublishedIndexRunID.Default.(string)
-	// knowledgedocument.PublishedIndexRunIDValidator is a validator for the "published_index_run_id" field. It is called by the builders before save.
-	knowledgedocument.PublishedIndexRunIDValidator = knowledgedocumentDescPublishedIndexRunID.Validators[0].(func(string) error)
-	// knowledgedocumentDescEmbeddingRunID is the schema descriptor for embedding_run_id field.
-	knowledgedocumentDescEmbeddingRunID := knowledgedocumentFields[12].Descriptor()
-	// knowledgedocument.DefaultEmbeddingRunID holds the default value on creation for the embedding_run_id field.
-	knowledgedocument.DefaultEmbeddingRunID = knowledgedocumentDescEmbeddingRunID.Default.(string)
-	// knowledgedocument.EmbeddingRunIDValidator is a validator for the "embedding_run_id" field. It is called by the builders before save.
-	knowledgedocument.EmbeddingRunIDValidator = knowledgedocumentDescEmbeddingRunID.Validators[0].(func(string) error)
+	// knowledgedocumentDescIndexRunID is the schema descriptor for index_run_id field.
+	knowledgedocumentDescIndexRunID := knowledgedocumentFields[10].Descriptor()
+	// knowledgedocument.DefaultIndexRunID holds the default value on creation for the index_run_id field.
+	knowledgedocument.DefaultIndexRunID = knowledgedocumentDescIndexRunID.Default.(string)
+	// knowledgedocument.IndexRunIDValidator is a validator for the "index_run_id" field. It is called by the builders before save.
+	knowledgedocument.IndexRunIDValidator = knowledgedocumentDescIndexRunID.Validators[0].(func(string) error)
 	// knowledgedocumentDescEmbeddingFingerprint is the schema descriptor for embedding_fingerprint field.
-	knowledgedocumentDescEmbeddingFingerprint := knowledgedocumentFields[13].Descriptor()
+	knowledgedocumentDescEmbeddingFingerprint := knowledgedocumentFields[11].Descriptor()
 	// knowledgedocument.DefaultEmbeddingFingerprint holds the default value on creation for the embedding_fingerprint field.
 	knowledgedocument.DefaultEmbeddingFingerprint = knowledgedocumentDescEmbeddingFingerprint.Default.(string)
 	// knowledgedocument.EmbeddingFingerprintValidator is a validator for the "embedding_fingerprint" field. It is called by the builders before save.
 	knowledgedocument.EmbeddingFingerprintValidator = knowledgedocumentDescEmbeddingFingerprint.Validators[0].(func(string) error)
-	// knowledgedocumentDescEmbeddingLeaseUntil is the schema descriptor for embedding_lease_until field.
-	knowledgedocumentDescEmbeddingLeaseUntil := knowledgedocumentFields[15].Descriptor()
-	// knowledgedocument.DefaultEmbeddingLeaseUntil holds the default value on creation for the embedding_lease_until field.
-	knowledgedocument.DefaultEmbeddingLeaseUntil = knowledgedocumentDescEmbeddingLeaseUntil.Default.(int64)
 	// knowledgedocumentDescEmbeddingFailures is the schema descriptor for embedding_failures field.
-	knowledgedocumentDescEmbeddingFailures := knowledgedocumentFields[16].Descriptor()
+	knowledgedocumentDescEmbeddingFailures := knowledgedocumentFields[12].Descriptor()
 	// knowledgedocument.DefaultEmbeddingFailures holds the default value on creation for the embedding_failures field.
 	knowledgedocument.DefaultEmbeddingFailures = knowledgedocumentDescEmbeddingFailures.Default.(int)
 	// knowledgedocument.EmbeddingFailuresValidator is a validator for the "embedding_failures" field. It is called by the builders before save.
 	knowledgedocument.EmbeddingFailuresValidator = knowledgedocumentDescEmbeddingFailures.Validators[0].(func(int) error)
 	// knowledgedocumentDescCreatedAt is the schema descriptor for created_at field.
-	knowledgedocumentDescCreatedAt := knowledgedocumentFields[17].Descriptor()
+	knowledgedocumentDescCreatedAt := knowledgedocumentFields[13].Descriptor()
 	// knowledgedocument.DefaultCreatedAt holds the default value on creation for the created_at field.
 	knowledgedocument.DefaultCreatedAt = knowledgedocumentDescCreatedAt.Default.(func() time.Time)
 	// knowledgedocumentDescID is the schema descriptor for id field.

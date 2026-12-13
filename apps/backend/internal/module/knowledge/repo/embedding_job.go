@@ -17,32 +17,25 @@ const embeddingFailure = "文档向量化失败"
 
 // ClaimEmbedding 领取指定文档的索引租约。documentID 为空时领取最早可执行的索引任务。
 func (s *KnowledgeRepository) ClaimEmbedding(ctx context.Context, documentID, fingerprint string, duration time.Duration) (*knowledge.EmbeddingJob, error) {
-	now := time.Now()
 	client := s.db.Cli(ctx)
+	now := time.Now()
 	query := client.KnowledgeDocument.Query().Where(
-		knowledgedocument.ChunkCountGT(0),
+		knowledgedocument.LeaseUntilLTE(now.UnixMilli()),
 		knowledgedocument.Or(
-			knowledgedocument.And(knowledgedocument.EmbeddingStatusEQ(knowledgedocument.EmbeddingStatusReady), knowledgedocument.PublishedIndexRunIDEQ("")),
-			// 正在处理的旧模型任务需先等租约释放或过期。
 			knowledgedocument.And(
-				knowledgedocument.EmbeddingFingerprintNEQ(fingerprint),
-				knowledgedocument.Or(
-					knowledgedocument.EmbeddingStatusNEQ(knowledgedocument.EmbeddingStatusProcessing),
-					knowledgedocument.EmbeddingLeaseUntilLTE(now.UnixMilli()),
-				),
+				knowledgedocument.StatusEQ(knowledgedocument.StatusPending),
+				knowledgedocument.EmbeddingFailuresLT(knowledge.MaxIndexFailures),
 			),
-			knowledgedocument.And(
-				knowledgedocument.EmbeddingStatusIn(knowledgedocument.EmbeddingStatusPending, knowledgedocument.EmbeddingStatusProcessing),
-				knowledgedocument.EmbeddingLeaseUntilLTE(now.UnixMilli()),
-			),
+			// 更换模型后，同一份切片可重新建立索引。
+			knowledgedocument.EmbeddingFingerprintNEQ(fingerprint),
 		),
 	)
 	if documentID != "" {
 		query.Where(knowledgedocument.IDEQ(documentID))
 	}
 	row, err := query.Select(knowledgedocument.FieldID, knowledgedocument.FieldOwnerID, knowledgedocument.FieldStatus, knowledgedocument.FieldChunks,
-		knowledgedocument.FieldEmbeddingFingerprint, knowledgedocument.FieldEmbeddingStatus,
-		knowledgedocument.FieldEmbeddingRunID, knowledgedocument.FieldEmbeddingLeaseUntil, knowledgedocument.FieldEmbeddingFailures).
+		knowledgedocument.FieldEmbeddingFingerprint,
+		knowledgedocument.FieldIndexRunID, knowledgedocument.FieldLeaseUntil, knowledgedocument.FieldEmbeddingFailures).
 		Order(knowledgedocument.ByCreatedAt(), knowledgedocument.ByID()).First(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil
@@ -61,12 +54,12 @@ func (s *KnowledgeRepository) ClaimEmbedding(ctx context.Context, documentID, fi
 		knowledgedocument.IDEQ(row.ID),
 		knowledgedocument.StatusEQ(row.Status),
 		knowledgedocument.EmbeddingFingerprintEQ(row.EmbeddingFingerprint),
-		knowledgedocument.EmbeddingRunIDEQ(row.EmbeddingRunID),
-		knowledgedocument.EmbeddingStatusEQ(row.EmbeddingStatus),
-		knowledgedocument.EmbeddingLeaseUntilEQ(row.EmbeddingLeaseUntil),
-	).SetStatus(knowledgedocument.StatusProcessing).SetErrorMessage("").
-		SetEmbeddingRunID(runID).SetEmbeddingFingerprint(fingerprint).SetEmbeddingStatus(knowledgedocument.EmbeddingStatusProcessing).
-		SetEmbeddingLeaseUntil(lease).SetEmbeddingFailures(failures).Save(ctx)
+		knowledgedocument.IndexRunIDEQ(row.IndexRunID),
+		knowledgedocument.EmbeddingFailuresEQ(row.EmbeddingFailures),
+		knowledgedocument.LeaseUntilEQ(row.LeaseUntil),
+	).SetStatus(knowledgedocument.StatusPending).SetErrorMessage("").
+		SetIndexRunID(runID).SetEmbeddingFingerprint(fingerprint).
+		SetLeaseUntil(lease).SetEmbeddingFailures(failures).Save(ctx)
 	if err != nil || count == 0 {
 		return nil, err
 	}
@@ -83,20 +76,19 @@ func (s *KnowledgeRepository) FinishEmbedding(ctx context.Context, job knowledge
 	}
 	update := s.db.Cli(ctx).KnowledgeDocument.Update().Where(
 		knowledgedocument.IDEQ(job.DocumentID),
-		knowledgedocument.EmbeddingRunIDEQ(job.RunID),
+		knowledgedocument.IndexRunIDEQ(job.RunID),
 		knowledgedocument.OwnerIDEQ(job.OwnerID),
-		knowledgedocument.StatusEQ(knowledgedocument.StatusProcessing),
+		knowledgedocument.StatusEQ(knowledgedocument.StatusPending),
 		knowledgedocument.EmbeddingFingerprintEQ(job.Fingerprint),
-		knowledgedocument.EmbeddingStatusEQ(knowledgedocument.EmbeddingStatusProcessing),
-		knowledgedocument.EmbeddingLeaseUntilEQ(job.Lease),
-		knowledgedocument.EmbeddingLeaseUntilGT(time.Now().UnixMilli()),
-	).SetEmbeddingStatus(knowledgedocument.EmbeddingStatus(status)).
-		SetEmbeddingLeaseUntil(availableAt).SetEmbeddingFailures(failures)
+		knowledgedocument.LeaseUntilEQ(job.Lease),
+		knowledgedocument.LeaseUntilGT(time.Now().UnixMilli()),
+	).
+		SetLeaseUntil(availableAt).SetEmbeddingFailures(failures)
 	switch status {
 	case knowledge.Ready:
-		update.SetPublishedIndexRunID(job.RunID).SetStatus(knowledgedocument.StatusReady)
-	case knowledge.Failed:
-		update.SetStatus(knowledgedocument.StatusFailed).SetErrorMessage(embeddingFailure)
+		update.SetErrorMessage("").SetStatus(knowledgedocument.StatusReady)
+	case knowledge.Pending:
+		update.SetErrorMessage(embeddingFailure)
 	}
 	count, err := update.Save(ctx)
 	return count != 0, err

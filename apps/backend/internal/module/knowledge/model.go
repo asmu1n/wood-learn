@@ -3,11 +3,11 @@ package knowledge
 import "time"
 
 const (
-	Pending    = "pending"
-	Processing = "processing"
-	Ready      = "ready"
-	Failed     = "failed"
-	MaxBytes   = 10 * 1024 * 1024
+	Pending          = "pending"
+	MaxIndexFailures = 3
+	Ready            = "ready"
+
+	MaxBytes = 10 * 1024 * 1024
 )
 
 type Document struct {
@@ -19,17 +19,10 @@ type Document struct {
 	Chunks               []string  `json:"-"`
 	PublishedIndexRunID  string    `json:"-"`
 	EmbeddingFingerprint string    `json:"-"`
-	EmbeddingStatus      string    `json:"-"`
+	RetryExhausted       bool      `json:"retryExhausted"`
 	ChunkCount           int       `json:"chunkCount"`
 	Error                string    `json:"error,omitempty"`
 	CreatedAt            time.Time `json:"createdAt"`
-}
-
-type ParseJob struct {
-	ID      string
-	Kind    string
-	Lease   int64
-	Payload []byte
 }
 
 type EmbeddingJob struct {

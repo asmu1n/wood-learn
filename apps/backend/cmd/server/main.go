@@ -112,9 +112,8 @@ func run(ctx context.Context, configPath string) error {
 		return err
 	}
 	cancel()
-	knowledge := knowledgeapp.NewService(knowledgeRepo, tx, userRepo, quizRepo, cfg.Knowledge.MaxDocuments, retriever, cfg.RAG.Timeout, knowledgeLog)
-	parser := document.Parser{PDFCommand: cfg.Knowledge.PDFCommand}
-	documentWorker := knowledgeapp.NewWorker(knowledgeRepo, parser, indexer, cfg.Knowledge.Timeout, cfg.RAG.Timeout, knowledgeLog)
+	knowledge := knowledgeapp.NewService(knowledgeRepo, tx, userRepo, quizRepo, document.Parser{}, cfg.Knowledge.Timeout, cfg.Knowledge.MaxDocuments, retriever, cfg.RAG.Timeout, knowledgeLog)
+	documentWorker := knowledgeapp.NewWorkerPool(knowledgeRepo, indexer, cfg.RAG.Timeout, knowledgeLog)
 
 	storage := objectstore.NewR2(cfg.R2)
 	quota := quizapp.NewImageQuota(quizRepo, tx, userRepo)

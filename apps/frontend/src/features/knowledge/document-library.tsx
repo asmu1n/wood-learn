@@ -6,7 +6,7 @@ import { usePolling } from '@/hooks/use-polling';
 
 import { cn } from '@/lib/cn';
 
-import { deleteDocument, listDocuments, uploadDocument, type Document } from './api';
+import { deleteDocument, listDocuments, retryDocumentIndex, uploadDocument, type Document } from './api';
 import { chooseDocument, validateDocument } from './file-picker';
 
 export interface SelectedDocument {
@@ -16,17 +16,13 @@ export interface SelectedDocument {
 }
 
 const label: Record<Document['status'], string> = {
-    pending: '待处理',
-    processing: '解析中',
-    ready: '可用于出题',
-    failed: '处理失败'
+    pending: '等待索引就绪',
+    ready: '可用于出题'
 };
 
 const statusTone: Record<Document['status'], string> = {
     pending: 'bg-accent-soft text-accent-ink',
-    processing: 'bg-accent-soft text-accent-ink',
-    ready: 'bg-success-soft text-success',
-    failed: 'bg-danger-soft text-danger'
+    ready: 'bg-success-soft text-success'
 };
 
 export function DocumentLibrary({ onChoose }: { onChoose?: (document: SelectedDocument) => void }) {
@@ -45,7 +41,7 @@ function DocumentPage({
 }) {
     const load = useCallback(async () => {
         const result = await listDocuments(page);
-        const pending = result.items.some(({ status }) => status === 'pending' || status === 'processing');
+        const pending = result.items.some(({ status, retryExhausted }) => status === 'pending' && !retryExhausted);
         return { ...result, status: pending ? 'running' : 'completed' };
     }, [page]);
     const { value, error, retry } = usePolling(load);
@@ -120,7 +116,7 @@ function DocumentPage({
                             ＋
                         </Text>
                         <Text className="mt-2 text-base font-extrabold">{busy ? '正在处理' : '上传文档'}</Text>
-                        <Text className="mt-1 text-xs text-muted">TXT、Markdown、DOCX 或带文本层的 PDF · 最大 10 MiB</Text>
+                        <Text className="mt-1 text-xs text-muted">TXT、Markdown、DOCX · 最大 10 MiB</Text>
                     </Button>
                     <Text className="mt-5 mb-3 block text-lg font-extrabold">我的文档</Text>
                 </>
@@ -135,13 +131,31 @@ function DocumentPage({
                             <View className="min-w-0 flex-1">
                                 <Text className="block font-bold break-all">{doc.fileName}</Text>
                                 <View className="mt-2 flex flex-wrap items-center gap-2">
-                                    <Text className={cn('rounded-full px-2 py-1 text-xs font-bold', statusTone[doc.status])}>
-                                        {doc.status === 'processing' && doc.chunkCount > 0 ? '建立索引中' : label[doc.status]}
+                                    <Text
+                                        className={cn(
+                                            'rounded-full px-2 py-1 text-xs font-bold',
+                                            doc.retryExhausted ? 'bg-danger-soft text-danger' : statusTone[doc.status]
+                                        )}
+                                    >
+                                        {doc.retryExhausted ? '索引失败' : label[doc.status]}
                                     </Text>
-                                    {doc.status === 'ready' ? <Text className="text-xs text-muted">{doc.chunkCount} 个片段</Text> : null}
+                                    <Text className="text-xs text-muted">{doc.chunkCount} 个片段</Text>
                                 </View>
                                 {doc.error ? <Text className="mt-1 block text-sm text-danger">{doc.error}</Text> : null}
                             </View>
+                            {doc.retryExhausted && (
+                                <Button
+                                    disabled={busy || undefined}
+                                    onClick={() =>
+                                        void run(async () => {
+                                            await retryDocumentIndex(doc.documentId, value.userId);
+                                            retry();
+                                        })
+                                    }
+                                >
+                                    重试索引
+                                </Button>
+                            )}
                             {onChoose ? (
                                 <Button
                                     className="m-0 flex min-h-8 w-fit max-w-full shrink-0 items-center justify-center gap-2 rounded-full border border-solid border-line bg-accent-soft px-3 py-1 text-center text-xs leading-tight font-extrabold text-accent-ink [&[disabled]]:text-muted! [&[disabled]]:opacity-55"

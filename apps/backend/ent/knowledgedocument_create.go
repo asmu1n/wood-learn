@@ -64,12 +64,6 @@ func (_c *KnowledgeDocumentCreate) SetNillableStatus(v *knowledgedocument.Status
 	return _c
 }
 
-// SetPayload sets the "payload" field.
-func (_c *KnowledgeDocumentCreate) SetPayload(v []byte) *KnowledgeDocumentCreate {
-	_c.mutation.SetPayload(v)
-	return _c
-}
-
 // SetChunks sets the "chunks" field.
 func (_c *KnowledgeDocumentCreate) SetChunks(v []string) *KnowledgeDocumentCreate {
 	_c.mutation.SetChunks(v)
@@ -79,14 +73,6 @@ func (_c *KnowledgeDocumentCreate) SetChunks(v []string) *KnowledgeDocumentCreat
 // SetChunkCount sets the "chunk_count" field.
 func (_c *KnowledgeDocumentCreate) SetChunkCount(v int) *KnowledgeDocumentCreate {
 	_c.mutation.SetChunkCount(v)
-	return _c
-}
-
-// SetNillableChunkCount sets the "chunk_count" field if the given value is not nil.
-func (_c *KnowledgeDocumentCreate) SetNillableChunkCount(v *int) *KnowledgeDocumentCreate {
-	if v != nil {
-		_c.SetChunkCount(*v)
-	}
 	return _c
 }
 
@@ -118,30 +104,16 @@ func (_c *KnowledgeDocumentCreate) SetNillableErrorMessage(v *string) *Knowledge
 	return _c
 }
 
-// SetPublishedIndexRunID sets the "published_index_run_id" field.
-func (_c *KnowledgeDocumentCreate) SetPublishedIndexRunID(v string) *KnowledgeDocumentCreate {
-	_c.mutation.SetPublishedIndexRunID(v)
+// SetIndexRunID sets the "index_run_id" field.
+func (_c *KnowledgeDocumentCreate) SetIndexRunID(v string) *KnowledgeDocumentCreate {
+	_c.mutation.SetIndexRunID(v)
 	return _c
 }
 
-// SetNillablePublishedIndexRunID sets the "published_index_run_id" field if the given value is not nil.
-func (_c *KnowledgeDocumentCreate) SetNillablePublishedIndexRunID(v *string) *KnowledgeDocumentCreate {
+// SetNillableIndexRunID sets the "index_run_id" field if the given value is not nil.
+func (_c *KnowledgeDocumentCreate) SetNillableIndexRunID(v *string) *KnowledgeDocumentCreate {
 	if v != nil {
-		_c.SetPublishedIndexRunID(*v)
-	}
-	return _c
-}
-
-// SetEmbeddingRunID sets the "embedding_run_id" field.
-func (_c *KnowledgeDocumentCreate) SetEmbeddingRunID(v string) *KnowledgeDocumentCreate {
-	_c.mutation.SetEmbeddingRunID(v)
-	return _c
-}
-
-// SetNillableEmbeddingRunID sets the "embedding_run_id" field if the given value is not nil.
-func (_c *KnowledgeDocumentCreate) SetNillableEmbeddingRunID(v *string) *KnowledgeDocumentCreate {
-	if v != nil {
-		_c.SetEmbeddingRunID(*v)
+		_c.SetIndexRunID(*v)
 	}
 	return _c
 }
@@ -156,34 +128,6 @@ func (_c *KnowledgeDocumentCreate) SetEmbeddingFingerprint(v string) *KnowledgeD
 func (_c *KnowledgeDocumentCreate) SetNillableEmbeddingFingerprint(v *string) *KnowledgeDocumentCreate {
 	if v != nil {
 		_c.SetEmbeddingFingerprint(*v)
-	}
-	return _c
-}
-
-// SetEmbeddingStatus sets the "embedding_status" field.
-func (_c *KnowledgeDocumentCreate) SetEmbeddingStatus(v knowledgedocument.EmbeddingStatus) *KnowledgeDocumentCreate {
-	_c.mutation.SetEmbeddingStatus(v)
-	return _c
-}
-
-// SetNillableEmbeddingStatus sets the "embedding_status" field if the given value is not nil.
-func (_c *KnowledgeDocumentCreate) SetNillableEmbeddingStatus(v *knowledgedocument.EmbeddingStatus) *KnowledgeDocumentCreate {
-	if v != nil {
-		_c.SetEmbeddingStatus(*v)
-	}
-	return _c
-}
-
-// SetEmbeddingLeaseUntil sets the "embedding_lease_until" field.
-func (_c *KnowledgeDocumentCreate) SetEmbeddingLeaseUntil(v int64) *KnowledgeDocumentCreate {
-	_c.mutation.SetEmbeddingLeaseUntil(v)
-	return _c
-}
-
-// SetNillableEmbeddingLeaseUntil sets the "embedding_lease_until" field if the given value is not nil.
-func (_c *KnowledgeDocumentCreate) SetNillableEmbeddingLeaseUntil(v *int64) *KnowledgeDocumentCreate {
-	if v != nil {
-		_c.SetEmbeddingLeaseUntil(*v)
 	}
 	return _c
 }
@@ -289,10 +233,6 @@ func (_c *KnowledgeDocumentCreate) defaults() {
 		v := knowledgedocument.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
-	if _, ok := _c.mutation.ChunkCount(); !ok {
-		v := knowledgedocument.DefaultChunkCount
-		_c.mutation.SetChunkCount(v)
-	}
 	if _, ok := _c.mutation.LeaseUntil(); !ok {
 		v := knowledgedocument.DefaultLeaseUntil
 		_c.mutation.SetLeaseUntil(v)
@@ -301,25 +241,13 @@ func (_c *KnowledgeDocumentCreate) defaults() {
 		v := knowledgedocument.DefaultErrorMessage
 		_c.mutation.SetErrorMessage(v)
 	}
-	if _, ok := _c.mutation.PublishedIndexRunID(); !ok {
-		v := knowledgedocument.DefaultPublishedIndexRunID
-		_c.mutation.SetPublishedIndexRunID(v)
-	}
-	if _, ok := _c.mutation.EmbeddingRunID(); !ok {
-		v := knowledgedocument.DefaultEmbeddingRunID
-		_c.mutation.SetEmbeddingRunID(v)
+	if _, ok := _c.mutation.IndexRunID(); !ok {
+		v := knowledgedocument.DefaultIndexRunID
+		_c.mutation.SetIndexRunID(v)
 	}
 	if _, ok := _c.mutation.EmbeddingFingerprint(); !ok {
 		v := knowledgedocument.DefaultEmbeddingFingerprint
 		_c.mutation.SetEmbeddingFingerprint(v)
-	}
-	if _, ok := _c.mutation.EmbeddingStatus(); !ok {
-		v := knowledgedocument.DefaultEmbeddingStatus
-		_c.mutation.SetEmbeddingStatus(v)
-	}
-	if _, ok := _c.mutation.EmbeddingLeaseUntil(); !ok {
-		v := knowledgedocument.DefaultEmbeddingLeaseUntil
-		_c.mutation.SetEmbeddingLeaseUntil(v)
 	}
 	if _, ok := _c.mutation.EmbeddingFailures(); !ok {
 		v := knowledgedocument.DefaultEmbeddingFailures
@@ -377,6 +305,9 @@ func (_c *KnowledgeDocumentCreate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.status": %w`, err)}
 		}
 	}
+	if _, ok := _c.mutation.Chunks(); !ok {
+		return &ValidationError{Name: "chunks", err: errors.New(`ent: missing required field "KnowledgeDocument.chunks"`)}
+	}
 	if _, ok := _c.mutation.ChunkCount(); !ok {
 		return &ValidationError{Name: "chunk_count", err: errors.New(`ent: missing required field "KnowledgeDocument.chunk_count"`)}
 	}
@@ -391,20 +322,12 @@ func (_c *KnowledgeDocumentCreate) check() error {
 	if _, ok := _c.mutation.ErrorMessage(); !ok {
 		return &ValidationError{Name: "error_message", err: errors.New(`ent: missing required field "KnowledgeDocument.error_message"`)}
 	}
-	if _, ok := _c.mutation.PublishedIndexRunID(); !ok {
-		return &ValidationError{Name: "published_index_run_id", err: errors.New(`ent: missing required field "KnowledgeDocument.published_index_run_id"`)}
+	if _, ok := _c.mutation.IndexRunID(); !ok {
+		return &ValidationError{Name: "index_run_id", err: errors.New(`ent: missing required field "KnowledgeDocument.index_run_id"`)}
 	}
-	if v, ok := _c.mutation.PublishedIndexRunID(); ok {
-		if err := knowledgedocument.PublishedIndexRunIDValidator(v); err != nil {
-			return &ValidationError{Name: "published_index_run_id", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.published_index_run_id": %w`, err)}
-		}
-	}
-	if _, ok := _c.mutation.EmbeddingRunID(); !ok {
-		return &ValidationError{Name: "embedding_run_id", err: errors.New(`ent: missing required field "KnowledgeDocument.embedding_run_id"`)}
-	}
-	if v, ok := _c.mutation.EmbeddingRunID(); ok {
-		if err := knowledgedocument.EmbeddingRunIDValidator(v); err != nil {
-			return &ValidationError{Name: "embedding_run_id", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_run_id": %w`, err)}
+	if v, ok := _c.mutation.IndexRunID(); ok {
+		if err := knowledgedocument.IndexRunIDValidator(v); err != nil {
+			return &ValidationError{Name: "index_run_id", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.index_run_id": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.EmbeddingFingerprint(); !ok {
@@ -414,17 +337,6 @@ func (_c *KnowledgeDocumentCreate) check() error {
 		if err := knowledgedocument.EmbeddingFingerprintValidator(v); err != nil {
 			return &ValidationError{Name: "embedding_fingerprint", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_fingerprint": %w`, err)}
 		}
-	}
-	if _, ok := _c.mutation.EmbeddingStatus(); !ok {
-		return &ValidationError{Name: "embedding_status", err: errors.New(`ent: missing required field "KnowledgeDocument.embedding_status"`)}
-	}
-	if v, ok := _c.mutation.EmbeddingStatus(); ok {
-		if err := knowledgedocument.EmbeddingStatusValidator(v); err != nil {
-			return &ValidationError{Name: "embedding_status", err: fmt.Errorf(`ent: validator failed for field "KnowledgeDocument.embedding_status": %w`, err)}
-		}
-	}
-	if _, ok := _c.mutation.EmbeddingLeaseUntil(); !ok {
-		return &ValidationError{Name: "embedding_lease_until", err: errors.New(`ent: missing required field "KnowledgeDocument.embedding_lease_until"`)}
 	}
 	if _, ok := _c.mutation.EmbeddingFailures(); !ok {
 		return &ValidationError{Name: "embedding_failures", err: errors.New(`ent: missing required field "KnowledgeDocument.embedding_failures"`)}
@@ -497,10 +409,6 @@ func (_c *KnowledgeDocumentCreate) createSpec() (*KnowledgeDocument, *sqlgraph.C
 		_spec.SetField(knowledgedocument.FieldStatus, field.TypeEnum, value)
 		_node.Status = value
 	}
-	if value, ok := _c.mutation.Payload(); ok {
-		_spec.SetField(knowledgedocument.FieldPayload, field.TypeBytes, value)
-		_node.Payload = value
-	}
 	if value, ok := _c.mutation.Chunks(); ok {
 		_spec.SetField(knowledgedocument.FieldChunks, field.TypeJSON, value)
 		_node.Chunks = value
@@ -517,25 +425,13 @@ func (_c *KnowledgeDocumentCreate) createSpec() (*KnowledgeDocument, *sqlgraph.C
 		_spec.SetField(knowledgedocument.FieldErrorMessage, field.TypeString, value)
 		_node.ErrorMessage = value
 	}
-	if value, ok := _c.mutation.PublishedIndexRunID(); ok {
-		_spec.SetField(knowledgedocument.FieldPublishedIndexRunID, field.TypeString, value)
-		_node.PublishedIndexRunID = value
-	}
-	if value, ok := _c.mutation.EmbeddingRunID(); ok {
-		_spec.SetField(knowledgedocument.FieldEmbeddingRunID, field.TypeString, value)
-		_node.EmbeddingRunID = value
+	if value, ok := _c.mutation.IndexRunID(); ok {
+		_spec.SetField(knowledgedocument.FieldIndexRunID, field.TypeString, value)
+		_node.IndexRunID = value
 	}
 	if value, ok := _c.mutation.EmbeddingFingerprint(); ok {
 		_spec.SetField(knowledgedocument.FieldEmbeddingFingerprint, field.TypeString, value)
 		_node.EmbeddingFingerprint = value
-	}
-	if value, ok := _c.mutation.EmbeddingStatus(); ok {
-		_spec.SetField(knowledgedocument.FieldEmbeddingStatus, field.TypeEnum, value)
-		_node.EmbeddingStatus = value
-	}
-	if value, ok := _c.mutation.EmbeddingLeaseUntil(); ok {
-		_spec.SetField(knowledgedocument.FieldEmbeddingLeaseUntil, field.TypeInt64, value)
-		_node.EmbeddingLeaseUntil = value
 	}
 	if value, ok := _c.mutation.EmbeddingFailures(); ok {
 		_spec.SetField(knowledgedocument.FieldEmbeddingFailures, field.TypeInt, value)
@@ -642,60 +538,6 @@ func (u *KnowledgeDocumentUpsert) UpdateStatus() *KnowledgeDocumentUpsert {
 	return u
 }
 
-// SetPayload sets the "payload" field.
-func (u *KnowledgeDocumentUpsert) SetPayload(v []byte) *KnowledgeDocumentUpsert {
-	u.Set(knowledgedocument.FieldPayload, v)
-	return u
-}
-
-// UpdatePayload sets the "payload" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsert) UpdatePayload() *KnowledgeDocumentUpsert {
-	u.SetExcluded(knowledgedocument.FieldPayload)
-	return u
-}
-
-// ClearPayload clears the value of the "payload" field.
-func (u *KnowledgeDocumentUpsert) ClearPayload() *KnowledgeDocumentUpsert {
-	u.SetNull(knowledgedocument.FieldPayload)
-	return u
-}
-
-// SetChunks sets the "chunks" field.
-func (u *KnowledgeDocumentUpsert) SetChunks(v []string) *KnowledgeDocumentUpsert {
-	u.Set(knowledgedocument.FieldChunks, v)
-	return u
-}
-
-// UpdateChunks sets the "chunks" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsert) UpdateChunks() *KnowledgeDocumentUpsert {
-	u.SetExcluded(knowledgedocument.FieldChunks)
-	return u
-}
-
-// ClearChunks clears the value of the "chunks" field.
-func (u *KnowledgeDocumentUpsert) ClearChunks() *KnowledgeDocumentUpsert {
-	u.SetNull(knowledgedocument.FieldChunks)
-	return u
-}
-
-// SetChunkCount sets the "chunk_count" field.
-func (u *KnowledgeDocumentUpsert) SetChunkCount(v int) *KnowledgeDocumentUpsert {
-	u.Set(knowledgedocument.FieldChunkCount, v)
-	return u
-}
-
-// UpdateChunkCount sets the "chunk_count" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsert) UpdateChunkCount() *KnowledgeDocumentUpsert {
-	u.SetExcluded(knowledgedocument.FieldChunkCount)
-	return u
-}
-
-// AddChunkCount adds v to the "chunk_count" field.
-func (u *KnowledgeDocumentUpsert) AddChunkCount(v int) *KnowledgeDocumentUpsert {
-	u.Add(knowledgedocument.FieldChunkCount, v)
-	return u
-}
-
 // SetLeaseUntil sets the "lease_until" field.
 func (u *KnowledgeDocumentUpsert) SetLeaseUntil(v int64) *KnowledgeDocumentUpsert {
 	u.Set(knowledgedocument.FieldLeaseUntil, v)
@@ -726,27 +568,15 @@ func (u *KnowledgeDocumentUpsert) UpdateErrorMessage() *KnowledgeDocumentUpsert 
 	return u
 }
 
-// SetPublishedIndexRunID sets the "published_index_run_id" field.
-func (u *KnowledgeDocumentUpsert) SetPublishedIndexRunID(v string) *KnowledgeDocumentUpsert {
-	u.Set(knowledgedocument.FieldPublishedIndexRunID, v)
+// SetIndexRunID sets the "index_run_id" field.
+func (u *KnowledgeDocumentUpsert) SetIndexRunID(v string) *KnowledgeDocumentUpsert {
+	u.Set(knowledgedocument.FieldIndexRunID, v)
 	return u
 }
 
-// UpdatePublishedIndexRunID sets the "published_index_run_id" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsert) UpdatePublishedIndexRunID() *KnowledgeDocumentUpsert {
-	u.SetExcluded(knowledgedocument.FieldPublishedIndexRunID)
-	return u
-}
-
-// SetEmbeddingRunID sets the "embedding_run_id" field.
-func (u *KnowledgeDocumentUpsert) SetEmbeddingRunID(v string) *KnowledgeDocumentUpsert {
-	u.Set(knowledgedocument.FieldEmbeddingRunID, v)
-	return u
-}
-
-// UpdateEmbeddingRunID sets the "embedding_run_id" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsert) UpdateEmbeddingRunID() *KnowledgeDocumentUpsert {
-	u.SetExcluded(knowledgedocument.FieldEmbeddingRunID)
+// UpdateIndexRunID sets the "index_run_id" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsert) UpdateIndexRunID() *KnowledgeDocumentUpsert {
+	u.SetExcluded(knowledgedocument.FieldIndexRunID)
 	return u
 }
 
@@ -759,36 +589,6 @@ func (u *KnowledgeDocumentUpsert) SetEmbeddingFingerprint(v string) *KnowledgeDo
 // UpdateEmbeddingFingerprint sets the "embedding_fingerprint" field to the value that was provided on create.
 func (u *KnowledgeDocumentUpsert) UpdateEmbeddingFingerprint() *KnowledgeDocumentUpsert {
 	u.SetExcluded(knowledgedocument.FieldEmbeddingFingerprint)
-	return u
-}
-
-// SetEmbeddingStatus sets the "embedding_status" field.
-func (u *KnowledgeDocumentUpsert) SetEmbeddingStatus(v knowledgedocument.EmbeddingStatus) *KnowledgeDocumentUpsert {
-	u.Set(knowledgedocument.FieldEmbeddingStatus, v)
-	return u
-}
-
-// UpdateEmbeddingStatus sets the "embedding_status" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsert) UpdateEmbeddingStatus() *KnowledgeDocumentUpsert {
-	u.SetExcluded(knowledgedocument.FieldEmbeddingStatus)
-	return u
-}
-
-// SetEmbeddingLeaseUntil sets the "embedding_lease_until" field.
-func (u *KnowledgeDocumentUpsert) SetEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpsert {
-	u.Set(knowledgedocument.FieldEmbeddingLeaseUntil, v)
-	return u
-}
-
-// UpdateEmbeddingLeaseUntil sets the "embedding_lease_until" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsert) UpdateEmbeddingLeaseUntil() *KnowledgeDocumentUpsert {
-	u.SetExcluded(knowledgedocument.FieldEmbeddingLeaseUntil)
-	return u
-}
-
-// AddEmbeddingLeaseUntil adds v to the "embedding_lease_until" field.
-func (u *KnowledgeDocumentUpsert) AddEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpsert {
-	u.Add(knowledgedocument.FieldEmbeddingLeaseUntil, v)
 	return u
 }
 
@@ -839,6 +639,12 @@ func (u *KnowledgeDocumentUpsertOne) UpdateNewValues() *KnowledgeDocumentUpsertO
 		if _, exists := u.create.mutation.Size(); exists {
 			s.SetIgnore(knowledgedocument.FieldSize)
 		}
+		if _, exists := u.create.mutation.Chunks(); exists {
+			s.SetIgnore(knowledgedocument.FieldChunks)
+		}
+		if _, exists := u.create.mutation.ChunkCount(); exists {
+			s.SetIgnore(knowledgedocument.FieldChunkCount)
+		}
 		if _, exists := u.create.mutation.CreatedAt(); exists {
 			s.SetIgnore(knowledgedocument.FieldCreatedAt)
 		}
@@ -887,69 +693,6 @@ func (u *KnowledgeDocumentUpsertOne) UpdateStatus() *KnowledgeDocumentUpsertOne 
 	})
 }
 
-// SetPayload sets the "payload" field.
-func (u *KnowledgeDocumentUpsertOne) SetPayload(v []byte) *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.SetPayload(v)
-	})
-}
-
-// UpdatePayload sets the "payload" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsertOne) UpdatePayload() *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.UpdatePayload()
-	})
-}
-
-// ClearPayload clears the value of the "payload" field.
-func (u *KnowledgeDocumentUpsertOne) ClearPayload() *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.ClearPayload()
-	})
-}
-
-// SetChunks sets the "chunks" field.
-func (u *KnowledgeDocumentUpsertOne) SetChunks(v []string) *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.SetChunks(v)
-	})
-}
-
-// UpdateChunks sets the "chunks" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsertOne) UpdateChunks() *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.UpdateChunks()
-	})
-}
-
-// ClearChunks clears the value of the "chunks" field.
-func (u *KnowledgeDocumentUpsertOne) ClearChunks() *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.ClearChunks()
-	})
-}
-
-// SetChunkCount sets the "chunk_count" field.
-func (u *KnowledgeDocumentUpsertOne) SetChunkCount(v int) *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.SetChunkCount(v)
-	})
-}
-
-// AddChunkCount adds v to the "chunk_count" field.
-func (u *KnowledgeDocumentUpsertOne) AddChunkCount(v int) *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.AddChunkCount(v)
-	})
-}
-
-// UpdateChunkCount sets the "chunk_count" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsertOne) UpdateChunkCount() *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.UpdateChunkCount()
-	})
-}
-
 // SetLeaseUntil sets the "lease_until" field.
 func (u *KnowledgeDocumentUpsertOne) SetLeaseUntil(v int64) *KnowledgeDocumentUpsertOne {
 	return u.Update(func(s *KnowledgeDocumentUpsert) {
@@ -985,31 +728,17 @@ func (u *KnowledgeDocumentUpsertOne) UpdateErrorMessage() *KnowledgeDocumentUpse
 	})
 }
 
-// SetPublishedIndexRunID sets the "published_index_run_id" field.
-func (u *KnowledgeDocumentUpsertOne) SetPublishedIndexRunID(v string) *KnowledgeDocumentUpsertOne {
+// SetIndexRunID sets the "index_run_id" field.
+func (u *KnowledgeDocumentUpsertOne) SetIndexRunID(v string) *KnowledgeDocumentUpsertOne {
 	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.SetPublishedIndexRunID(v)
+		s.SetIndexRunID(v)
 	})
 }
 
-// UpdatePublishedIndexRunID sets the "published_index_run_id" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsertOne) UpdatePublishedIndexRunID() *KnowledgeDocumentUpsertOne {
+// UpdateIndexRunID sets the "index_run_id" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertOne) UpdateIndexRunID() *KnowledgeDocumentUpsertOne {
 	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.UpdatePublishedIndexRunID()
-	})
-}
-
-// SetEmbeddingRunID sets the "embedding_run_id" field.
-func (u *KnowledgeDocumentUpsertOne) SetEmbeddingRunID(v string) *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.SetEmbeddingRunID(v)
-	})
-}
-
-// UpdateEmbeddingRunID sets the "embedding_run_id" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsertOne) UpdateEmbeddingRunID() *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.UpdateEmbeddingRunID()
+		s.UpdateIndexRunID()
 	})
 }
 
@@ -1024,41 +753,6 @@ func (u *KnowledgeDocumentUpsertOne) SetEmbeddingFingerprint(v string) *Knowledg
 func (u *KnowledgeDocumentUpsertOne) UpdateEmbeddingFingerprint() *KnowledgeDocumentUpsertOne {
 	return u.Update(func(s *KnowledgeDocumentUpsert) {
 		s.UpdateEmbeddingFingerprint()
-	})
-}
-
-// SetEmbeddingStatus sets the "embedding_status" field.
-func (u *KnowledgeDocumentUpsertOne) SetEmbeddingStatus(v knowledgedocument.EmbeddingStatus) *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.SetEmbeddingStatus(v)
-	})
-}
-
-// UpdateEmbeddingStatus sets the "embedding_status" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsertOne) UpdateEmbeddingStatus() *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.UpdateEmbeddingStatus()
-	})
-}
-
-// SetEmbeddingLeaseUntil sets the "embedding_lease_until" field.
-func (u *KnowledgeDocumentUpsertOne) SetEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.SetEmbeddingLeaseUntil(v)
-	})
-}
-
-// AddEmbeddingLeaseUntil adds v to the "embedding_lease_until" field.
-func (u *KnowledgeDocumentUpsertOne) AddEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.AddEmbeddingLeaseUntil(v)
-	})
-}
-
-// UpdateEmbeddingLeaseUntil sets the "embedding_lease_until" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsertOne) UpdateEmbeddingLeaseUntil() *KnowledgeDocumentUpsertOne {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.UpdateEmbeddingLeaseUntil()
 	})
 }
 
@@ -1278,6 +972,12 @@ func (u *KnowledgeDocumentUpsertBulk) UpdateNewValues() *KnowledgeDocumentUpsert
 			if _, exists := b.mutation.Size(); exists {
 				s.SetIgnore(knowledgedocument.FieldSize)
 			}
+			if _, exists := b.mutation.Chunks(); exists {
+				s.SetIgnore(knowledgedocument.FieldChunks)
+			}
+			if _, exists := b.mutation.ChunkCount(); exists {
+				s.SetIgnore(knowledgedocument.FieldChunkCount)
+			}
 			if _, exists := b.mutation.CreatedAt(); exists {
 				s.SetIgnore(knowledgedocument.FieldCreatedAt)
 			}
@@ -1327,69 +1027,6 @@ func (u *KnowledgeDocumentUpsertBulk) UpdateStatus() *KnowledgeDocumentUpsertBul
 	})
 }
 
-// SetPayload sets the "payload" field.
-func (u *KnowledgeDocumentUpsertBulk) SetPayload(v []byte) *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.SetPayload(v)
-	})
-}
-
-// UpdatePayload sets the "payload" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsertBulk) UpdatePayload() *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.UpdatePayload()
-	})
-}
-
-// ClearPayload clears the value of the "payload" field.
-func (u *KnowledgeDocumentUpsertBulk) ClearPayload() *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.ClearPayload()
-	})
-}
-
-// SetChunks sets the "chunks" field.
-func (u *KnowledgeDocumentUpsertBulk) SetChunks(v []string) *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.SetChunks(v)
-	})
-}
-
-// UpdateChunks sets the "chunks" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsertBulk) UpdateChunks() *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.UpdateChunks()
-	})
-}
-
-// ClearChunks clears the value of the "chunks" field.
-func (u *KnowledgeDocumentUpsertBulk) ClearChunks() *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.ClearChunks()
-	})
-}
-
-// SetChunkCount sets the "chunk_count" field.
-func (u *KnowledgeDocumentUpsertBulk) SetChunkCount(v int) *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.SetChunkCount(v)
-	})
-}
-
-// AddChunkCount adds v to the "chunk_count" field.
-func (u *KnowledgeDocumentUpsertBulk) AddChunkCount(v int) *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.AddChunkCount(v)
-	})
-}
-
-// UpdateChunkCount sets the "chunk_count" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsertBulk) UpdateChunkCount() *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.UpdateChunkCount()
-	})
-}
-
 // SetLeaseUntil sets the "lease_until" field.
 func (u *KnowledgeDocumentUpsertBulk) SetLeaseUntil(v int64) *KnowledgeDocumentUpsertBulk {
 	return u.Update(func(s *KnowledgeDocumentUpsert) {
@@ -1425,31 +1062,17 @@ func (u *KnowledgeDocumentUpsertBulk) UpdateErrorMessage() *KnowledgeDocumentUps
 	})
 }
 
-// SetPublishedIndexRunID sets the "published_index_run_id" field.
-func (u *KnowledgeDocumentUpsertBulk) SetPublishedIndexRunID(v string) *KnowledgeDocumentUpsertBulk {
+// SetIndexRunID sets the "index_run_id" field.
+func (u *KnowledgeDocumentUpsertBulk) SetIndexRunID(v string) *KnowledgeDocumentUpsertBulk {
 	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.SetPublishedIndexRunID(v)
+		s.SetIndexRunID(v)
 	})
 }
 
-// UpdatePublishedIndexRunID sets the "published_index_run_id" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsertBulk) UpdatePublishedIndexRunID() *KnowledgeDocumentUpsertBulk {
+// UpdateIndexRunID sets the "index_run_id" field to the value that was provided on create.
+func (u *KnowledgeDocumentUpsertBulk) UpdateIndexRunID() *KnowledgeDocumentUpsertBulk {
 	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.UpdatePublishedIndexRunID()
-	})
-}
-
-// SetEmbeddingRunID sets the "embedding_run_id" field.
-func (u *KnowledgeDocumentUpsertBulk) SetEmbeddingRunID(v string) *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.SetEmbeddingRunID(v)
-	})
-}
-
-// UpdateEmbeddingRunID sets the "embedding_run_id" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsertBulk) UpdateEmbeddingRunID() *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.UpdateEmbeddingRunID()
+		s.UpdateIndexRunID()
 	})
 }
 
@@ -1464,41 +1087,6 @@ func (u *KnowledgeDocumentUpsertBulk) SetEmbeddingFingerprint(v string) *Knowled
 func (u *KnowledgeDocumentUpsertBulk) UpdateEmbeddingFingerprint() *KnowledgeDocumentUpsertBulk {
 	return u.Update(func(s *KnowledgeDocumentUpsert) {
 		s.UpdateEmbeddingFingerprint()
-	})
-}
-
-// SetEmbeddingStatus sets the "embedding_status" field.
-func (u *KnowledgeDocumentUpsertBulk) SetEmbeddingStatus(v knowledgedocument.EmbeddingStatus) *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.SetEmbeddingStatus(v)
-	})
-}
-
-// UpdateEmbeddingStatus sets the "embedding_status" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsertBulk) UpdateEmbeddingStatus() *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.UpdateEmbeddingStatus()
-	})
-}
-
-// SetEmbeddingLeaseUntil sets the "embedding_lease_until" field.
-func (u *KnowledgeDocumentUpsertBulk) SetEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.SetEmbeddingLeaseUntil(v)
-	})
-}
-
-// AddEmbeddingLeaseUntil adds v to the "embedding_lease_until" field.
-func (u *KnowledgeDocumentUpsertBulk) AddEmbeddingLeaseUntil(v int64) *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.AddEmbeddingLeaseUntil(v)
-	})
-}
-
-// UpdateEmbeddingLeaseUntil sets the "embedding_lease_until" field to the value that was provided on create.
-func (u *KnowledgeDocumentUpsertBulk) UpdateEmbeddingLeaseUntil() *KnowledgeDocumentUpsertBulk {
-	return u.Update(func(s *KnowledgeDocumentUpsert) {
-		s.UpdateEmbeddingLeaseUntil()
 	})
 }
 

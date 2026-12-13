@@ -42,7 +42,7 @@ func TestReferencesUseSemanticRankingWithKeywordFallback(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			doc := *doc
 			doc.PublishedIndexRunID = runID
-			doc.EmbeddingStatus = test.indexStatus
+			doc.Status = test.indexStatus
 			doc.EmbeddingFingerprint = test.indexFingerprint
 			called := false
 			runtime := genkit.Init(t.Context())
@@ -64,10 +64,10 @@ func TestReferencesUseSemanticRankingWithKeywordFallback(t *testing.T) {
 				})
 			retriever := &Retriever{runtime: runtime, retriever: action, fingerprint: fingerprint}
 
-			service := NewService(nil, nil, nil, nil, 10, retriever, time.Second, log)
+			service := NewService(nil, nil, nil, nil, nil, 0, 10, retriever, time.Second, log)
 			got, source := service.References(t.Context(), ownerID, &doc, "commuting")
-			if called != (doc.EmbeddingStatus == domain.Ready && doc.EmbeddingFingerprint == fingerprint) {
-				t.Errorf("retrieval called = %t for index status %q and fingerprint %q", called, doc.EmbeddingStatus, doc.EmbeddingFingerprint)
+			if called != (doc.Status == domain.Ready && doc.EmbeddingFingerprint == fingerprint) {
+				t.Errorf("retrieval called = %t for index status %q and fingerprint %q", called, doc.Status, doc.EmbeddingFingerprint)
 			}
 			if !reflect.DeepEqual(got, test.want) {
 				t.Fatalf("references = %v, want %v", got, test.want)
