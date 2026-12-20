@@ -35,6 +35,7 @@ type EmbeddingJob struct {
 	Failures    int
 }
 
+// 文档源数据
 type Source struct {
 	DocumentID string `json:"documentId"`
 	FileName   string `json:"fileName"`

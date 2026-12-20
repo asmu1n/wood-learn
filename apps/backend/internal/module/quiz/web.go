@@ -7,8 +7,6 @@ import (
 	"strings"
 )
 
-const MaxSourceURLs = 3
-
 var (
 	errSourceURL = errors.New("sourceUrls 只支持公开 HTTP 或 HTTPS 链接")
 	sharedIPv4   = netip.MustParsePrefix("100.64.0.0/10")

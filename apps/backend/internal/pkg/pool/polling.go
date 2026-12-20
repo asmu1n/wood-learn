@@ -32,7 +32,9 @@ func RunPolling[T any](ctx context.Context, concurrency int, idle time.Duration,
 				onError(ctx, err)
 			case task != nil:
 				active++
-				workers.Go(func() { done <- process(ctx, task) })
+				workers.Go(func() {
+					done <- process(ctx, task)
+				})
 				continue
 			}
 			poll = time.After(idle)

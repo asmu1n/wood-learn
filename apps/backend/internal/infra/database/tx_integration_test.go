@@ -140,7 +140,7 @@ type failFirstIndexPublication struct {
 	failed     atomic.Bool
 }
 
-func (j *failFirstIndexPublication) FinishEmbedding(ctx context.Context, job knowledgedomain.EmbeddingJob, status string, failures int, retryAt time.Time) (bool, error) {
+func (j *failFirstIndexPublication) UpdateEmbeddingStatus(ctx context.Context, job knowledgedomain.EmbeddingJob, status string, failures int, retryAt time.Time) (bool, error) {
 	if status == knowledgedomain.Ready {
 		select {
 		case j.attempts <- job:
@@ -151,7 +151,7 @@ func (j *failFirstIndexPublication) FinishEmbedding(ctx context.Context, job kno
 			return false, errors.New("interrupted before publication")
 		}
 	}
-	return j.KnowledgeRepository.FinishEmbedding(ctx, job, status, failures, retryAt)
+	return j.KnowledgeRepository.UpdateEmbeddingStatus(ctx, job, status, failures, retryAt)
 }
 
 // WOOD_TEST_POSTGRES_DSN must point to a disposable Postgres database.
@@ -222,7 +222,7 @@ func TestPostgresTransactions(t *testing.T) {
 		if job.DocumentID != doc.ID || job.OwnerID != owner || !reflect.DeepEqual(job.Chunks, []string{"example"}) {
 			t.Fatalf("unexpected embedding job: %+v", job)
 		}
-		if ok, err := documents.FinishEmbedding(ctx, *job, knowledgedomain.Pending, 1, time.Now().Add(time.Minute)); err != nil || !ok {
+		if ok, err := documents.UpdateEmbeddingStatus(ctx, *job, knowledgedomain.Pending, 1, time.Now().Add(time.Minute)); err != nil || !ok {
 			t.Fatalf("schedule retry: updated = %v, err = %v", ok, err)
 		}
 		if retry, err := otherDocuments.ClaimEmbedding(ctx, doc.ID, fingerprint, time.Minute); err != nil || retry != nil {
@@ -236,7 +236,7 @@ func TestPostgresTransactions(t *testing.T) {
 		if err != nil || newJob == nil || newJob.DocumentID != doc.ID || newJob.Failures != 0 {
 			t.Fatalf("new model job = %+v, err = %v", newJob, err)
 		}
-		if ok, err := documents.FinishEmbedding(ctx, *job, knowledgedomain.Ready, 0, time.Time{}); err != nil || ok {
+		if ok, err := documents.UpdateEmbeddingStatus(ctx, *job, knowledgedomain.Ready, 0, time.Time{}); err != nil || ok {
 			t.Fatalf("old lease published: updated = %v, err = %v", ok, err)
 		}
 
@@ -246,7 +246,7 @@ func TestPostgresTransactions(t *testing.T) {
 		if err := store.IndexDocument(ctx, *newJob); err == nil {
 			t.Fatal("late write succeeded after deletion")
 		}
-		if ok, err := otherDocuments.FinishEmbedding(ctx, *newJob, knowledgedomain.Ready, 0, time.Time{}); err != nil || ok {
+		if ok, err := otherDocuments.UpdateEmbeddingStatus(ctx, *newJob, knowledgedomain.Ready, 0, time.Time{}); err != nil || ok {
 			t.Fatalf("deleted document published: updated = %v, err = %v", ok, err)
 		}
 	})
@@ -388,7 +388,7 @@ func TestPostgresTransactions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		quiz := quizapp.NewService(quizzes, nil, tx, documents, nil)
+		quiz := quizapp.NewService(quizzes, nil, tx, documents)
 		req := quizdomain.Request{Topic: "example", QuestionCount: 3, DocumentID: doc.ID}
 		requireUnavailable := func() {
 			t.Helper()
@@ -501,7 +501,7 @@ func TestPostgresTransactions(t *testing.T) {
 			t.Fatalf("model change did not schedule rebuild: %+v, err = %v", newModel, err)
 		}
 		requireUnavailable()
-		if ok, err := documents.FinishEmbedding(ctx, *newModel, knowledgedomain.Pending, 3, time.Time{}); err != nil || !ok {
+		if ok, err := documents.UpdateEmbeddingStatus(ctx, *newModel, knowledgedomain.Pending, 3, time.Time{}); err != nil || !ok {
 			t.Fatalf("record terminal index failure: updated = %t, err = %v", ok, err)
 		}
 		failed, err := documents.OwnedDocument(ctx, owner, doc.ID)
@@ -663,7 +663,7 @@ func TestPostgresTransactions(t *testing.T) {
 			t.Fatal(err)
 		}
 		req := quizdomain.Request{Topic: "fixture", QuestionCount: 3}
-		otherQuiz := quizapp.NewService(quizrepo.NewQuizRepository(other), nil, other, knowledgerepo.NewKnowledgeRepository(other), nil)
+		otherQuiz := quizapp.NewService(quizrepo.NewQuizRepository(other), nil, other, knowledgerepo.NewKnowledgeRepository(other))
 		requireStatus := func(err error, status int) {
 			t.Helper()
 			var bizErr *response.BizError
@@ -684,7 +684,7 @@ func TestPostgresTransactions(t *testing.T) {
 			if err := store.IndexDocument(ctx, *indexJob); err != nil {
 				t.Fatal(err)
 			}
-			if published, err := documents.FinishEmbedding(ctx, *indexJob, knowledgedomain.Ready, 0, time.Time{}); err != nil || !published {
+			if published, err := documents.UpdateEmbeddingStatus(ctx, *indexJob, knowledgedomain.Ready, 0, time.Time{}); err != nil || !published {
 				t.Fatalf("publish fixture index: published = %t, err = %v", published, err)
 			}
 			return doc.ID
@@ -776,7 +776,7 @@ func TestPostgresTransactions(t *testing.T) {
 		if err := store.IndexDocument(ctx, decoy); err != nil {
 			t.Fatal(err)
 		}
-		if published, err := documents.FinishEmbedding(ctx, *job, knowledgedomain.Ready, 0, time.Time{}); err != nil || !published {
+		if published, err := documents.UpdateEmbeddingStatus(ctx, *job, knowledgedomain.Ready, 0, time.Time{}); err != nil || !published {
 			t.Fatalf("publish ranking index: published=%t, err=%v", published, err)
 		}
 		ready, err := knowledge.ReadyDocument(ctx, owner, doc.ID)

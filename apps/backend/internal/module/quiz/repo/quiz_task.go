@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
@@ -95,8 +96,13 @@ func (s *QuizRepository) FinishTask(ctx context.Context, task quiz.Task) error {
 	if task.Quiz != nil {
 		update.SetQuiz(task.Quiz)
 	}
-	_, err := update.Save(ctx)
-	return err
+	rowCount, err := update.Save(ctx)
+	if err != nil {
+		return err
+	} else if rowCount == 0 {
+		return fmt.Errorf("failed to finish task %s: not found or status mismatch", task.ID)
+	}
+	return nil
 }
 
 func taskFromRow(row *ent.QuizTask) *quiz.Task {

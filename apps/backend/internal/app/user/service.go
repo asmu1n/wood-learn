@@ -40,6 +40,7 @@ func (s *Service) Login(ctx context.Context, code string) (*LoginResult, error) 
 	if code == "" || len(code) > 512 {
 		return nil, response.NewBizErrorWithDetail(response.ParamsError, "code 必须包含 1 至 512 个字节")
 	}
+	// 用微信验证提供的临时 token 向微信验证中心拿到用户认证信息
 	identity, err := s.login.ExchangeCode(ctx, code)
 	switch {
 	case errors.Is(err, domain.ErrInvalidLoginCode):
@@ -54,6 +55,7 @@ func (s *Service) Login(ctx context.Context, code string) (*LoginResult, error) 
 	if err != nil {
 		return nil, err
 	}
+	// 签发前端登录 token，并且哈希计算处理存入数据库（避免明文存进数据库中）
 	var random [32]byte
 	rand.Read(random[:])
 	token := base64.RawURLEncoding.EncodeToString(random[:])

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
@@ -120,8 +121,14 @@ func (s *QuizRepository) FinishSubmission(ctx context.Context, submission quiz.S
 	if submission.Feedback != nil {
 		update.SetFeedback(submission.Feedback)
 	}
-	_, err := update.Save(ctx)
-	return err
+	count, err := update.Save(ctx)
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return fmt.Errorf("failed to finish submission %s: missing submission, changed status or lost lease", submission.ID)
+	}
+	return nil
 }
 
 func submissionFromRow(row *ent.QuizSubmission) *quiz.Submission {

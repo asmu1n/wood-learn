@@ -11,10 +11,19 @@ const (
 	Failed    Status = "failed"
 )
 
+type Level string
+
+const (
+	EASY   Level = "easy"
+	MEDIUM Level = "medium"
+	HARD   Level = "hard"
+	MIXED  Level = "mixed"
+)
+
 type Request struct {
 	Topic          string   `json:"topic"`
 	QuestionCount  int      `json:"questionCount"`
-	Difficulty     string   `json:"difficulty"`
+	Difficulty     Level    `json:"difficulty"`
 	WebSearch      bool     `json:"webSearch,omitempty"`
 	SourceURLs     []string `json:"sourceUrls,omitempty"`
 	DocumentID     string   `json:"documentId,omitempty"`
@@ -31,7 +40,7 @@ type Question struct {
 	Type           string   `json:"type"`
 	Stem           string   `json:"stem"`
 	Options        []Option `json:"options"`
-	Difficulty     string   `json:"difficulty"`
+	Difficulty     Level    `json:"difficulty"`
 	KnowledgePoint string   `json:"knowledgePoint"`
 }
 
@@ -49,11 +58,11 @@ type QuizContent struct {
 
 type Quiz struct {
 	QuizContent
-	Sources         []Source          `json:"sources,omitempty"`
-	WebNotices      []Notice          `json:"webNotices,omitempty"`
-	KnowledgeSource *knowledge.Source `json:"knowledgeSource,omitempty"`
-	ImageKeys       map[string]string `json:"imageKeys,omitempty"`
-	ImageNotices    []Notice          `json:"imageNotices,omitempty"`
+	Sources         []Source          `json:"sources,omitempty"`         // 生成的题目引用的来源
+	WebNotices      []Notice          `json:"webNotices,omitempty"`      // 网页检索相关通知
+	KnowledgeSource *knowledge.Source `json:"knowledgeSource,omitempty"` // 知识来源文档
+	ImageKeys       map[string]string `json:"imageKeys,omitempty"`       // 配图键值对
+	ImageNotices    []Notice          `json:"imageNotices,omitempty"`    // 配图相关通知
 }
 
 type Task struct {
@@ -73,13 +82,13 @@ type Source struct {
 }
 
 type Notice struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Code    string `json:"code"`    // 信息代码
+	Message string `json:"message"` // 具体信息
 }
 
 type ImageGrant struct {
-	TaskID  string
-	OwnerID string
-	Day     string
-	Granted int
+	TaskID  string // 任务ID
+	OwnerID string // 拥有者ID
+	Day     string // 日期
+	Granted int    // 配图数量
 }

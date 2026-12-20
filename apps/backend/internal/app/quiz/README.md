@@ -4,8 +4,8 @@
 
 ## 出题
 
-1. [Service.CreateTask](service.go) 校验主题、题量、难度和网页来源。有私有文档时，它在同一个写事务中锁定目标文档行，检查文档归属和就绪状态，再写入待处理任务。提交成功后用 `AfterCommit` 唤醒本地 worker。锁的范围见 [业务行锁](../../infra/README.md#业务行锁)。
-2. [Worker.processTask](worker.go) 通过 PostgreSQL 租约领取任务。有文档时先向 [知识库模块](../knowledge/README.md) 取参考片段，然后运行出题流程并校验题量、题型和答案。定时轮询负责领取其他进程提交的任务以及租约已过期的任务。
+1. [Service.CreateTask](service.go) 校验主题、题量、难度和网页来源。有私有文档时，它在同一个写事务中锁定目标文档行，检查文档归属和就绪状态，再写入待处理任务。锁的范围见 [业务行锁](../../infra/README.md#业务行锁)。
+2. [Worker.Run](worker.go) 独立轮询出题和复盘，每个队列在单个实例内的并发数为 1，空闲轮询间隔为 500 ms。claimTask 领取任务后交给 processTask。有文档时先向 [知识库模块](../knowledge/README.md) 取参考片段，然后运行出题流程并校验题量、题型和答案。定时轮询负责领取其他进程提交的任务以及租约已过期的任务。
 3. Worker 在题目通过校验后按需尝试配图，最后保存任务结果。查询接口通过 `publicQuiz` 返回可作答视图，正确答案和讲解在提交作答后提供。
 
 ## 工作流与参考资料
@@ -23,4 +23,4 @@
 
 ## 配图
 
-[ImageQuota.ReserveImages](image_quota.go) 在写事务里锁定用户、按任务查重、汇总 UTC 当日额度并保存本次授权。任务重试沿用已有授权。事务结束后，[Images.attach](images.go) 按配置并发调用百炼，生成的图片上传到私有 R2。额度不足或图片服务失败时，题目仍可作答，结果附带配图提示。图片读取需要当前用户拥有对应测验。
+[ImageQuota.ReserveImages](image_quota.go) 在写事务里锁定用户、按任务查重、汇总 UTC 当日额度并保存本次授权。任务重试沿用已有授权。事务结束后，[Worker.generateImages](worker.go) 按配置并发调用百炼，生成的图片上传到私有 R2。额度不足或图片服务失败时，题目仍可作答，结果附带配图提示。图片读取需要当前用户拥有对应测验。

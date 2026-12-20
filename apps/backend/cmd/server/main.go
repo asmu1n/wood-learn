@@ -98,7 +98,8 @@ func run(ctx context.Context, configPath string) error {
 	}
 	postgresPlugin := &postgresql.Postgres{Engine: engine}
 	runtime := llm.NewGenkit(ctx, cfg.LLM, quizworkflow.PromptFS, postgresPlugin)
-	flows, err := quizworkflow.NewFlows(runtime, webClient, cfg.Tavily.Timeout, llm.JSONObjectMode())
+	storage := objectstore.NewR2(cfg.R2)
+	flows, err := quizworkflow.NewFlows(runtime, webClient, cfg.Tavily.Timeout, imagegen.NewImageGenerator(cfg.Images), storage, llm.JSONObjectMode())
 	if err != nil {
 		serverLog.Error("failed to initialize quiz workflows", "event", "server.quiz_workflow_failed", "error", err)
 		return err
@@ -115,11 +116,14 @@ func run(ctx context.Context, configPath string) error {
 	knowledge := knowledgeapp.NewService(knowledgeRepo, tx, userRepo, quizRepo, document.Parser{}, cfg.Knowledge.Timeout, cfg.Knowledge.MaxDocuments, retriever, cfg.RAG.Timeout, knowledgeLog)
 	documentWorker := knowledgeapp.NewWorkerPool(knowledgeRepo, indexer, cfg.RAG.Timeout, knowledgeLog)
 
-	storage := objectstore.NewR2(cfg.R2)
 	quota := quizapp.NewImageQuota(quizRepo, tx, userRepo)
-	images := quizapp.NewImages(quota, imagegen.NewImageGenerator(cfg.Images), storage, flows.RenderImagePrompt,
-		cfg.Images.Timeout, cfg.Images.DailyLimit, cfg.Images.Concurrency)
-	quizWorker := quizapp.NewWorker(quizRepo, flows, knowledge, images, cfg.LLM.Timeout, logger.Module(log, "quiz", "job"))
+	imageOpts := quizapp.ImageOptions{
+		Timeout:     cfg.Images.Timeout,
+		DailyLimit:  cfg.Images.DailyLimit,
+		Concurrency: cfg.Images.Concurrency,
+	}
+	quizWorker := quizapp.NewWorker(quizRepo, flows, knowledge, quota, imageOpts,
+		cfg.LLM.Timeout, logger.Module(log, "quiz", "job"))
 	workerCtx, stopWorker := context.WithCancel(ctx)
 	var workers sync.WaitGroup
 	workers.Go(func() { quizWorker.Run(workerCtx) })
@@ -133,7 +137,7 @@ func run(ctx context.Context, configPath string) error {
 	require := httpmw.AuthRequired(users)
 	httpapi.RegisterRouter(e,
 		userapi.Routes(users, require),
-		quizapi.Routes(quizapp.NewService(quizRepo, storage, tx, knowledgeRepo, quizWorker.Wake), require),
+		quizapi.Routes(quizapp.NewService(quizRepo, storage, tx, knowledgeRepo), require),
 		knowledgeapi.Routes(knowledge, require),
 	)
 

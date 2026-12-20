@@ -126,6 +126,7 @@ func (s *Service) List(ctx context.Context, ownerID string, page, pageSize int) 
 // Delete 与 CreateTask 锁定同一篇文档，持锁期间检查活跃任务并删除文档。
 func (s *Service) Delete(ctx context.Context, ownerID, id string) error {
 	err := s.tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
+		// 先锁住目标文档，同时检查是否有出题任务依赖该文档
 		err := s.repo.LockDocument(ctx, ownerID, id)
 		if err != nil {
 			return err

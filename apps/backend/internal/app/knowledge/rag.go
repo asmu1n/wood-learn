@@ -93,6 +93,7 @@ func (r *Retriever) Retrieve(ctx context.Context, ownerID, topic string, doc *do
 	if len(doc.Chunks) == 0 || limit <= 0 {
 		return nil, errors.New("semantic retrieval requires chunks and a positive limit")
 	}
+	// 如果当前使用的向量模型和目标文档当初使用的不一致需要考虑重新处理
 	fingerprint := r.Fingerprint()
 	if doc.PublishedIndexRunID == "" || doc.EmbeddingFingerprint != fingerprint || doc.Status != domain.Ready {
 		return nil, errors.New("document embedding index is not ready")
@@ -128,6 +129,7 @@ func (r *Retriever) Retrieve(ctx context.Context, ownerID, topic string, doc *do
 	return chunks, nil
 }
 
+// 获取当前使用的向量模型指纹
 func (r *Retriever) Fingerprint() string {
 	return r.fingerprint
 }

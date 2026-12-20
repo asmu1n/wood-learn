@@ -18,18 +18,19 @@ import (
 	"wood-learn/backend/internal/port"
 )
 
+const MaxSourceURLs = 3
+
 type Service struct {
 	repo         domain.Repository
 	storage      port.ImageStore
 	tx           port.TxManager
 	documentrepo knowledgedomain.Repository
-	wake         func(context.Context)
 }
 
 func NewService(repo domain.Repository, storage port.ImageStore, tx port.TxManager,
-	documentrepo knowledgedomain.Repository, wake func(context.Context),
+	documentrepo knowledgedomain.Repository,
 ) *Service {
-	return &Service{repo: repo, storage: storage, tx: tx, documentrepo: documentrepo, wake: wake}
+	return &Service{repo: repo, storage: storage, tx: tx, documentrepo: documentrepo}
 }
 
 type PublicQuestion struct {
@@ -81,6 +82,8 @@ type SubmissionDetail struct {
 // 引用文档时持有文档行锁，直到索引就绪检查和任务保存完成。
 func (s *Service) CreateTask(ctx context.Context, ownerID string, req domain.Request) (string, error) {
 	req.Topic = strings.TrimSpace(req.Topic)
+
+	// 校验各个参数
 	if req.Topic == "" || utf8.RuneCountInString(req.Topic) > 2000 {
 		return "", invalid("topic 必须包含 1 至 2000 个字符")
 	}
@@ -93,7 +96,7 @@ func (s *Service) CreateTask(ctx context.Context, ownerID string, req domain.Req
 	if req.Difficulty != "mixed" && !validDifficulty(req.Difficulty) {
 		return "", invalid("difficulty 必须为 easy、medium、hard 或 mixed")
 	}
-	if len(req.SourceURLs) > domain.MaxSourceURLs {
+	if len(req.SourceURLs) > MaxSourceURLs {
 		return "", invalid("sourceUrls 最多支持 3 个链接")
 	}
 	urls := make([]string, 0, len(req.SourceURLs))
@@ -117,17 +120,14 @@ func (s *Service) CreateTask(ctx context.Context, ownerID string, req domain.Req
 	var id string
 	err := s.tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
 		if req.DocumentID != "" {
+			// 先锁住当前引用的文档，免得创建任务的时候目标文档被删除
 			if err := s.documentrepo.LockReadyDocument(ctx, ownerID, req.DocumentID); err != nil {
 				return err
 			}
 		}
 		var err error
 		id, err = s.repo.CreateTask(ctx, ownerID, req)
-		if err != nil {
-			return err
-		}
-		s.tx.AfterCommit(ctx, s.wake)
-		return nil
+		return err
 	})
 	switch {
 	case errors.Is(err, knowledgedomain.ErrDocumentMissing):
@@ -381,6 +381,6 @@ func invalid(detail string) error {
 	return response.NewBizErrorWithDetail(response.ParamsError, detail)
 }
 
-func validDifficulty(difficulty string) bool {
-	return difficulty == "easy" || difficulty == "medium" || difficulty == "hard"
+func validDifficulty(difficulty domain.Level) bool {
+	return difficulty == domain.EASY || difficulty == domain.MEDIUM || difficulty == domain.HARD
 }

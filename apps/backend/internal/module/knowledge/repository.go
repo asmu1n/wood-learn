@@ -18,5 +18,5 @@ type Repository interface {
 
 type DocumentJobs interface {
 	ClaimEmbedding(ctx context.Context, documentID, fingerprint string, duration time.Duration) (*EmbeddingJob, error)
-	FinishEmbedding(ctx context.Context, job EmbeddingJob, status string, failures int, retryAt time.Time) (bool, error)
+	UpdateEmbeddingStatus(ctx context.Context, job EmbeddingJob, status string, failures int, retryAt time.Time) (bool, error)
 }

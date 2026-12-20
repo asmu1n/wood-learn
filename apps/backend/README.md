@@ -6,6 +6,8 @@
 
 ## 模块文档
 
+从 [微信登录到查看闯关结果](docs/core-flow.md) 按执行顺序追踪前端、HTTP 接口、后台任务与数据库之间的调用。
+
 | 模块 | 阅读入口 |
 | --- | --- |
 | 基础设施与配置 | [基础设施](internal/infra/README.md) 说明 PostgreSQL、事务、Genkit、微信、Tavily、百炼、R2 和文档解析的接入方式 |

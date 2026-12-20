@@ -1,8 +1,6 @@
 package port
 
-import (
-	"context"
-)
+import "context"
 
 type Image struct {
 	Data        []byte

@@ -10,13 +10,13 @@ import (
 )
 
 type createTaskParams struct {
-	Topic          string   `json:"topic"`
-	QuestionCount  int      `json:"questionCount"`
-	Difficulty     string   `json:"difficulty"`
-	WebSearch      bool     `json:"webSearch"`
-	SourceURLs     []string `json:"sourceUrls"`
-	DocumentID     string   `json:"documentId"`
-	GenerateImages bool     `json:"generateImages"`
+	Topic          string       `json:"topic"`
+	QuestionCount  int          `json:"questionCount"`
+	Difficulty     domain.Level `json:"difficulty"`
+	WebSearch      bool         `json:"webSearch"`
+	SourceURLs     []string     `json:"sourceUrls"`
+	DocumentID     string       `json:"documentId"`
+	GenerateImages bool         `json:"generateImages"`
 }
 
 func (p createTaskParams) request() domain.Request {

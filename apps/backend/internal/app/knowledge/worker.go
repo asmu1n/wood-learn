@@ -30,6 +30,7 @@ func (w *WorkerPool) Run(ctx context.Context) {
 	pool.RunPolling(ctx, documentWorkerCount, documentPollDelay, w.claimEmbedding, w.processEmbedding, w.logWorkerError)
 }
 
+// 从数据库查询待执行的向量化任务
 func (w *WorkerPool) claimEmbedding(ctx context.Context) (*domain.EmbeddingJob, error) {
 	return w.jobs.ClaimEmbedding(ctx, "", w.indexer.Fingerprint(), w.indexTimeout+10*time.Second)
 }
@@ -50,7 +51,7 @@ func (w *WorkerPool) processEmbedding(ctx context.Context, job *domain.Embedding
 	}
 	if err == nil {
 		var updated bool
-		updated, err = w.jobs.FinishEmbedding(ctx, *job, domain.Ready, 0, time.Time{})
+		updated, err = w.jobs.UpdateEmbeddingStatus(ctx, *job, domain.Ready, 0, time.Time{})
 		if err == nil && !updated {
 			return nil
 		}
@@ -69,7 +70,7 @@ func (w *WorkerPool) processEmbedding(ctx context.Context, job *domain.Embedding
 	if failures >= domain.MaxIndexFailures {
 		retryAt = time.Time{}
 	}
-	updated, updateErr := w.jobs.FinishEmbedding(ctx, *job, domain.Pending, failures, retryAt)
+	updated, updateErr := w.jobs.UpdateEmbeddingStatus(ctx, *job, domain.Pending, failures, retryAt)
 	if updateErr != nil {
 		return updateErr
 	}

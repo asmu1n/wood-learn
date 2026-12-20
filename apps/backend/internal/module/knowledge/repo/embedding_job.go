@@ -68,8 +68,8 @@ func (s *KnowledgeRepository) ClaimEmbedding(ctx context.Context, documentID, fi
 	}, nil
 }
 
-// FinishEmbedding 用同一次更新发布 runID 和文档就绪状态。
-func (s *KnowledgeRepository) FinishEmbedding(ctx context.Context, job knowledge.EmbeddingJob, status string, failures int, retryAt time.Time) (bool, error) {
+// UpdateEmbeddingStatus 用同一次更新发布 runID 和文档就绪状态。
+func (s *KnowledgeRepository) UpdateEmbeddingStatus(ctx context.Context, job knowledge.EmbeddingJob, status string, failures int, retryAt time.Time) (bool, error) {
 	var availableAt int64
 	if !retryAt.IsZero() {
 		availableAt = retryAt.UnixMilli()
