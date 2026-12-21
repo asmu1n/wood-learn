@@ -1,0 +1,35 @@
+{
+    "compileType": "miniprogram",
+    "miniprogramRoot": "dist/weapp/",
+    "projectname": "wood-learn",
+    "appid": "wxdd9f434e1b877025",
+    "setting": {
+        "urlCheck": true,
+        "es6": false,
+        "postcss": false,
+        "compileWorklet": false,
+        "minified": false,
+        "uglifyFileName": false,
+        "uploadWithSourceMap": true,
+        "enhance": false,
+        "packNpmManually": false,
+        "packNpmRelationList": [],
+        "minifyWXSS": true,
+        "minifyWXML": true,
+        "localPlugins": false,
+        "disableUseStrict": false,
+        "useCompilerPlugins": false,
+        "condition": false,
+        "babelSetting": {
+            "ignore": [],
+            "disablePlugins": [],
+            "outputPath": ""
+        }
+    },
+    "simulatorPluginLibVersion": {},
+    "packOptions": {
+        "ignore": [],
+        "include": []
+    },
+    "editorSetting": {}
+}

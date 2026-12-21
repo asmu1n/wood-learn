@@ -68,9 +68,18 @@ func (s *R2) OpenImage(ctx context.Context, key string) (io.ReadCloser, string, 
 		return nil, "", fmt.Errorf("r2 get image: %w", err)
 	}
 	contentType := aws.ToString(output.ContentType)
-	if !port.IsImageContentType(contentType) {
+	if !isImageContentType(contentType) {
 		output.Body.Close()
 		return nil, "", fmt.Errorf("stored object has an unsupported content type")
 	}
 	return output.Body, contentType, nil
+}
+
+func isImageContentType(contentType string) bool {
+	switch contentType {
+	case "image/png", "image/jpeg", "image/webp":
+		return true
+	default:
+		return false
+	}
 }

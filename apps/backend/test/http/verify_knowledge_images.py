@@ -12,7 +12,7 @@ from pathlib import Path
 import socket
 import subprocess
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Event, Thread
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urlsplit
@@ -29,6 +29,8 @@ PRIVATE_FACT = "蓝桐账本的档案编号是 J-921B。"
 class Fixtures(FixtureProviders):
     objects = {}
     requests = []
+    private_document_embedded = Event()
+    release_private_embedding = Event()
 
     def do_POST(self):
         if self.path == "/embedding/embeddings":
@@ -81,7 +83,7 @@ class Fixtures(FixtureProviders):
         })
 
     def embed(self):
-        if self.headers.get("Authorization") != "Bearer image-fixture-key":
+        if self.headers.get("Authorization") != "Bearer fixture-embedding-key":
             self.send_error(401)
             return
         request = self.read_request()
@@ -92,6 +94,11 @@ class Fixtures(FixtureProviders):
             relevant = PRIVATE_FACT in value or "semantic-signal" in value
             direction = [0, 1] if relevant else [1, 0]
             data.append({"index": index, "embedding": direction + [0] * 1022})
+        if any(PRIVATE_FACT in value for value in request["input"]):
+            self.private_document_embedded.set()
+            if not self.release_private_embedding.wait(6):
+                self.send_error(503)
+                return
         self.write_json({"data": list(reversed(data))})
 
     def generate_image(self):
@@ -184,35 +191,20 @@ def docx(message):
     return buffer.getvalue()
 
 
-def pdf():
-    content = b"BT /F1 12 Tf 20 70 Td (Visible PDF text for Wood Learn) Tj ET\n"
-    objects = [
-        b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 250 100] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
-        b"<< /Length " + str(len(content)).encode() + b" >>\nstream\n" + content + b"endstream",
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    ]
-    data = bytearray(b"%PDF-1.4\n")
-    offsets = []
-    for number, body in enumerate(objects, 1):
-        offsets.append(len(data))
-        data.extend(f"{number} 0 obj\n".encode() + body + b"\nendobj\n")
-    xref = len(data)
-    data.extend(f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode())
-    for offset in offsets:
-        data.extend(f"{offset:010d} 00000 n \n".encode())
-    data.extend(f"trailer\n<< /Size {len(objects)+1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode())
-    return bytes(data)
-
-
-def upload(client, filename, data, status=202, code=0):
+def upload(client, filename, data, status=202, code=0, *, original_name=None, extra_parts=()):
     boundary = uuid4().hex
+    parts = list(extra_parts)
+    if original_name is not None:
+        parts.append(('name="fileName"', original_name))
+    fields = b"".join(
+        f"--{boundary}\r\nContent-Disposition: form-data; {disposition}\r\n\r\n{value}\r\n".encode()
+        for disposition, value in parts
+    )
     body = (
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\n"
         "Content-Type: application/octet-stream\r\n\r\n"
     ).encode() + data + f"\r\n--{boundary}--\r\n".encode()
-    request = Request(client.base + "/api/knowledge/documents", body, {
+    request = Request(client.base + "/api/knowledge/documents", fields + body, {
         "Content-Type": f"multipart/form-data; boundary={boundary}",
         "Authorization": f"Bearer {client.token}",
     })
@@ -229,6 +221,7 @@ def upload(client, filename, data, status=202, code=0):
             return
         path = result.headers["Location"]
         assert path.endswith(obj["data"]["documentId"]) and obj["data"]["status"] == "pending"
+        assert obj["data"]["chunkCount"] > 0 and not obj["data"]["retryExhausted"]
         assert "chunks" not in obj["data"] and "payload" not in obj["data"]
         print(f"POST /api/knowledge/documents {filename} -> 202")
         return path
@@ -240,7 +233,7 @@ def wait_document(client, path, status):
         body, _, _ = client.request(path, 200, show=False)
         doc = body["data"]
         assert "chunks" not in doc and "payload" not in doc
-        if doc["status"] in {"ready", "failed"}:
+        if doc["status"] == "ready" or doc["retryExhausted"]:
             assert doc["status"] == status, doc
             print(f"GET document {doc['fileName']} -> 200 {doc['status']} ({doc['chunkCount']} chunks)")
             return doc
@@ -249,7 +242,7 @@ def wait_document(client, path, status):
 
 
 @contextmanager
-def server(binary, dsn, config, *, enable_images=True):
+def server(binary, dsn, config):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -259,8 +252,9 @@ def server(binary, dsn, config, *, enable_images=True):
         "POSTGRES_DSN": dsn,
         "WECHAT_APP_SECRET": "fixture-wechat-secret",
         "SILICONFLOW_API_KEY": "fixture-key",
-        "TAVILY_API_KEY": "",
-        "DASHSCOPE_API_KEY": "image-fixture-key" if enable_images else "",
+        "TAVILY_API_KEY": "fixture-tavily-key",
+        "WOOD_TEST_EMBEDDING_API_KEY": "fixture-embedding-key",
+        "DASHSCOPE_API_KEY": "image-fixture-key",
         "APP_R2_ACCESS_KEY_ID": "fixture-r2-id",
         "APP_R2_SECRET_ACCESS_KEY": "fixture-r2-key",
     }
@@ -307,9 +301,19 @@ def verify(binary, dsn, config):
         upload(guest, "guest.txt", b"hello", 401, 40100)
         owner, _ = login(guest, f"login-{run_id}-owner-1")
         other, _ = login(guest, f"login-{run_id}-other-1")
-        owner.request("/api/knowledge/documents?pageSize=51", 400, code=40000)
+        for query in ("page=", "pageSize=", "page=-1", "pageSize=0", "pageSize=invalid", "page=1000001", "pageSize=51"):
+            owner.request(f"/api/knowledge/documents?{query}", 400, code=40000)
 
         doc_path = upload(owner, "notes.md", ("早年气象测量。 " * 1000 + PRIVATE_FACT).encode())
+        try:
+            assert Fixtures.private_document_embedded.wait(5), "upload did not start embedding before the first quiz"
+            processing = owner.request(doc_path, 200)[0]["data"]
+            assert processing["status"] == "pending" and not processing["retryExhausted"] and processing["chunkCount"] > 4, processing
+            owner.request("/api/quizzes/tasks", 409, payload={
+                "topic": "qa-kb-indexing", "questionCount": 3, "documentId": processing["documentId"],
+            }, code=40900)
+        finally:
+            Fixtures.release_private_embedding.set()
         doc = wait_document(owner, doc_path, "ready")
         assert doc["chunkCount"] > 4
         other.request(doc_path, 404, code=40001)
@@ -319,22 +323,34 @@ def verify(binary, dsn, config):
         owner.request(doc_path, 409, code=40900, method="DELETE")
         owner.poll(active, "completed")
         assert other.request("/api/knowledge/documents", 200)[0]["data"]["items"] == []
-        other.request("/api/quiz-tasks", 404, payload={
+        other.request("/api/quizzes/tasks", 404, payload={
             "topic": "qa-kb-doc 蓝桐账本", "questionCount": 3, "documentId": doc["documentId"],
         }, code=40001)
 
-        data = [("plain.txt", b"plain text"), ("fixture.docx", docx("private DOCX text")), ("fixture.pdf", pdf())]
-        for name, contents in data:
-            assert wait_document(owner, upload(owner, name, contents), "ready")["chunkCount"] == 1
-        invalid = wait_document(owner, upload(owner, "invalid.txt", b"\xff"), "failed")
-        assert invalid["error"] and invalid["chunkCount"] == 0
-        owner.request("/api/quiz-tasks", 409, payload={
-            "topic": "qa-kb-failed", "questionCount": 3, "documentId": invalid["documentId"],
-        }, code=40900)
+        plain_path = upload(owner, "temporary-upload", b"plain text", original_name="微信会话.txt")
+        assert wait_document(owner, plain_path, "ready")["fileName"] == "微信会话.txt"
+        word_path = upload(owner, "fixture.docx", docx("private DOCX text"))
+        assert wait_document(owner, word_path, "ready")["chunkCount"] == 1
+        upload(owner, "fixture.PDF", b"%PDF-1.4\n", 400, 40000)
+        upload(owner, "temporary-upload", b"%PDF-1.4\n", 400, 40000, original_name="fixture.pdf")
+        upload(owner, "invalid.txt", b"\xff", 400, 40000)
+        upload(owner, "empty.md", b"  ", 400, 40000)
+        upload(owner, "broken.docx", b"broken", 400, 40000)
         upload(owner, "format.exe", b"irrelevant", 400, 40000)
+        for name in ("", "中" * 86):
+            upload(owner, "valid.txt", b"plain text", 400, 40000, original_name=name)
+        single_path = upload(other, "second.txt", b"ignored file content", original_name="second.txt", extra_parts=[
+            ('name="file"; filename="temporary-upload"', "first"),
+            ('name="fileName"', "first.txt"),
+            ('name="extra"', "ignored field"),
+        ])
+        single = wait_document(other, single_path, "ready")
+        assert single["fileName"] == "first.txt" and single["size"] == len(b"first")
+        assert len(other.request("/api/knowledge/documents", 200)[0]["data"]["items"]) == 1
+        other.request(single_path, 200, method="DELETE")
         upload(owner, "large.txt", b"x" * (10 * 1024 * 1024 + 1), 413, 40000)
         items = owner.request("/api/knowledge/documents?page=1&pageSize=10", 200)[0]["data"]["items"]
-        assert len(items) == 5 and all("payload" not in item and "chunks" not in item for item in items)
+        assert len(items) == 3 and all("payload" not in item and "chunks" not in item for item in items)
 
         start_calls = len(Fixtures.requests)
         quiz_path = create_quiz(owner, "qa-kb-doc semantic-signal", documentId=doc["documentId"], generateImages=True)
@@ -342,7 +358,12 @@ def verify(binary, dsn, config):
         assert quiz["questions"][0]["options"][0]["text"] == "J-921B"
         assert quiz["knowledgeSource"]["documentId"] == doc["documentId"]
         assert 1 <= quiz["knowledgeSource"]["chunkCount"] <= 4
-        images = [question["imageUrl"] for question in quiz["questions"] if "imageUrl" in question]
+        images = []
+        for question in quiz["questions"]:
+            if "imageUrl" in question:
+                image_path = question["imageUrl"]
+                assert image_path == f'/api/quizzes/{quiz["quizId"]}/images/{question["id"]}'
+                images.append(image_path)
         assert len(images) == 2 and len(Fixtures.requests) == start_calls + 2, (
             quiz, len(Fixtures.requests) - start_calls, len(Fixtures.objects),
         )
@@ -371,17 +392,15 @@ def verify(binary, dsn, config):
     )
     changed_prefix = config.with_name("different-r2-prefix.yml")
     changed_prefix.write_text(config.read_text().replace("key_prefix: wood-check", "key_prefix: newer-assets"))
-    with server(binary, dsn, changed_prefix, enable_images=False) as guest:
+    with server(binary, dsn, changed_prefix) as guest:
         owner = Client(guest.base, owner.token)
         assert owner.request(quiz_path, 200)[0]["data"]["result"] == quiz
         read_image(owner, images[0])
         assert owner.request(doc_path, 200)[0]["data"] == doc
-        result = owner.poll(create_quiz(owner, "qa-no-image-config", generateImages=True), "completed")["result"]
-        assert result["imageNotices"][0]["code"] == "images_unavailable"
         assert owner.request(doc_path, 200, method="DELETE")[0]["data"] is None
         owner.request(doc_path, 404, code=40001)
         owner.request(doc_path, 404, code=40001, method="DELETE")
-        owner.request("/api/quiz-tasks", 404, payload={
+        owner.request("/api/quizzes/tasks", 404, payload={
             "topic": "deleted source", "questionCount": 3, "documentId": doc["documentId"],
         }, code=40001)
         assert owner.request(quiz_path, 200)[0]["data"]["result"] == quiz
@@ -420,7 +439,6 @@ def verify_concurrent_quota(binary, dsn, config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
-    parser.add_argument("--pdf-command", default="pdftotext")
     args = parser.parse_args()
     dsn = os.environ.get("WOOD_TEST_POSTGRES_DSN")
     if not dsn:
@@ -452,17 +470,18 @@ wechat:
 knowledge:
   max_documents_per_user: 10
   parse_timeout: 8s
-  pdf_command: {json.dumps(args.pdf_command)}
 rag:
-  enabled: true
-  timeout: 2s
+  timeout: 8s
   embedding:
     base_url: "{url}/embedding"
     model: text-embedding-v4
     dimensions: 1024
-    api_key: "${{DASHSCOPE_API_KEY}}"
+    api_key: "${{WOOD_TEST_EMBEDDING_API_KEY}}"
+tavily:
+  base_url: "{url}/tavily"
+  api_key: "${{TAVILY_API_KEY}}"
+  timeout: 2s
 images:
-  enabled: true
   api_key: "${{DASHSCOPE_API_KEY}}"
   endpoint: "{url}/dashscope/generation"
   model: qwen-image-3.0

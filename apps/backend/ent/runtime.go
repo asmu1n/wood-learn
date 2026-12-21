@@ -12,6 +12,8 @@ import (
 	"wood-learn/backend/ent/schema"
 	"wood-learn/backend/ent/user"
 	"wood-learn/backend/ent/usersession"
+
+	"github.com/google/uuid"
 )
 
 // The init function reads all schema descriptors with runtime code
@@ -20,18 +22,34 @@ import (
 func init() {
 	documentembeddingFields := schema.DocumentEmbedding{}.Fields()
 	_ = documentembeddingFields
+	// documentembeddingDescOwnerID is the schema descriptor for owner_id field.
+	documentembeddingDescOwnerID := documentembeddingFields[1].Descriptor()
+	// documentembedding.OwnerIDValidator is a validator for the "owner_id" field. It is called by the builders before save.
+	documentembedding.OwnerIDValidator = documentembeddingDescOwnerID.Validators[0].(func(string) error)
+	// documentembeddingDescIndexRunID is the schema descriptor for index_run_id field.
+	documentembeddingDescIndexRunID := documentembeddingFields[2].Descriptor()
+	// documentembedding.IndexRunIDValidator is a validator for the "index_run_id" field. It is called by the builders before save.
+	documentembedding.IndexRunIDValidator = documentembeddingDescIndexRunID.Validators[0].(func(string) error)
 	// documentembeddingDescDocumentID is the schema descriptor for document_id field.
-	documentembeddingDescDocumentID := documentembeddingFields[0].Descriptor()
+	documentembeddingDescDocumentID := documentembeddingFields[4].Descriptor()
 	// documentembedding.DocumentIDValidator is a validator for the "document_id" field. It is called by the builders before save.
 	documentembedding.DocumentIDValidator = documentembeddingDescDocumentID.Validators[0].(func(string) error)
 	// documentembeddingDescFingerprint is the schema descriptor for fingerprint field.
-	documentembeddingDescFingerprint := documentembeddingFields[1].Descriptor()
+	documentembeddingDescFingerprint := documentembeddingFields[5].Descriptor()
 	// documentembedding.FingerprintValidator is a validator for the "fingerprint" field. It is called by the builders before save.
 	documentembedding.FingerprintValidator = documentembeddingDescFingerprint.Validators[0].(func(string) error)
 	// documentembeddingDescPosition is the schema descriptor for position field.
-	documentembeddingDescPosition := documentembeddingFields[2].Descriptor()
+	documentembeddingDescPosition := documentembeddingFields[6].Descriptor()
 	// documentembedding.PositionValidator is a validator for the "position" field. It is called by the builders before save.
 	documentembedding.PositionValidator = documentembeddingDescPosition.Validators[0].(func(int) error)
+	// documentembeddingDescContent is the schema descriptor for content field.
+	documentembeddingDescContent := documentembeddingFields[7].Descriptor()
+	// documentembedding.ContentValidator is a validator for the "content" field. It is called by the builders before save.
+	documentembedding.ContentValidator = documentembeddingDescContent.Validators[0].(func(string) error)
+	// documentembeddingDescID is the schema descriptor for id field.
+	documentembeddingDescID := documentembeddingFields[0].Descriptor()
+	// documentembedding.DefaultID holds the default value on creation for the id field.
+	documentembedding.DefaultID = documentembeddingDescID.Default.(func() uuid.UUID)
 	imagegrantFields := schema.ImageGrant{}.Fields()
 	_ = imagegrantFields
 	// imagegrantDescOwnerID is the schema descriptor for owner_id field.
@@ -65,21 +83,37 @@ func init() {
 	// knowledgedocument.SizeValidator is a validator for the "size" field. It is called by the builders before save.
 	knowledgedocument.SizeValidator = knowledgedocumentDescSize.Validators[0].(func(int) error)
 	// knowledgedocumentDescChunkCount is the schema descriptor for chunk_count field.
-	knowledgedocumentDescChunkCount := knowledgedocumentFields[8].Descriptor()
-	// knowledgedocument.DefaultChunkCount holds the default value on creation for the chunk_count field.
-	knowledgedocument.DefaultChunkCount = knowledgedocumentDescChunkCount.Default.(int)
+	knowledgedocumentDescChunkCount := knowledgedocumentFields[7].Descriptor()
 	// knowledgedocument.ChunkCountValidator is a validator for the "chunk_count" field. It is called by the builders before save.
 	knowledgedocument.ChunkCountValidator = knowledgedocumentDescChunkCount.Validators[0].(func(int) error)
 	// knowledgedocumentDescLeaseUntil is the schema descriptor for lease_until field.
-	knowledgedocumentDescLeaseUntil := knowledgedocumentFields[9].Descriptor()
+	knowledgedocumentDescLeaseUntil := knowledgedocumentFields[8].Descriptor()
 	// knowledgedocument.DefaultLeaseUntil holds the default value on creation for the lease_until field.
 	knowledgedocument.DefaultLeaseUntil = knowledgedocumentDescLeaseUntil.Default.(int64)
 	// knowledgedocumentDescErrorMessage is the schema descriptor for error_message field.
-	knowledgedocumentDescErrorMessage := knowledgedocumentFields[10].Descriptor()
+	knowledgedocumentDescErrorMessage := knowledgedocumentFields[9].Descriptor()
 	// knowledgedocument.DefaultErrorMessage holds the default value on creation for the error_message field.
 	knowledgedocument.DefaultErrorMessage = knowledgedocumentDescErrorMessage.Default.(string)
+	// knowledgedocumentDescIndexRunID is the schema descriptor for index_run_id field.
+	knowledgedocumentDescIndexRunID := knowledgedocumentFields[10].Descriptor()
+	// knowledgedocument.DefaultIndexRunID holds the default value on creation for the index_run_id field.
+	knowledgedocument.DefaultIndexRunID = knowledgedocumentDescIndexRunID.Default.(string)
+	// knowledgedocument.IndexRunIDValidator is a validator for the "index_run_id" field. It is called by the builders before save.
+	knowledgedocument.IndexRunIDValidator = knowledgedocumentDescIndexRunID.Validators[0].(func(string) error)
+	// knowledgedocumentDescEmbeddingFingerprint is the schema descriptor for embedding_fingerprint field.
+	knowledgedocumentDescEmbeddingFingerprint := knowledgedocumentFields[11].Descriptor()
+	// knowledgedocument.DefaultEmbeddingFingerprint holds the default value on creation for the embedding_fingerprint field.
+	knowledgedocument.DefaultEmbeddingFingerprint = knowledgedocumentDescEmbeddingFingerprint.Default.(string)
+	// knowledgedocument.EmbeddingFingerprintValidator is a validator for the "embedding_fingerprint" field. It is called by the builders before save.
+	knowledgedocument.EmbeddingFingerprintValidator = knowledgedocumentDescEmbeddingFingerprint.Validators[0].(func(string) error)
+	// knowledgedocumentDescEmbeddingFailures is the schema descriptor for embedding_failures field.
+	knowledgedocumentDescEmbeddingFailures := knowledgedocumentFields[12].Descriptor()
+	// knowledgedocument.DefaultEmbeddingFailures holds the default value on creation for the embedding_failures field.
+	knowledgedocument.DefaultEmbeddingFailures = knowledgedocumentDescEmbeddingFailures.Default.(int)
+	// knowledgedocument.EmbeddingFailuresValidator is a validator for the "embedding_failures" field. It is called by the builders before save.
+	knowledgedocument.EmbeddingFailuresValidator = knowledgedocumentDescEmbeddingFailures.Validators[0].(func(int) error)
 	// knowledgedocumentDescCreatedAt is the schema descriptor for created_at field.
-	knowledgedocumentDescCreatedAt := knowledgedocumentFields[11].Descriptor()
+	knowledgedocumentDescCreatedAt := knowledgedocumentFields[13].Descriptor()
 	// knowledgedocument.DefaultCreatedAt holds the default value on creation for the created_at field.
 	knowledgedocument.DefaultCreatedAt = knowledgedocumentDescCreatedAt.Default.(func() time.Time)
 	// knowledgedocumentDescID is the schema descriptor for id field.

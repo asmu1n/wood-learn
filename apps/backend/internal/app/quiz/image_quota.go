@@ -5,24 +5,25 @@ import (
 	"errors"
 
 	domain "wood-learn/backend/internal/module/quiz"
-	"wood-learn/backend/internal/module/user"
+	userdomain "wood-learn/backend/internal/module/user"
 	"wood-learn/backend/internal/port"
 )
 
 type ImageQuota struct {
-	grants domain.ImageGrants
-	tx     port.TxManager
-	owners user.OwnerLocker
+	grants   domain.ImageGrants
+	tx       port.TxManager
+	userrepo userdomain.Repository
 }
 
-func NewImageQuota(grants domain.ImageGrants, tx port.TxManager, owners user.OwnerLocker) *ImageQuota {
-	return &ImageQuota{grants: grants, tx: tx, owners: owners}
+func NewImageQuota(grants domain.ImageGrants, tx port.TxManager, userrepo userdomain.Repository) *ImageQuota {
+	return &ImageQuota{grants: grants, tx: tx, userrepo: userrepo}
 }
 
+// ReserveImages 持有用户行锁检查并写入配图额度，同一任务重试时沿用已保存的授权。
 func (q *ImageQuota) ReserveImages(ctx context.Context, ownerID, taskID, day string, requested, limit int) (int, error) {
 	var granted int
 	err := q.tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
-		if err := q.owners.LockOwner(ctx, ownerID); err != nil {
+		if err := q.userrepo.LockOwner(ctx, ownerID); err != nil {
 			return err
 		}
 		previous, err := q.grants.FindImageGrant(ctx, taskID)

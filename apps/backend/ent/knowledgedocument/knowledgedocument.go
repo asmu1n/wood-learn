@@ -25,8 +25,6 @@ const (
 	FieldSize = "size"
 	// FieldStatus holds the string denoting the status field in the database.
 	FieldStatus = "status"
-	// FieldPayload holds the string denoting the payload field in the database.
-	FieldPayload = "payload"
 	// FieldChunks holds the string denoting the chunks field in the database.
 	FieldChunks = "chunks"
 	// FieldChunkCount holds the string denoting the chunk_count field in the database.
@@ -35,6 +33,12 @@ const (
 	FieldLeaseUntil = "lease_until"
 	// FieldErrorMessage holds the string denoting the error_message field in the database.
 	FieldErrorMessage = "error_message"
+	// FieldIndexRunID holds the string denoting the index_run_id field in the database.
+	FieldIndexRunID = "index_run_id"
+	// FieldEmbeddingFingerprint holds the string denoting the embedding_fingerprint field in the database.
+	FieldEmbeddingFingerprint = "embedding_fingerprint"
+	// FieldEmbeddingFailures holds the string denoting the embedding_failures field in the database.
+	FieldEmbeddingFailures = "embedding_failures"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// EdgeEmbeddings holds the string denoting the embeddings edge name in mutations.
@@ -44,10 +48,10 @@ const (
 	// Table holds the table name of the knowledgedocument in the database.
 	Table = "knowledge_documents"
 	// EmbeddingsTable is the table that holds the embeddings relation/edge.
-	EmbeddingsTable = "document_embeddings"
+	EmbeddingsTable = "document_chunk_vectors"
 	// EmbeddingsInverseTable is the table name for the DocumentEmbedding entity.
 	// It exists in this package in order to avoid circular dependency with the "documentembedding" package.
-	EmbeddingsInverseTable = "document_embeddings"
+	EmbeddingsInverseTable = "document_chunk_vectors"
 	// EmbeddingsColumn is the table column denoting the embeddings relation/edge.
 	EmbeddingsColumn = "document_id"
 	// OwnerTable is the table that holds the owner relation/edge.
@@ -67,11 +71,13 @@ var Columns = []string{
 	FieldFileType,
 	FieldSize,
 	FieldStatus,
-	FieldPayload,
 	FieldChunks,
 	FieldChunkCount,
 	FieldLeaseUntil,
 	FieldErrorMessage,
+	FieldIndexRunID,
+	FieldEmbeddingFingerprint,
+	FieldEmbeddingFailures,
 	FieldCreatedAt,
 }
 
@@ -92,14 +98,24 @@ var (
 	FileNameValidator func(string) error
 	// SizeValidator is a validator for the "size" field. It is called by the builders before save.
 	SizeValidator func(int) error
-	// DefaultChunkCount holds the default value on creation for the "chunk_count" field.
-	DefaultChunkCount int
 	// ChunkCountValidator is a validator for the "chunk_count" field. It is called by the builders before save.
 	ChunkCountValidator func(int) error
 	// DefaultLeaseUntil holds the default value on creation for the "lease_until" field.
 	DefaultLeaseUntil int64
 	// DefaultErrorMessage holds the default value on creation for the "error_message" field.
 	DefaultErrorMessage string
+	// DefaultIndexRunID holds the default value on creation for the "index_run_id" field.
+	DefaultIndexRunID string
+	// IndexRunIDValidator is a validator for the "index_run_id" field. It is called by the builders before save.
+	IndexRunIDValidator func(string) error
+	// DefaultEmbeddingFingerprint holds the default value on creation for the "embedding_fingerprint" field.
+	DefaultEmbeddingFingerprint string
+	// EmbeddingFingerprintValidator is a validator for the "embedding_fingerprint" field. It is called by the builders before save.
+	EmbeddingFingerprintValidator func(string) error
+	// DefaultEmbeddingFailures holds the default value on creation for the "embedding_failures" field.
+	DefaultEmbeddingFailures int
+	// EmbeddingFailuresValidator is a validator for the "embedding_failures" field. It is called by the builders before save.
+	EmbeddingFailuresValidator func(int) error
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultID holds the default value on creation for the "id" field.
@@ -141,10 +157,8 @@ const DefaultStatus = StatusPending
 
 // Status values.
 const (
-	StatusPending    Status = "pending"
-	StatusProcessing Status = "processing"
-	StatusReady      Status = "ready"
-	StatusFailed     Status = "failed"
+	StatusPending Status = "pending"
+	StatusReady   Status = "ready"
 )
 
 func (s Status) String() string {
@@ -154,7 +168,7 @@ func (s Status) String() string {
 // StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
 func StatusValidator(s Status) error {
 	switch s {
-	case StatusPending, StatusProcessing, StatusReady, StatusFailed:
+	case StatusPending, StatusReady:
 		return nil
 	default:
 		return fmt.Errorf("knowledgedocument: invalid enum value for status field: %q", s)
@@ -207,6 +221,21 @@ func ByLeaseUntil(opts ...sql.OrderTermOption) OrderOption {
 // ByErrorMessage orders the results by the error_message field.
 func ByErrorMessage(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldErrorMessage, opts...).ToFunc()
+}
+
+// ByIndexRunID orders the results by the index_run_id field.
+func ByIndexRunID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldIndexRunID, opts...).ToFunc()
+}
+
+// ByEmbeddingFingerprint orders the results by the embedding_fingerprint field.
+func ByEmbeddingFingerprint(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEmbeddingFingerprint, opts...).ToFunc()
+}
+
+// ByEmbeddingFailures orders the results by the embedding_failures field.
+func ByEmbeddingFailures(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEmbeddingFailures, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

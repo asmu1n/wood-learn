@@ -4,29 +4,29 @@
 @extractTaskId = 00000000-0000-4000-8000-000000000000
 
 ### 搜索主题，预期 202 / code 0。将 taskId 填入 searchTaskId。
-POST {{baseUrl}}/api/quiz-tasks
+POST {{baseUrl}}/api/quizzes/tasks
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"topic":"Go slices 的增长与底层数组","questionCount":3,"difficulty":"easy","webSearch":true}
 
 ### 轮询搜索出题结果，检查 sources 或 webNotices
-GET {{baseUrl}}/api/quiz-tasks/{{searchTaskId}}
+GET {{baseUrl}}/api/quizzes/tasks/{{searchTaskId}}
 Authorization: Bearer {{token}}
 
 ### 提取指定公开网页，预期 202 / code 0。将 taskId 填入 extractTaskId。
-POST {{baseUrl}}/api/quiz-tasks
+POST {{baseUrl}}/api/quizzes/tasks
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"topic":"Go slices 的增长与底层数组","questionCount":3,"difficulty":"easy","sourceUrls":["https://go.dev/blog/slices-intro"]}
 
 ### 轮询提取出题结果，检查 sources 或 webNotices
-GET {{baseUrl}}/api/quiz-tasks/{{extractTaskId}}
+GET {{baseUrl}}/api/quizzes/tasks/{{extractTaskId}}
 Authorization: Bearer {{token}}
 
 ### 无效来源，预期 400 / code 40000
-POST {{baseUrl}}/api/quiz-tasks
+POST {{baseUrl}}/api/quizzes/tasks
 Authorization: Bearer {{token}}
 Content-Type: application/json
 

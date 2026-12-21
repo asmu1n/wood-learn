@@ -4,10 +4,9 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v5"
-	"github.com/labstack/echo/v5/middleware"
 
 	"wood-learn/backend/internal/app/user"
-	"wood-learn/backend/internal/httpapi/auth"
+	"wood-learn/backend/internal/httpapi/middleware"
 	domain "wood-learn/backend/internal/module/user"
 	"wood-learn/backend/internal/pkg/response"
 )
@@ -20,24 +19,12 @@ func NewHandler(service *user.Service) *Handler {
 	return &Handler{service: service}
 }
 
-func (h *Handler) RegisterRoutes(api *echo.Group) {
-	api.POST("/auth/wechat/login", h.login, middleware.BodyLimit(4096))
-	require := auth.Require(h.service)
-	api.GET("/me", h.profile, require)
-	profileLimit := middleware.BodyLimit(8192)
-	api.PATCH("/me", h.updateProfile, require, profileLimit)
-	// wx.request does not expose PATCH. Keep the same validation and partial-update semantics.
-	api.POST("/me", h.updateProfile, require, profileLimit)
-}
-
 func (h *Handler) login(c *echo.Context) error {
-	var req struct {
-		Code string `json:"code"`
-	}
-	if err := c.Bind(&req); err != nil {
+	var params loginParams
+	if err := echo.BindBody(c, &params); err != nil {
 		return err
 	}
-	result, err := h.service.Login(c.Request().Context(), req.Code)
+	result, err := h.service.Login(c.Request().Context(), params.Code)
 	if err != nil {
 		return err
 	}
@@ -46,7 +33,12 @@ func (h *Handler) login(c *echo.Context) error {
 }
 
 func (h *Handler) profile(c *echo.Context) error {
-	profile, err := h.service.Profile(c.Request().Context(), auth.UserID(c))
+	actorID, err := middleware.GetLoginUserID(c)
+	if err != nil {
+		return err
+	}
+
+	profile, err := h.service.Profile(c.Request().Context(), actorID)
 	if err != nil {
 		return err
 	}
@@ -54,11 +46,16 @@ func (h *Handler) profile(c *echo.Context) error {
 }
 
 func (h *Handler) updateProfile(c *echo.Context) error {
-	var patch domain.ProfilePatch
-	if err := c.Bind(&patch); err != nil {
+	actorID, err := middleware.GetLoginUserID(c)
+	if err != nil {
 		return err
 	}
-	profile, err := h.service.UpdateProfile(c.Request().Context(), auth.UserID(c), patch)
+
+	var params updateProfileParams
+	if err := echo.BindBody(c, &params); err != nil {
+		return err
+	}
+	profile, err := h.service.UpdateProfile(c.Request().Context(), actorID, domain.ProfilePatch(params))
 	if err != nil {
 		return err
 	}

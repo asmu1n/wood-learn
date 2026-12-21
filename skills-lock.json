@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "developing-genkit-go": {
+      "commit": "20ca3bed21efff2a757848e9ac018e448935faa2",
+      "computedHash": "26a9de24a313b2d2d27a7888286a267c98242ded9473b6bfa3de799cdccdbdfd",
+      "skillPath": "skills/developing-genkit-go/SKILL.md",
+      "source": "genkit-ai/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

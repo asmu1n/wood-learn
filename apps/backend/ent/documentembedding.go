@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"wood-learn/backend/ent/documentembedding"
@@ -10,6 +11,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/google/uuid"
 	pgvector "github.com/pgvector/pgvector-go"
 )
 
@@ -17,13 +19,21 @@ import (
 type DocumentEmbedding struct {
 	config `json:"-"`
 	// ID of the ent.
-	ID int `json:"id,omitempty"`
+	ID uuid.UUID `json:"id,omitempty"`
+	// OwnerID holds the value of the "owner_id" field.
+	OwnerID string `json:"owner_id,omitempty"`
+	// IndexRunID holds the value of the "index_run_id" field.
+	IndexRunID string `json:"index_run_id,omitempty"`
+	// Metadata holds the value of the "metadata" field.
+	Metadata map[string]interface{} `json:"-"`
 	// DocumentID holds the value of the "document_id" field.
 	DocumentID string `json:"document_id,omitempty"`
 	// Fingerprint holds the value of the "fingerprint" field.
 	Fingerprint string `json:"fingerprint,omitempty"`
 	// Position holds the value of the "position" field.
 	Position int `json:"position,omitempty"`
+	// Content holds the value of the "content" field.
+	Content string `json:"-"`
 	// Embedding holds the value of the "embedding" field.
 	Embedding pgvector.Vector `json:"-"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -57,12 +67,16 @@ func (*DocumentEmbedding) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case documentembedding.FieldMetadata:
+			values[i] = new([]byte)
 		case documentembedding.FieldEmbedding:
 			values[i] = new(pgvector.Vector)
-		case documentembedding.FieldID, documentembedding.FieldPosition:
+		case documentembedding.FieldPosition:
 			values[i] = new(sql.NullInt64)
-		case documentembedding.FieldDocumentID, documentembedding.FieldFingerprint:
+		case documentembedding.FieldOwnerID, documentembedding.FieldIndexRunID, documentembedding.FieldDocumentID, documentembedding.FieldFingerprint, documentembedding.FieldContent:
 			values[i] = new(sql.NullString)
+		case documentembedding.FieldID:
+			values[i] = new(uuid.UUID)
 		default:
 			values[i] = new(sql.UnknownType)
 		}
@@ -79,11 +93,31 @@ func (_m *DocumentEmbedding) assignValues(columns []string, values []any) error 
 	for i := range columns {
 		switch columns[i] {
 		case documentembedding.FieldID:
-			value, ok := values[i].(*sql.NullInt64)
-			if !ok {
-				return fmt.Errorf("unexpected type %T for field id", value)
+			if value, ok := values[i].(*uuid.UUID); !ok {
+				return fmt.Errorf("unexpected type %T for field id", values[i])
+			} else if value != nil {
+				_m.ID = *value
 			}
-			_m.ID = int(value.Int64)
+		case documentembedding.FieldOwnerID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field owner_id", values[i])
+			} else if value.Valid {
+				_m.OwnerID = value.String
+			}
+		case documentembedding.FieldIndexRunID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field index_run_id", values[i])
+			} else if value.Valid {
+				_m.IndexRunID = value.String
+			}
+		case documentembedding.FieldMetadata:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field metadata", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Metadata); err != nil {
+					return fmt.Errorf("unmarshal field metadata: %w", err)
+				}
+			}
 		case documentembedding.FieldDocumentID:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field document_id", values[i])
@@ -101,6 +135,12 @@ func (_m *DocumentEmbedding) assignValues(columns []string, values []any) error 
 				return fmt.Errorf("unexpected type %T for field position", values[i])
 			} else if value.Valid {
 				_m.Position = int(value.Int64)
+			}
+		case documentembedding.FieldContent:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field content", values[i])
+			} else if value.Valid {
+				_m.Content = value.String
 			}
 		case documentembedding.FieldEmbedding:
 			if value, ok := values[i].(*pgvector.Vector); !ok {
@@ -149,6 +189,14 @@ func (_m *DocumentEmbedding) String() string {
 	var builder strings.Builder
 	builder.WriteString("DocumentEmbedding(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("owner_id=")
+	builder.WriteString(_m.OwnerID)
+	builder.WriteString(", ")
+	builder.WriteString("index_run_id=")
+	builder.WriteString(_m.IndexRunID)
+	builder.WriteString(", ")
+	builder.WriteString("metadata=<sensitive>")
+	builder.WriteString(", ")
 	builder.WriteString("document_id=")
 	builder.WriteString(_m.DocumentID)
 	builder.WriteString(", ")
@@ -157,6 +205,8 @@ func (_m *DocumentEmbedding) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("position=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Position))
+	builder.WriteString(", ")
+	builder.WriteString("content=<sensitive>")
 	builder.WriteString(", ")
 	builder.WriteString("embedding=<sensitive>")
 	builder.WriteByte(')')

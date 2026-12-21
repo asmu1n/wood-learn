@@ -9,9 +9,11 @@ import (
 	"wood-learn/backend/ent/documentembedding"
 	"wood-learn/backend/ent/knowledgedocument"
 
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/google/uuid"
 	pgvector "github.com/pgvector/pgvector-go"
 )
 
@@ -21,6 +23,24 @@ type DocumentEmbeddingCreate struct {
 	mutation *DocumentEmbeddingMutation
 	hooks    []Hook
 	conflict []sql.ConflictOption
+}
+
+// SetOwnerID sets the "owner_id" field.
+func (_c *DocumentEmbeddingCreate) SetOwnerID(v string) *DocumentEmbeddingCreate {
+	_c.mutation.SetOwnerID(v)
+	return _c
+}
+
+// SetIndexRunID sets the "index_run_id" field.
+func (_c *DocumentEmbeddingCreate) SetIndexRunID(v string) *DocumentEmbeddingCreate {
+	_c.mutation.SetIndexRunID(v)
+	return _c
+}
+
+// SetMetadata sets the "metadata" field.
+func (_c *DocumentEmbeddingCreate) SetMetadata(v map[string]interface{}) *DocumentEmbeddingCreate {
+	_c.mutation.SetMetadata(v)
+	return _c
 }
 
 // SetDocumentID sets the "document_id" field.
@@ -41,9 +61,29 @@ func (_c *DocumentEmbeddingCreate) SetPosition(v int) *DocumentEmbeddingCreate {
 	return _c
 }
 
+// SetContent sets the "content" field.
+func (_c *DocumentEmbeddingCreate) SetContent(v string) *DocumentEmbeddingCreate {
+	_c.mutation.SetContent(v)
+	return _c
+}
+
 // SetEmbedding sets the "embedding" field.
 func (_c *DocumentEmbeddingCreate) SetEmbedding(v pgvector.Vector) *DocumentEmbeddingCreate {
 	_c.mutation.SetEmbedding(v)
+	return _c
+}
+
+// SetID sets the "id" field.
+func (_c *DocumentEmbeddingCreate) SetID(v uuid.UUID) *DocumentEmbeddingCreate {
+	_c.mutation.SetID(v)
+	return _c
+}
+
+// SetNillableID sets the "id" field if the given value is not nil.
+func (_c *DocumentEmbeddingCreate) SetNillableID(v *uuid.UUID) *DocumentEmbeddingCreate {
+	if v != nil {
+		_c.SetID(*v)
+	}
 	return _c
 }
 
@@ -59,6 +99,7 @@ func (_c *DocumentEmbeddingCreate) Mutation() *DocumentEmbeddingMutation {
 
 // Save creates the DocumentEmbedding in the database.
 func (_c *DocumentEmbeddingCreate) Save(ctx context.Context) (*DocumentEmbedding, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -84,8 +125,35 @@ func (_c *DocumentEmbeddingCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *DocumentEmbeddingCreate) defaults() {
+	if _, ok := _c.mutation.ID(); !ok {
+		v := documentembedding.DefaultID()
+		_c.mutation.SetID(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *DocumentEmbeddingCreate) check() error {
+	if _, ok := _c.mutation.OwnerID(); !ok {
+		return &ValidationError{Name: "owner_id", err: errors.New(`ent: missing required field "DocumentEmbedding.owner_id"`)}
+	}
+	if v, ok := _c.mutation.OwnerID(); ok {
+		if err := documentembedding.OwnerIDValidator(v); err != nil {
+			return &ValidationError{Name: "owner_id", err: fmt.Errorf(`ent: validator failed for field "DocumentEmbedding.owner_id": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.IndexRunID(); !ok {
+		return &ValidationError{Name: "index_run_id", err: errors.New(`ent: missing required field "DocumentEmbedding.index_run_id"`)}
+	}
+	if v, ok := _c.mutation.IndexRunID(); ok {
+		if err := documentembedding.IndexRunIDValidator(v); err != nil {
+			return &ValidationError{Name: "index_run_id", err: fmt.Errorf(`ent: validator failed for field "DocumentEmbedding.index_run_id": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.Metadata(); !ok {
+		return &ValidationError{Name: "metadata", err: errors.New(`ent: missing required field "DocumentEmbedding.metadata"`)}
+	}
 	if _, ok := _c.mutation.DocumentID(); !ok {
 		return &ValidationError{Name: "document_id", err: errors.New(`ent: missing required field "DocumentEmbedding.document_id"`)}
 	}
@@ -110,6 +178,14 @@ func (_c *DocumentEmbeddingCreate) check() error {
 			return &ValidationError{Name: "position", err: fmt.Errorf(`ent: validator failed for field "DocumentEmbedding.position": %w`, err)}
 		}
 	}
+	if _, ok := _c.mutation.Content(); !ok {
+		return &ValidationError{Name: "content", err: errors.New(`ent: missing required field "DocumentEmbedding.content"`)}
+	}
+	if v, ok := _c.mutation.Content(); ok {
+		if err := documentembedding.ContentValidator(v); err != nil {
+			return &ValidationError{Name: "content", err: fmt.Errorf(`ent: validator failed for field "DocumentEmbedding.content": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.Embedding(); !ok {
 		return &ValidationError{Name: "embedding", err: errors.New(`ent: missing required field "DocumentEmbedding.embedding"`)}
 	}
@@ -130,8 +206,13 @@ func (_c *DocumentEmbeddingCreate) sqlSave(ctx context.Context) (*DocumentEmbedd
 		}
 		return nil, err
 	}
-	id := _spec.ID.Value.(int64)
-	_node.ID = int(id)
+	if _spec.ID.Value != nil {
+		if id, ok := _spec.ID.Value.(*uuid.UUID); ok {
+			_node.ID = *id
+		} else if err := _node.ID.Scan(_spec.ID.Value); err != nil {
+			return nil, err
+		}
+	}
 	_c.mutation.id = &_node.ID
 	_c.mutation.done = true
 	return _node, nil
@@ -140,9 +221,25 @@ func (_c *DocumentEmbeddingCreate) sqlSave(ctx context.Context) (*DocumentEmbedd
 func (_c *DocumentEmbeddingCreate) createSpec() (*DocumentEmbedding, *sqlgraph.CreateSpec) {
 	var (
 		_node = &DocumentEmbedding{config: _c.config}
-		_spec = sqlgraph.NewCreateSpec(documentembedding.Table, sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt))
+		_spec = sqlgraph.NewCreateSpec(documentembedding.Table, sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeUUID))
 	)
 	_spec.OnConflict = _c.conflict
+	if id, ok := _c.mutation.ID(); ok {
+		_node.ID = id
+		_spec.ID.Value = &id
+	}
+	if value, ok := _c.mutation.OwnerID(); ok {
+		_spec.SetField(documentembedding.FieldOwnerID, field.TypeString, value)
+		_node.OwnerID = value
+	}
+	if value, ok := _c.mutation.IndexRunID(); ok {
+		_spec.SetField(documentembedding.FieldIndexRunID, field.TypeString, value)
+		_node.IndexRunID = value
+	}
+	if value, ok := _c.mutation.Metadata(); ok {
+		_spec.SetField(documentembedding.FieldMetadata, field.TypeJSON, value)
+		_node.Metadata = value
+	}
 	if value, ok := _c.mutation.Fingerprint(); ok {
 		_spec.SetField(documentembedding.FieldFingerprint, field.TypeString, value)
 		_node.Fingerprint = value
@@ -150,6 +247,10 @@ func (_c *DocumentEmbeddingCreate) createSpec() (*DocumentEmbedding, *sqlgraph.C
 	if value, ok := _c.mutation.Position(); ok {
 		_spec.SetField(documentembedding.FieldPosition, field.TypeInt, value)
 		_node.Position = value
+	}
+	if value, ok := _c.mutation.Content(); ok {
+		_spec.SetField(documentembedding.FieldContent, field.TypeString, value)
+		_node.Content = value
 	}
 	if value, ok := _c.mutation.Embedding(); ok {
 		_spec.SetField(documentembedding.FieldEmbedding, field.TypeOther, value)
@@ -179,7 +280,7 @@ func (_c *DocumentEmbeddingCreate) createSpec() (*DocumentEmbedding, *sqlgraph.C
 // of the `INSERT` statement. For example:
 //
 //	client.DocumentEmbedding.Create().
-//		SetDocumentID(v).
+//		SetOwnerID(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -188,7 +289,7 @@ func (_c *DocumentEmbeddingCreate) createSpec() (*DocumentEmbedding, *sqlgraph.C
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.DocumentEmbeddingUpsert) {
-//			SetDocumentID(v+v).
+//			SetOwnerID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *DocumentEmbeddingCreate) OnConflict(opts ...sql.ConflictOption) *DocumentEmbeddingUpsertOne {
@@ -224,17 +325,41 @@ type (
 	}
 )
 
-// UpdateNewValues updates the mutable fields using the new values that were set on create.
+// SetMetadata sets the "metadata" field.
+func (u *DocumentEmbeddingUpsert) SetMetadata(v map[string]interface{}) *DocumentEmbeddingUpsert {
+	u.Set(documentembedding.FieldMetadata, v)
+	return u
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *DocumentEmbeddingUpsert) UpdateMetadata() *DocumentEmbeddingUpsert {
+	u.SetExcluded(documentembedding.FieldMetadata)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
 //	client.DocumentEmbedding.Create().
 //		OnConflict(
 //			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(documentembedding.FieldID)
+//			}),
 //		).
 //		Exec(ctx)
 func (u *DocumentEmbeddingUpsertOne) UpdateNewValues() *DocumentEmbeddingUpsertOne {
 	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
 	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(documentembedding.FieldID)
+		}
+		if _, exists := u.create.mutation.OwnerID(); exists {
+			s.SetIgnore(documentembedding.FieldOwnerID)
+		}
+		if _, exists := u.create.mutation.IndexRunID(); exists {
+			s.SetIgnore(documentembedding.FieldIndexRunID)
+		}
 		if _, exists := u.create.mutation.DocumentID(); exists {
 			s.SetIgnore(documentembedding.FieldDocumentID)
 		}
@@ -243,6 +368,9 @@ func (u *DocumentEmbeddingUpsertOne) UpdateNewValues() *DocumentEmbeddingUpsertO
 		}
 		if _, exists := u.create.mutation.Position(); exists {
 			s.SetIgnore(documentembedding.FieldPosition)
+		}
+		if _, exists := u.create.mutation.Content(); exists {
+			s.SetIgnore(documentembedding.FieldContent)
 		}
 		if _, exists := u.create.mutation.Embedding(); exists {
 			s.SetIgnore(documentembedding.FieldEmbedding)
@@ -278,6 +406,20 @@ func (u *DocumentEmbeddingUpsertOne) Update(set func(*DocumentEmbeddingUpsert)) 
 	return u
 }
 
+// SetMetadata sets the "metadata" field.
+func (u *DocumentEmbeddingUpsertOne) SetMetadata(v map[string]interface{}) *DocumentEmbeddingUpsertOne {
+	return u.Update(func(s *DocumentEmbeddingUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *DocumentEmbeddingUpsertOne) UpdateMetadata() *DocumentEmbeddingUpsertOne {
+	return u.Update(func(s *DocumentEmbeddingUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
 // Exec executes the query.
 func (u *DocumentEmbeddingUpsertOne) Exec(ctx context.Context) error {
 	if len(u.create.conflict) == 0 {
@@ -294,7 +436,12 @@ func (u *DocumentEmbeddingUpsertOne) ExecX(ctx context.Context) {
 }
 
 // Exec executes the UPSERT query and returns the inserted/updated ID.
-func (u *DocumentEmbeddingUpsertOne) ID(ctx context.Context) (id int, err error) {
+func (u *DocumentEmbeddingUpsertOne) ID(ctx context.Context) (id uuid.UUID, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: DocumentEmbeddingUpsertOne.ID is not supported by MySQL driver. Use DocumentEmbeddingUpsertOne.Exec instead")
+	}
 	node, err := u.create.Save(ctx)
 	if err != nil {
 		return id, err
@@ -303,7 +450,7 @@ func (u *DocumentEmbeddingUpsertOne) ID(ctx context.Context) (id int, err error)
 }
 
 // IDX is like ID, but panics if an error occurs.
-func (u *DocumentEmbeddingUpsertOne) IDX(ctx context.Context) int {
+func (u *DocumentEmbeddingUpsertOne) IDX(ctx context.Context) uuid.UUID {
 	id, err := u.ID(ctx)
 	if err != nil {
 		panic(err)
@@ -330,6 +477,7 @@ func (_c *DocumentEmbeddingCreateBulk) Save(ctx context.Context) ([]*DocumentEmb
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*DocumentEmbeddingMutation)
 				if !ok {
@@ -357,10 +505,6 @@ func (_c *DocumentEmbeddingCreateBulk) Save(ctx context.Context) ([]*DocumentEmb
 					return nil, err
 				}
 				mutation.id = &nodes[i].ID
-				if specs[i].ID.Value != nil {
-					id := specs[i].ID.Value.(int64)
-					nodes[i].ID = int(id)
-				}
 				mutation.done = true
 				return nodes[i], nil
 			})
@@ -412,7 +556,7 @@ func (_c *DocumentEmbeddingCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.DocumentEmbeddingUpsert) {
-//			SetDocumentID(v+v).
+//			SetOwnerID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *DocumentEmbeddingCreateBulk) OnConflict(opts ...sql.ConflictOption) *DocumentEmbeddingUpsertBulk {
@@ -447,12 +591,24 @@ type DocumentEmbeddingUpsertBulk struct {
 //	client.DocumentEmbedding.Create().
 //		OnConflict(
 //			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(documentembedding.FieldID)
+//			}),
 //		).
 //		Exec(ctx)
 func (u *DocumentEmbeddingUpsertBulk) UpdateNewValues() *DocumentEmbeddingUpsertBulk {
 	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
 	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
 		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(documentembedding.FieldID)
+			}
+			if _, exists := b.mutation.OwnerID(); exists {
+				s.SetIgnore(documentembedding.FieldOwnerID)
+			}
+			if _, exists := b.mutation.IndexRunID(); exists {
+				s.SetIgnore(documentembedding.FieldIndexRunID)
+			}
 			if _, exists := b.mutation.DocumentID(); exists {
 				s.SetIgnore(documentembedding.FieldDocumentID)
 			}
@@ -461,6 +617,9 @@ func (u *DocumentEmbeddingUpsertBulk) UpdateNewValues() *DocumentEmbeddingUpsert
 			}
 			if _, exists := b.mutation.Position(); exists {
 				s.SetIgnore(documentembedding.FieldPosition)
+			}
+			if _, exists := b.mutation.Content(); exists {
+				s.SetIgnore(documentembedding.FieldContent)
 			}
 			if _, exists := b.mutation.Embedding(); exists {
 				s.SetIgnore(documentembedding.FieldEmbedding)
@@ -495,6 +654,20 @@ func (u *DocumentEmbeddingUpsertBulk) Update(set func(*DocumentEmbeddingUpsert))
 		set(&DocumentEmbeddingUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *DocumentEmbeddingUpsertBulk) SetMetadata(v map[string]interface{}) *DocumentEmbeddingUpsertBulk {
+	return u.Update(func(s *DocumentEmbeddingUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *DocumentEmbeddingUpsertBulk) UpdateMetadata() *DocumentEmbeddingUpsertBulk {
+	return u.Update(func(s *DocumentEmbeddingUpsert) {
+		s.UpdateMetadata()
+	})
 }
 
 // Exec executes the query.

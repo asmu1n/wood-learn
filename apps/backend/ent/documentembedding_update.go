@@ -27,6 +27,12 @@ func (_u *DocumentEmbeddingUpdate) Where(ps ...predicate.DocumentEmbedding) *Doc
 	return _u
 }
 
+// SetMetadata sets the "metadata" field.
+func (_u *DocumentEmbeddingUpdate) SetMetadata(v map[string]interface{}) *DocumentEmbeddingUpdate {
+	_u.mutation.SetMetadata(v)
+	return _u
+}
+
 // Mutation returns the DocumentEmbeddingMutation object of the builder.
 func (_u *DocumentEmbeddingUpdate) Mutation() *DocumentEmbeddingMutation {
 	return _u.mutation
@@ -71,13 +77,16 @@ func (_u *DocumentEmbeddingUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(documentembedding.Table, documentembedding.Columns, sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt))
+	_spec := sqlgraph.NewUpdateSpec(documentembedding.Table, documentembedding.Columns, sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeUUID))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
 			for i := range ps {
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.Metadata(); ok {
+		_spec.SetField(documentembedding.FieldMetadata, field.TypeJSON, value)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -97,6 +106,12 @@ type DocumentEmbeddingUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *DocumentEmbeddingMutation
+}
+
+// SetMetadata sets the "metadata" field.
+func (_u *DocumentEmbeddingUpdateOne) SetMetadata(v map[string]interface{}) *DocumentEmbeddingUpdateOne {
+	_u.mutation.SetMetadata(v)
+	return _u
 }
 
 // Mutation returns the DocumentEmbeddingMutation object of the builder.
@@ -156,7 +171,7 @@ func (_u *DocumentEmbeddingUpdateOne) sqlSave(ctx context.Context) (_node *Docum
 	if err := _u.check(); err != nil {
 		return _node, err
 	}
-	_spec := sqlgraph.NewUpdateSpec(documentembedding.Table, documentembedding.Columns, sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeInt))
+	_spec := sqlgraph.NewUpdateSpec(documentembedding.Table, documentembedding.Columns, sqlgraph.NewFieldSpec(documentembedding.FieldID, field.TypeUUID))
 	id, ok := _u.mutation.ID()
 	if !ok {
 		return nil, &ValidationError{Name: "id", err: errors.New(`ent: missing "DocumentEmbedding.id" for update`)}
@@ -180,6 +195,9 @@ func (_u *DocumentEmbeddingUpdateOne) sqlSave(ctx context.Context) (_node *Docum
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.Metadata(); ok {
+		_spec.SetField(documentembedding.FieldMetadata, field.TypeJSON, value)
 	}
 	_node = &DocumentEmbedding{config: _u.config}
 	_spec.Assign = _node.assignValues

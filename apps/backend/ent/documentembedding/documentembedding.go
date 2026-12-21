@@ -5,6 +5,7 @@ package documentembedding
 import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"github.com/google/uuid"
 )
 
 const (
@@ -12,20 +13,28 @@ const (
 	Label = "document_embedding"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
+	// FieldOwnerID holds the string denoting the owner_id field in the database.
+	FieldOwnerID = "owner_id"
+	// FieldIndexRunID holds the string denoting the index_run_id field in the database.
+	FieldIndexRunID = "index_run_id"
+	// FieldMetadata holds the string denoting the metadata field in the database.
+	FieldMetadata = "metadata"
 	// FieldDocumentID holds the string denoting the document_id field in the database.
 	FieldDocumentID = "document_id"
 	// FieldFingerprint holds the string denoting the fingerprint field in the database.
 	FieldFingerprint = "fingerprint"
 	// FieldPosition holds the string denoting the position field in the database.
 	FieldPosition = "position"
+	// FieldContent holds the string denoting the content field in the database.
+	FieldContent = "content"
 	// FieldEmbedding holds the string denoting the embedding field in the database.
 	FieldEmbedding = "embedding"
 	// EdgeDocument holds the string denoting the document edge name in mutations.
 	EdgeDocument = "document"
 	// Table holds the table name of the documentembedding in the database.
-	Table = "document_embeddings"
+	Table = "document_chunk_vectors"
 	// DocumentTable is the table that holds the document relation/edge.
-	DocumentTable = "document_embeddings"
+	DocumentTable = "document_chunk_vectors"
 	// DocumentInverseTable is the table name for the KnowledgeDocument entity.
 	// It exists in this package in order to avoid circular dependency with the "knowledgedocument" package.
 	DocumentInverseTable = "knowledge_documents"
@@ -36,9 +45,13 @@ const (
 // Columns holds all SQL columns for documentembedding fields.
 var Columns = []string{
 	FieldID,
+	FieldOwnerID,
+	FieldIndexRunID,
+	FieldMetadata,
 	FieldDocumentID,
 	FieldFingerprint,
 	FieldPosition,
+	FieldContent,
 	FieldEmbedding,
 }
 
@@ -53,12 +66,20 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// OwnerIDValidator is a validator for the "owner_id" field. It is called by the builders before save.
+	OwnerIDValidator func(string) error
+	// IndexRunIDValidator is a validator for the "index_run_id" field. It is called by the builders before save.
+	IndexRunIDValidator func(string) error
 	// DocumentIDValidator is a validator for the "document_id" field. It is called by the builders before save.
 	DocumentIDValidator func(string) error
 	// FingerprintValidator is a validator for the "fingerprint" field. It is called by the builders before save.
 	FingerprintValidator func(string) error
 	// PositionValidator is a validator for the "position" field. It is called by the builders before save.
 	PositionValidator func(int) error
+	// ContentValidator is a validator for the "content" field. It is called by the builders before save.
+	ContentValidator func(string) error
+	// DefaultID holds the default value on creation for the "id" field.
+	DefaultID func() uuid.UUID
 )
 
 // OrderOption defines the ordering options for the DocumentEmbedding queries.
@@ -67,6 +88,16 @@ type OrderOption func(*sql.Selector)
 // ByID orders the results by the id field.
 func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
+}
+
+// ByOwnerID orders the results by the owner_id field.
+func ByOwnerID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOwnerID, opts...).ToFunc()
+}
+
+// ByIndexRunID orders the results by the index_run_id field.
+func ByIndexRunID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldIndexRunID, opts...).ToFunc()
 }
 
 // ByDocumentID orders the results by the document_id field.
@@ -82,6 +113,11 @@ func ByFingerprint(opts ...sql.OrderTermOption) OrderOption {
 // ByPosition orders the results by the position field.
 func ByPosition(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPosition, opts...).ToFunc()
+}
+
+// ByContent orders the results by the content field.
+func ByContent(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldContent, opts...).ToFunc()
 }
 
 // ByEmbedding orders the results by the embedding field.

@@ -54,6 +54,7 @@ func (m *Manager) Cli(ctx context.Context) *ent.Client {
 	return m.client
 }
 
+// AfterCommit 在外层事务提交成功后执行回调，事务外调用时立即执行。
 func (m *Manager) AfterCommit(ctx context.Context, fn func(context.Context)) {
 	if fn == nil {
 		return
@@ -65,6 +66,8 @@ func (m *Manager) AfterCommit(ctx context.Context, fn func(context.Context)) {
 	runAfterCommit(ctx, fn)
 }
 
+// WithinTx 复用 context 中模式兼容的事务，或创建事务执行回调。
+// 最外层调用负责提交和执行已登记的回调。
 func (m *Manager) WithinTx(ctx context.Context, mode port.TxMode, fn func(context.Context) error) error {
 	if state := m.state(ctx); state != nil {
 		return state.join(ctx, mode, fn)

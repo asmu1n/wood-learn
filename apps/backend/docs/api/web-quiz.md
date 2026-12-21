@@ -25,11 +25,10 @@
 
 ## 降级结果
 
-Tavily 不可用时，继续使用已获得的材料出题。没有材料时，按主题出题。只要生成成功，任务查询仍返回 `200 / code 0 / status: completed`，并通过 `result.webNotices[].code` 和 `message` 说明降级情况。
+Tavily 凭证是启动必填项。运行时搜索或提取失败时，继续使用已获得的材料出题。没有材料时，按主题出题。只要生成成功，任务查询仍返回 `200 / code 0 / status: completed`，并通过 `result.webNotices[].code` 和 `message` 说明降级情况。
 
 | 代码 | 触发条件 |
 | --- | --- |
-| `web_unavailable` | Tavily 被关闭或缺少凭证 |
 | `search_unavailable` | 搜索请求超时或失败 |
 | `search_empty` | 搜索返回空结果或缺少可用内容 |
 | `extract_unavailable` | 提取请求超时或失败 |
@@ -40,7 +39,7 @@ Tavily 不可用时，继续使用已获得的材料出题。没有材料时，�
 
 ## HTTP 验收
 
-2026-12-06 使用真实 MySQL 8.4、Tavily 响应替身和模型替身完成测试。
+自动验收使用 PostgreSQL、Tavily 响应替身和模型替身。
 
 | 用例 | 实测结果 |
 | --- | --- |
@@ -48,9 +47,10 @@ Tavily 不可用时，继续使用已获得的材料出题。没有材料时，�
 | 提取指定 URL | 题目包含页面给出的档案编号，查询返回 `kind: extract` 的来源 |
 | 搜索与提取同时启用 | 题目包含两类资料中的信息，部分链接失败时返回 `extract_partial` |
 | 搜索、提取失败或返回空结果 | 出题完成并返回对应降级提示，未填写来源 |
-| 未启用联网、关闭配置、无凭证、无效链接 | 普通出题无 Tavily 请求；关闭配置或缺少凭证时返回 `web_unavailable`；无效链接返回 `400` |
-| 持久化 | 重启后仍可读回来源和降级提示。第二批创建的测验和会话在升级后可继续读取，第一、二批 HTTP 验收同时通过。 |
+| 启动校验 | 缺少 Tavily 凭证时服务在监听前退出 |
+| 普通出题与无效链接 | 普通出题无 Tavily 请求。无效链接返回 `400` |
+| 持久化 | 重启后仍可读回来源和降级提示。 |
 
-同日将 Tavily 替身提供的固定材料交给真实硅基流动模型 `deepseek-ai/DeepSeek-V4.1-Flash`，实际返回的三道题覆盖了搜索资料中的启动日期和指定网页中的档案编号。
+2026-12-06，将 Tavily 替身提供的固定材料交给真实硅基流动模型 `deepseek-ai/DeepSeek-V4.1-Flash`，实际返回的三道题覆盖了搜索资料中的启动日期和指定网页中的档案编号。
 
 使用 [web-quiz.http](../../test/http/web-quiz.http) 重放手动请求，或按 [后端 README](../../README.md) 运行自动验收。真实 Tavily 调用待配置 `TAVILY_API_KEY` 后验证。

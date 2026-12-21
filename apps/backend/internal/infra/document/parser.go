@@ -7,8 +7,6 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
-	"os/exec"
-	"strings"
 	"unicode/utf8"
 )
 
@@ -17,14 +15,11 @@ const maxText = 512 * 1024
 var (
 	errTooLong     = errors.New("文档提取的文本超过 512 KiB")
 	errInvalidDOCX = errors.New("DOCX 无法解析")
-	errInvalidPDF  = errors.New("PDF 无法解析或未包含可提取的文本")
 )
 
-type Parser struct {
-	PDFCommand string
-}
+type Parser struct{}
 
-func (p Parser) Text(ctx context.Context, kind string, data []byte) (string, error) {
+func (Parser) Text(ctx context.Context, kind string, data []byte) (string, error) {
 	switch kind {
 	case "txt", "md":
 		if !utf8.Valid(data) {
@@ -37,8 +32,6 @@ func (p Parser) Text(ctx context.Context, kind string, data []byte) (string, err
 		return string(data), nil
 	case "docx":
 		return docxText(ctx, data)
-	case "pdf":
-		return p.pdfText(ctx, data)
 	default:
 		return "", errors.New("文档格式不受支持")
 	}
@@ -53,30 +46,6 @@ func (b *boundedText) Write(data []byte) (int, error) {
 		return 0, errTooLong
 	}
 	return b.buffer.Write(data)
-}
-
-func (p Parser) pdfText(ctx context.Context, data []byte) (string, error) {
-	if !bytes.HasPrefix(data, []byte("%PDF-")) {
-		return "", errInvalidPDF
-	}
-	binary, err := exec.LookPath(p.PDFCommand)
-	if err != nil {
-		return "", errors.New("PDF 解析工具 pdftotext 不可用")
-	}
-	output := &boundedText{}
-	cmd := exec.CommandContext(ctx, binary, "-nopgbrk", "-enc", "UTF-8", "-", "-")
-	cmd.Stdin = bytes.NewReader(data)
-	cmd.Stdout = output
-	if err := cmd.Run(); err != nil {
-		if errors.Is(err, errTooLong) {
-			return "", errTooLong
-		}
-		return "", errInvalidPDF
-	}
-	if strings.TrimSpace(output.buffer.String()) == "" || !utf8.Valid(output.buffer.Bytes()) {
-		return "", errInvalidPDF
-	}
-	return output.buffer.String(), nil
 }
 
 func docxText(ctx context.Context, data []byte) (string, error) {

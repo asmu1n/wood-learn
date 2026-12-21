@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"wood-learn/backend/internal/module/knowledge"
 )
 
@@ -16,6 +18,7 @@ type Config struct {
 	HTTP struct {
 		Address string `mapstructure:"address"`
 	} `mapstructure:"http"`
+	Quiz      Quiz      `mapstructure:"quiz"`
 	Knowledge Knowledge `mapstructure:"knowledge"`
 	RAG       RAG       `mapstructure:"rag"`
 	Images    Images    `mapstructure:"images"`
@@ -24,6 +27,11 @@ type Config struct {
 	WeChat    WeChat    `mapstructure:"wechat"`
 	LLM       LLM       `mapstructure:"llm"`
 	Database  Database  `mapstructure:"database"`
+}
+
+type Quiz struct {
+	TaskConcurrency   int `mapstructure:"task_concurrency"`
+	ReportConcurrency int `mapstructure:"report_concurrency"`
 }
 
 type AppConfig struct {
@@ -64,11 +72,9 @@ type LLM struct {
 type Knowledge struct {
 	MaxDocuments int           `mapstructure:"max_documents_per_user"`
 	Timeout      time.Duration `mapstructure:"parse_timeout"`
-	PDFCommand   string        `mapstructure:"pdf_command"`
 }
 
 type RAG struct {
-	Enabled   bool          `mapstructure:"enabled"`
 	Timeout   time.Duration `mapstructure:"timeout"`
 	Embedding struct {
 		BaseURL    string `mapstructure:"base_url"`
@@ -79,20 +85,19 @@ type RAG struct {
 }
 
 func (cfg RAG) validate() error {
-	if !cfg.Enabled {
-		return nil
-	}
 	if cfg.Timeout <= 0 || cfg.Timeout > 2*time.Minute {
 		return fmt.Errorf("rag.timeout must be positive and at most 2m")
 	}
 	if strings.TrimSpace(cfg.Embedding.Model) == "" || cfg.Embedding.Dimensions != knowledge.EmbeddingDimensions {
 		return fmt.Errorf("rag.embedding requires a model and dimensions equal to %d", knowledge.EmbeddingDimensions)
 	}
-	return validateEndpoint("rag.embedding.base_url", cfg.Embedding.BaseURL)
+	if err := validateEndpoint("rag.embedding.base_url", cfg.Embedding.BaseURL); err != nil {
+		return err
+	}
+	return nil
 }
 
 type Images struct {
-	Enabled       bool          `mapstructure:"enabled"`
 	Endpoint      string        `mapstructure:"endpoint"`
 	Model         string        `mapstructure:"model"`
 	Size          string        `mapstructure:"size"`
@@ -113,11 +118,6 @@ type R2 struct {
 	SecretAccessKey string        `mapstructure:"secret_access_key"`
 }
 
-func (cfg R2) Configured() bool {
-	return cfg.Bucket != "" && (cfg.AccountID != "" || cfg.Endpoint != "") &&
-		cfg.AccessKeyID != "" && cfg.SecretAccessKey != ""
-}
-
 func (cfg R2) APIEndpoint() string {
 	if cfg.Endpoint != "" {
 		return strings.TrimRight(cfg.Endpoint, "/")
@@ -126,7 +126,6 @@ func (cfg R2) APIEndpoint() string {
 }
 
 type Tavily struct {
-	Enabled bool          `mapstructure:"enabled"`
 	BaseURL string        `mapstructure:"base_url"`
 	Timeout time.Duration `mapstructure:"timeout"`
 	APIKey  string        `mapstructure:"api_key"`
@@ -146,17 +145,44 @@ var (
 )
 
 func (cfg *Config) validate(refs envReferences) error {
+	if cfg.Quiz.TaskConcurrency < 1 {
+		return fmt.Errorf("%s must be positive", refs.describe("quiz.task_concurrency"))
+	}
+	if cfg.Quiz.ReportConcurrency < 1 {
+		return fmt.Errorf("%s must be positive", refs.describe("quiz.report_concurrency"))
+	}
 	if err := cfg.App.validate(); err != nil {
 		return err
 	}
 	if strings.TrimSpace(cfg.HTTP.Address) == "" {
 		return fmt.Errorf("%s is required", refs.describe("http.address"))
 	}
+	if _, _, err := net.SplitHostPort(cfg.HTTP.Address); err != nil {
+		return fmt.Errorf("http.address must contain a host and port")
+	}
+	for _, credential := range []struct{ field, value string }{
+		{"database.dsn", cfg.Database.DSN},
+		{"llm.api_key", cfg.LLM.APIKey},
+		{"wechat.app_secret", cfg.WeChat.AppSecret},
+		{"tavily.api_key", cfg.Tavily.APIKey},
+		{"rag.embedding.api_key", cfg.RAG.Embedding.APIKey},
+		{"images.api_key", cfg.Images.APIKey},
+		{"r2.access_key_id", cfg.R2.AccessKeyID},
+		{"r2.secret_access_key", cfg.R2.SecretAccessKey},
+	} {
+		if strings.TrimSpace(credential.value) == "" {
+			return fmt.Errorf("%s is required", refs.describe(credential.field))
+		}
+	}
+	db, err := pgx.ParseConfig(cfg.Database.DSN)
+	if err != nil || db.Database == "" {
+		return fmt.Errorf("%s must be a valid PostgreSQL DSN with a database name", refs.describe("database.dsn"))
+	}
 	if err := cfg.LLM.validate(); err != nil {
 		return err
 	}
-	if cfg.Knowledge.Timeout <= 0 || cfg.Knowledge.Timeout > time.Minute || cfg.Knowledge.PDFCommand == "" {
-		return fmt.Errorf("knowledge requires pdf_command and parse_timeout up to 1m")
+	if cfg.Knowledge.Timeout <= 0 || cfg.Knowledge.Timeout > time.Minute {
+		return fmt.Errorf("knowledge.parse_timeout must be a positive duration up to 1m")
 	}
 	if cfg.Knowledge.MaxDocuments < 1 {
 		return fmt.Errorf("knowledge.max_documents_per_user must be positive")
@@ -174,21 +200,13 @@ func (cfg *Config) validate(refs envReferences) error {
 	if err := cfg.R2.validate(); err != nil {
 		return err
 	}
-	if cfg.Tavily.Enabled {
-		if cfg.Tavily.Timeout <= 0 || cfg.Tavily.Timeout > time.Minute {
-			return fmt.Errorf("tavily.timeout must be a positive duration up to 1m")
-		}
-		if err := validateEndpoint("tavily.base_url", cfg.Tavily.BaseURL); err != nil {
-			return err
-		}
+	if cfg.Tavily.Timeout <= 0 || cfg.Tavily.Timeout > time.Minute {
+		return fmt.Errorf("tavily.timeout must be a positive duration up to 1m")
 	}
-	if cfg.Database.DSN == "" && cfg.LLM.APIKey != "" {
-		return fmt.Errorf("%s is required when %s is set", refs.describe("database.dsn"), refs.describe("llm.api_key"))
+	if err := validateEndpoint("tavily.base_url", cfg.Tavily.BaseURL); err != nil {
+		return err
 	}
-	if cfg.Database.DSN != "" && cfg.LLM.APIKey == "" {
-		return fmt.Errorf("%s is required when %s is set", refs.describe("llm.api_key"), refs.describe("database.dsn"))
-	}
-	return cfg.WeChat.validate(refs, cfg.Database.DSN == "")
+	return cfg.WeChat.validate()
 }
 
 func (cfg LLM) validate() error {
@@ -205,7 +223,13 @@ func (cfg LLM) validate() error {
 }
 
 func (cfg R2) validate() error {
-	if cfg.AccountID != "" && cfg.Endpoint == "" && !r2AccountID.MatchString(cfg.AccountID) {
+	if cfg.Bucket == "" {
+		return fmt.Errorf("r2.bucket is required")
+	}
+	if cfg.AccountID == "" && cfg.Endpoint == "" {
+		return fmt.Errorf("r2.account_id or r2.endpoint is required")
+	}
+	if cfg.Endpoint == "" && !r2AccountID.MatchString(cfg.AccountID) {
 		return fmt.Errorf("r2.account_id must be a 32-character hexadecimal Cloudflare account ID")
 	}
 	if cfg.Endpoint != "" {
@@ -213,16 +237,13 @@ func (cfg R2) validate() error {
 			return err
 		}
 	}
-	if cfg.Timeout < 0 || cfg.Timeout > 2*time.Minute || (cfg.Configured() && cfg.Timeout == 0) {
-		return fmt.Errorf("r2.timeout must be a positive duration up to 2m when R2 is configured")
+	if cfg.Timeout <= 0 || cfg.Timeout > 2*time.Minute {
+		return fmt.Errorf("r2.timeout must be a positive duration up to 2m")
 	}
 	return nil
 }
 
 func (cfg Images) validate() error {
-	if !cfg.Enabled {
-		return nil
-	}
 	if cfg.Timeout <= 0 || cfg.Timeout > 2*time.Minute {
 		return fmt.Errorf("images.timeout must be a positive duration up to 2m")
 	}
@@ -235,12 +256,9 @@ func (cfg Images) validate() error {
 	return validateEndpoint("images.endpoint", cfg.Endpoint)
 }
 
-func (cfg WeChat) validate(refs envReferences, healthOnly bool) error {
-	if cfg.AppSecret == "" && (cfg.AppID == "" || healthOnly) {
-		return nil
-	}
-	if cfg.AppID == "" || cfg.AppSecret == "" {
-		return fmt.Errorf("wechat.app_id and %s must be configured together", refs.describe("wechat.app_secret"))
+func (cfg WeChat) validate() error {
+	if strings.TrimSpace(cfg.AppID) == "" {
+		return fmt.Errorf("wechat.app_id is required")
 	}
 	if cfg.Timeout <= 0 || cfg.Timeout > time.Minute {
 		return fmt.Errorf("wechat.timeout must be a positive duration up to 1m")

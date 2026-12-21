@@ -1,64 +1,64 @@
 app:
-  name: wood-learn
-  log_level: info
-  log_format: text
+    name: wood-learn
+    log_level: info
+    log_format: text
 
 http:
-  address: "127.0.0.1:8080"
+    address: "${HTTP_ADDR:-127.0.0.1:8080}"
 
 database:
-  dsn: "${POSTGRES_DSN}"
+    dsn: "${POSTGRES_DSN}"
 
 llm:
-  provider: siliconflow
-  base_url: "https://api.siliconflow.cn/v1"
-  model: "deepseek-ai/DeepSeek-V4.1-Flash"
-  timeout: 90s
-  api_key: "${SILICONFLOW_API_KEY}"
+    provider: siliconflow
+    base_url: "https://api.siliconflow.cn/v1"
+    model: "deepseek-ai/DeepSeek-V4.1-Flash"
+    timeout: 90s
+    api_key: "${SILICONFLOW_API_KEY}"
 
 wechat:
-  app_id: "wxdd9f434e1b877025"
-  app_secret: "${WECHAT_APP_SECRET}"
-  code_to_session_url: "https://api.weixin.qq.com/sns/jscode2session"
-  timeout: 10s
-  session_ttl: 720h
+    app_id: "wxdd9f434e1b877025"
+    app_secret: "${WECHAT_APP_SECRET}"
+    code_to_session_url: "https://api.weixin.qq.com/sns/jscode2session"
+    timeout: 10s
+    session_ttl: 720h
 
 tavily:
-  enabled: true
-  base_url: "https://api.tavily.com"
-  api_key: "${TAVILY_API_KEY}"
-  timeout: 8s
+    base_url: "https://api.tavily.com"
+    api_key: "${TAVILY_API_KEY}"
+    timeout: 8s
 
 knowledge:
-  max_documents_per_user: 10
-  parse_timeout: 15s
-  pdf_command: pdftotext
+    max_documents_per_user: 10
+    parse_timeout: 15s
 
 rag:
-  enabled: true
-  timeout: 60s
-  embedding:
-    base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
-    model: "text-embedding-v4"
-    dimensions: 1024
-    api_key: "${DASHSCOPE_API_KEY}"
+    timeout: 60s
+    embedding:
+        base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+        model: "text-embedding-v4"
+        dimensions: 1024
+        api_key: "${DASHSCOPE_API_KEY}"
+
+quiz:
+    task_concurrency: "${QUIZ_TASK_CONCURRENCY:-3}"
+    report_concurrency: "${QUIZ_REPORT_CONCURRENCY:-3}"
 
 images:
-  enabled: true
-  endpoint: "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
-  model: "qwen-image-3.0"
-  api_key: "${DASHSCOPE_API_KEY}"
-  size: "1024*1024"
-  timeout: 60s
-  concurrency: 3
-  daily_limit: 20
-  download_hosts: ["aliyuncs.com", "alicdn.com"]
+    endpoint: "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
+    model: "qwen-image-3.0"
+    api_key: "${DASHSCOPE_API_KEY}"
+    size: "1024*1024"
+    timeout: 60s
+    concurrency: 3
+    daily_limit: 20
+    download_hosts: ["aliyuncs.com", "alicdn.com"]
 
 r2:
-  account_id: ""
-  bucket: "cloundfile"
-  access_key_id: "${APP_R2_ACCESS_KEY_ID}"
-  secret_access_key: "${APP_R2_SECRET_ACCESS_KEY}"
-  endpoint: "https://51ce6b303efe76db77199b02de31c1f1.r2.cloudflarestorage.com"
-  key_prefix: ""
-  timeout: 60s
+    account_id: ""
+    bucket: "cloundfile"
+    access_key_id: "${APP_R2_ACCESS_KEY_ID}"
+    secret_access_key: "${APP_R2_SECRET_ACCESS_KEY}"
+    endpoint: "https://51ce6b303efe76db77199b02de31c1f1.r2.cloudflarestorage.com"
+    key_prefix: ""
+    timeout: 60s

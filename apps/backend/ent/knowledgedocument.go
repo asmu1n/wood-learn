@@ -29,8 +29,6 @@ type KnowledgeDocument struct {
 	Size int `json:"size,omitempty"`
 	// Status holds the value of the "status" field.
 	Status knowledgedocument.Status `json:"status,omitempty"`
-	// Payload holds the value of the "payload" field.
-	Payload []byte `json:"-"`
 	// Chunks holds the value of the "chunks" field.
 	Chunks []string `json:"-"`
 	// ChunkCount holds the value of the "chunk_count" field.
@@ -39,6 +37,12 @@ type KnowledgeDocument struct {
 	LeaseUntil int64 `json:"lease_until,omitempty"`
 	// ErrorMessage holds the value of the "error_message" field.
 	ErrorMessage string `json:"error_message,omitempty"`
+	// IndexRunID holds the value of the "index_run_id" field.
+	IndexRunID string `json:"index_run_id,omitempty"`
+	// EmbeddingFingerprint holds the value of the "embedding_fingerprint" field.
+	EmbeddingFingerprint string `json:"embedding_fingerprint,omitempty"`
+	// EmbeddingFailures holds the value of the "embedding_failures" field.
+	EmbeddingFailures int `json:"embedding_failures,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -83,11 +87,11 @@ func (*KnowledgeDocument) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case knowledgedocument.FieldPayload, knowledgedocument.FieldChunks:
+		case knowledgedocument.FieldChunks:
 			values[i] = new([]byte)
-		case knowledgedocument.FieldSize, knowledgedocument.FieldChunkCount, knowledgedocument.FieldLeaseUntil:
+		case knowledgedocument.FieldSize, knowledgedocument.FieldChunkCount, knowledgedocument.FieldLeaseUntil, knowledgedocument.FieldEmbeddingFailures:
 			values[i] = new(sql.NullInt64)
-		case knowledgedocument.FieldID, knowledgedocument.FieldOwnerID, knowledgedocument.FieldFileName, knowledgedocument.FieldFileType, knowledgedocument.FieldStatus, knowledgedocument.FieldErrorMessage:
+		case knowledgedocument.FieldID, knowledgedocument.FieldOwnerID, knowledgedocument.FieldFileName, knowledgedocument.FieldFileType, knowledgedocument.FieldStatus, knowledgedocument.FieldErrorMessage, knowledgedocument.FieldIndexRunID, knowledgedocument.FieldEmbeddingFingerprint:
 			values[i] = new(sql.NullString)
 		case knowledgedocument.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -142,12 +146,6 @@ func (_m *KnowledgeDocument) assignValues(columns []string, values []any) error 
 			} else if value.Valid {
 				_m.Status = knowledgedocument.Status(value.String)
 			}
-		case knowledgedocument.FieldPayload:
-			if value, ok := values[i].(*[]byte); !ok {
-				return fmt.Errorf("unexpected type %T for field payload", values[i])
-			} else if value != nil {
-				_m.Payload = *value
-			}
 		case knowledgedocument.FieldChunks:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field chunks", values[i])
@@ -173,6 +171,24 @@ func (_m *KnowledgeDocument) assignValues(columns []string, values []any) error 
 				return fmt.Errorf("unexpected type %T for field error_message", values[i])
 			} else if value.Valid {
 				_m.ErrorMessage = value.String
+			}
+		case knowledgedocument.FieldIndexRunID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field index_run_id", values[i])
+			} else if value.Valid {
+				_m.IndexRunID = value.String
+			}
+		case knowledgedocument.FieldEmbeddingFingerprint:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field embedding_fingerprint", values[i])
+			} else if value.Valid {
+				_m.EmbeddingFingerprint = value.String
+			}
+		case knowledgedocument.FieldEmbeddingFailures:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field embedding_failures", values[i])
+			} else if value.Valid {
+				_m.EmbeddingFailures = int(value.Int64)
 			}
 		case knowledgedocument.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -241,8 +257,6 @@ func (_m *KnowledgeDocument) String() string {
 	builder.WriteString("status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Status))
 	builder.WriteString(", ")
-	builder.WriteString("payload=<sensitive>")
-	builder.WriteString(", ")
 	builder.WriteString("chunks=<sensitive>")
 	builder.WriteString(", ")
 	builder.WriteString("chunk_count=")
@@ -253,6 +267,15 @@ func (_m *KnowledgeDocument) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("error_message=")
 	builder.WriteString(_m.ErrorMessage)
+	builder.WriteString(", ")
+	builder.WriteString("index_run_id=")
+	builder.WriteString(_m.IndexRunID)
+	builder.WriteString(", ")
+	builder.WriteString("embedding_fingerprint=")
+	builder.WriteString(_m.EmbeddingFingerprint)
+	builder.WriteString(", ")
+	builder.WriteString("embedding_failures=")
+	builder.WriteString(fmt.Sprintf("%v", _m.EmbeddingFailures))
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))

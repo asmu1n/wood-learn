@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"embed"
 	"errors"
 	"time"
 
@@ -18,15 +19,50 @@ type generateQuizInput struct {
 	Document []string     `json:"document,omitempty"`
 }
 
-type Flows struct {
-	quiz     *core.Flow[generateQuizInput, *quiz.Quiz, struct{}]
-	feedback *core.Flow[FeedbackPromptInput, *quiz.Feedback, struct{}]
-	image    ai.Prompt
+const (
+	promptQuiz     = "quiz-generate"
+	promptFeedback = "quiz-feedback"
+	promptImage    = "quiz-image"
+)
+
+//go:embed prompts/*.prompt
+var PromptFS embed.FS
+
+type QuizPromptInput struct {
+	Request    quizParameters `json:"request"`
+	References []reference    `json:"references,omitempty"`
+	Document   []string       `json:"document,omitempty"`
 }
 
-var _ port.QuizAI = (*Flows)(nil)
+type quizParameters struct {
+	Topic         string     `json:"topic"`
+	QuestionCount int        `json:"questionCount"`
+	Difficulty    quiz.Level `json:"difficulty"`
+}
 
-func NewFlows(g *genkit.Genkit, lookup port.WebLookup, webTimeout time.Duration, opts ...ai.PromptExecuteOption) (*Flows, error) {
+type FeedbackPromptInput struct {
+	Quiz  quiz.QuizContent `json:"quiz"`
+	Score quiz.Score       `json:"score"`
+}
+
+type ImagePromptInput struct {
+	Subject string `json:"subject"`
+}
+
+func registerPromptSchemas(g *genkit.Genkit) {
+	genkit.DefineSchemasFor(g, QuizPromptInput{}, FeedbackPromptInput{}, ImagePromptInput{}, quiz.QuizContent{}, quiz.Feedback{})
+}
+
+type Flows struct {
+	quiz           *core.Flow[generateQuizInput, *quiz.Quiz, struct{}]
+	feedback       *core.Flow[FeedbackPromptInput, *quiz.Feedback, struct{}]
+	imagePrompt    ai.Prompt
+	imageGenerator port.ImageGenerator
+	storage        port.ImageStore
+}
+
+// NewFlows 注册出题和复盘流程，绑定嵌入的提示词，并按出题请求启用联网检索。
+func NewFlows(g *genkit.Genkit, websearch port.WebSearch, webTimeout time.Duration, imageGenerator port.ImageGenerator, storage port.ImageStore, opts ...ai.PromptExecuteOption) (*Flows, error) {
 	registerPromptSchemas(g)
 	generate := genkit.LookupDataPrompt[QuizPromptInput, *quiz.QuizContent](g, promptQuiz)
 	feedback := genkit.LookupDataPrompt[FeedbackPromptInput, *quiz.Feedback](g, promptFeedback)
@@ -34,12 +70,14 @@ func NewFlows(g *genkit.Genkit, lookup port.WebLookup, webTimeout time.Duration,
 	if generate == nil || feedback == nil || image == nil {
 		return nil, errors.New("required quiz prompts are missing")
 	}
-
-	web := registerWebTools(g, lookup, webTimeout)
-	f := &Flows{image: image}
+	// 注册联网搜索工具
+	web := registerWebTools(g, websearch, webTimeout)
+	f := &Flows{imagePrompt: image, imageGenerator: imageGenerator, storage: storage}
 	f.quiz = genkit.DefineFlow(g, "generateQuiz", func(ctx context.Context, input generateQuizInput) (*quiz.Quiz, error) {
 		request := input.Request
+		// 处理联网搜索
 		retrieved := web.collect(ctx, request)
+		// 将获取的所有信息传递给 LLM 生成问题
 		out, _, err := generate.Execute(ctx, QuizPromptInput{
 			Request: quizParameters{
 				Topic: request.Topic, QuestionCount: request.QuestionCount, Difficulty: request.Difficulty,

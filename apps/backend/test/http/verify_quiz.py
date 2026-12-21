@@ -252,19 +252,37 @@ class Client:
         raise AssertionError(f"{path} did not finish")
 
 
+def server_environment(dsn, address):
+    return {
+        **os.environ,
+        "HTTP_ADDR": address,
+        "POSTGRES_DSN": dsn,
+        "SILICONFLOW_API_KEY": "fixture-key",
+        "WOOD_TEST_EMBEDDING_API_KEY": "fixture-embedding-key",
+        "WECHAT_APP_SECRET": "fixture-wechat-secret",
+        "TAVILY_API_KEY": "fixture-tavily-key",
+        "DASHSCOPE_API_KEY": "fixture-image-key",
+        "APP_R2_ACCESS_KEY_ID": "fixture-storage-id",
+        "APP_R2_SECRET_ACCESS_KEY": "fixture-storage-key",
+    }
+
+
+def verify_startup_validation(binary, dsn, config):
+    for variable in ("POSTGRES_DSN", "TAVILY_API_KEY", "DASHSCOPE_API_KEY", "APP_R2_SECRET_ACCESS_KEY"):
+        env = server_environment(dsn, "127.0.0.1:0")
+        env[variable] = ""
+        process = subprocess.run([binary, "-config", config], env=env, capture_output=True, text=True, timeout=5)
+        assert process.returncode == 1 and "server.config_failed" in process.stderr, process.stderr
+        assert variable in process.stderr and "server.listening" not in process.stderr, process.stderr
+    print("PASS: missing required credentials prevent the HTTP server from starting")
+
+
 @contextmanager
-def run_server(binary, dsn, model_config, *, tavily_key="fixture-tavily-key"):
+def run_server(binary, dsn, model_config):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    env = {
-        **os.environ,
-        "HTTP_ADDR": f"127.0.0.1:{port}",
-        "POSTGRES_DSN": dsn,
-        "SILICONFLOW_API_KEY": "fixture-key",
-        "WECHAT_APP_SECRET": "fixture-wechat-secret",
-        "TAVILY_API_KEY": tavily_key,
-    }
+    env = server_environment(dsn, f"127.0.0.1:{port}")
     process = subprocess.Popen([binary, "-config", model_config], env=env)
     client = Client(f"http://127.0.0.1:{port}")
     try:
@@ -292,10 +310,10 @@ def run_server(binary, dsn, model_config, *, tavily_key="fixture-tavily-key"):
 
 
 def create_quiz(client, topic, **web):
-    body, headers, _ = client.request("/api/quiz-tasks", 202, payload={
+    body, headers, _ = client.request("/api/quizzes/tasks", 202, payload={
         "topic": topic, "questionCount": 3, "difficulty": "easy", **web,
     })
-    path = f'/api/quiz-tasks/{body["data"]["taskId"]}'
+    path = f'/api/quizzes/tasks/{body["data"]["taskId"]}'
     assert headers["Location"] == path
     return path
 
@@ -318,7 +336,7 @@ def login(client, code):
 def submission(client, path, payload, key, status):
     body, headers, actual_status = client.request(path, status, payload=payload, key=key, show=False)
     data = body["data"]
-    report_path = f'/api/submissions/{data["submissionId"]}/report'
+    report_path = f'/api/quizzes/submissions/{data["submissionId"]}/report'
     assert headers["Location"] == report_path
     return data, report_path, actual_status
 
@@ -327,10 +345,10 @@ def verify(binary, dsn, model_config):
     run_id = uuid4().hex
     login_path = "/api/auth/wechat/login"
     with run_server(binary, dsn, model_config) as anonymous:
-        for path in ("/api/me", "/api/me/submissions", "/api/quiz-tasks/no-access",
-                     "/api/submissions/no-access/report"):
+        for path in ("/api/me", "/api/quizzes/submissions", "/api/quizzes/tasks/no-access",
+                     "/api/quizzes/submissions/no-access/report"):
             anonymous.request(path, 401, code=40100)
-        anonymous.request("/api/quiz-tasks", 401, payload={}, code=40100)
+        anonymous.request("/api/quizzes/tasks", 401, payload={}, code=40100)
         anonymous.request("/api/quizzes/no-access/submissions", 401, payload={}, code=40100)
         anonymous.request(login_path, 401, payload={"code": "invalid"}, code=40100)
         anonymous.request(login_path, 503, payload={"code": "upstream-error"}, code=50300)
@@ -362,10 +380,11 @@ def verify(binary, dsn, model_config):
             if path := os.environ.get(env):
                 client.request(path, 404, code=40001)
 
-        client.request("/api/quiz-tasks", 400, payload={"topic": " ", "questionCount": 3}, code=40000)
-        client.request("/api/quiz-tasks", 400, payload={"topic": "Go", "questionCount": 2}, code=40000)
-        client.request("/api/quiz-tasks/00000000-0000-4000-8000-000000000000", 404, code=40001)
-        client.request("/api/submissions/00000000-0000-4000-8000-000000000000/report", 404, code=40001)
+        client.request("/api/quizzes/tasks", 400, payload={"topic": " ", "questionCount": 3}, code=40000)
+        client.request("/api/quizzes/tasks", 400, payload={"topic": "Go", "questionCount": 2}, code=40000)
+        client.request("/api/quizzes/tasks/invalid", 404, code=40001)
+        client.request("/api/quizzes/tasks/00000000-0000-4000-8000-000000000000", 404, code=40001)
+        client.request("/api/quizzes/submissions/00000000-0000-4000-8000-000000000000/report", 404, code=40001)
 
         quiz_path = create_quiz(client, "Go 基础")
         other.request(quiz_path, 404, code=40001)
@@ -390,6 +409,7 @@ def verify(binary, dsn, model_config):
         ):
             client.request(path, 400, payload=invalid, code=40000, key=key)
         client.request(path, 400, payload=payload, code=40000)
+        client.request(path, 400, payload=payload, code=40000, key="00000000-0000-0000-0000-000000000000")
         other.request(path, 404, payload=payload, code=40001, key=key)
 
         with ThreadPoolExecutor(max_workers=6) as pool:
@@ -405,7 +425,7 @@ def verify(binary, dsn, model_config):
         reordered = answers([["A"], ["A", "C"], ["B"]])
         reordered["answers"][0]["durationMs"] = 1200
         reordered["answers"][2]["durationMs"] = 0
-        assert submission(client, path, reordered, key, 200)[0] == score
+        assert submission(client, path, reordered, key.upper(), 200)[0] == score
         reordered["answers"][0]["durationMs"] = 1201
         client.request(path, 409, payload=reordered, code=40900, key=key)
         wrong = answers([["B"], ["C"], ["B"]])
@@ -415,17 +435,20 @@ def verify(binary, dsn, model_config):
             "id": user_id, "submissionCount": 1, "totalXp": 14, "correctCount": 2, "questionCount": 3,
             "nickname": nickname, "avatarUrl": avatar_url, "averageAccuracy": 67,
         }
-        page = client.request("/api/me/submissions?pageSize=1", 200)[0]["data"]
+        page = client.request("/api/quizzes/submissions?pageSize=1", 200)[0]["data"]
         assert page["total"] == 1 and page["items"][0]["submissionId"] == score["submissionId"]
         other.request(report_path, 404, code=40001)
-        assert other.request("/api/me/submissions", 200)[0]["data"]["items"] == []
+        assert other.request("/api/quizzes/submissions", 200)[0]["data"]["items"] == []
         assert other.request("/api/me", 200)[0]["data"]["totalXp"] == 0
-        client.request("/api/me/submissions?pageSize=51", 400, code=40000)
+        default_page = client.request("/api/quizzes/submissions", 200)[0]["data"]
+        assert default_page["page"] == 1 and default_page["pageSize"] == 10
+        for query in ("page=", "pageSize=", "page=0", "pageSize=0", "page=invalid", "page=1000001", "pageSize=51"):
+            client.request(f"/api/quizzes/submissions?{query}", 400, code=40000)
 
         report = client.poll(report_path, "completed")
         assert all(report[field] == value for field, value in score.items())
         assert report["feedback"]["recommendations"]
-        detail_path = f'/api/me/submissions/{score["submissionId"]}'
+        detail_path = f'/api/quizzes/submissions/{score["submissionId"]}'
         anonymous.request(detail_path, 401, code=40100)
         other.request(detail_path, 404, code=40001)
         detail = client.request(detail_path, 200)[0]["data"]
@@ -439,14 +462,14 @@ def verify(binary, dsn, model_config):
         failed_report = client.poll(failed_report_path, "failed")
         assert all(failed_report[field] == value for field, value in wrong_score.items())
         assert "feedback" not in failed_report and failed_report["error"]
-        old_style = client.request(f'/api/me/submissions/{wrong_score["submissionId"]}', 200)[0]["data"]
+        old_style = client.request(f'/api/quizzes/submissions/{wrong_score["submissionId"]}', 200)[0]["data"]
         assert "averageDurationMs" not in old_style
         assert all("durationMs" not in item for item in old_style["report"]["results"])
 
         profile = client.request("/api/me", 200)[0]["data"]
         assert profile["totalXp"] == 24 and profile["submissionCount"] == 2
 
-        pages = [client.request(f"/api/me/submissions?page={page}&pageSize=1", 200)[0]["data"] for page in (1, 2)]
+        pages = [client.request(f"/api/quizzes/submissions?page={page}&pageSize=1", 200)[0]["data"] for page in (1, 2)]
         assert all(page["total"] == 2 and len(page["items"]) == 1 for page in pages)
         assert {page["items"][0]["submissionId"] for page in pages} == {
             score["submissionId"], wrong_score["submissionId"],
@@ -533,24 +556,16 @@ def verify_web(binary, dsn, model_config):
             ["file:///tmp/source"],
             [SEARCH_URL, EXTRACT_URL, MISSING_URL, UNAVAILABLE_URL],
         ):
-            client.request("/api/quiz-tasks", 400, payload={
+            client.request("/api/quizzes/tasks", 400, payload={
                 "topic": "qa-web-invalid-link", "questionCount": 3, "sourceUrls": urls,
             }, code=40000)
         assert len(calls) == before
 
-    with run_server(binary, dsn, model_config, tavily_key="") as anonymous:
-        client = Client(anonymous.base, client.token)
+    with run_server(binary, dsn, model_config) as restarted:
+        client = Client(restarted.base, client.token)
         assert client.request(search_path, 200)[0]["data"]["result"] == search
         assert client.request(combined_path, 200)[0]["data"]["result"] == both
-        fallback = client.poll(create_quiz(client, "qa-web-not-configured", webSearch=True), "completed")["result"]
-        assert fallback["webNotices"][0]["code"] == "web_unavailable" and len(calls) == before
-
-    disabled = model_config.with_name("web-disabled.yml")
-    disabled.write_text(model_config.read_text().replace("enabled: true", "enabled: false"))
-    with run_server(binary, dsn, disabled) as anonymous:
-        client = Client(anonymous.base, client.token)
-        fallback = client.poll(create_quiz(client, "qa-web-disabled", webSearch=True), "completed")["result"]
-        assert fallback["webNotices"][0]["code"] == "web_unavailable" and len(calls) == before
+        assert len(calls) == before
 
     print("PASS: Tavily search, extraction, grounded prompts, notices, links, and persisted sources")
 
@@ -589,14 +604,35 @@ wechat:
 knowledge:
   max_documents_per_user: 10
   parse_timeout: 15s
-  pdf_command: pdftotext
+rag:
+  timeout: 1s
+  embedding:
+    base_url: "http://127.0.0.1:{model.server_port}/embedding"
+    model: fixture-embedding
+    dimensions: 1024
+    api_key: "${{WOOD_TEST_EMBEDDING_API_KEY}}"
 tavily:
-  enabled: true
   api_key: "${{TAVILY_API_KEY}}"
   base_url: "http://127.0.0.1:{model.server_port}/tavily"
   timeout: 250ms
+images:
+  endpoint: "http://127.0.0.1:{model.server_port}/unused-images"
+  model: fixture-image
+  size: "1024*1024"
+  timeout: 2s
+  concurrency: 1
+  daily_limit: 2
+  download_hosts: ["127.0.0.1"]
+  api_key: "${{DASHSCOPE_API_KEY}}"
+r2:
+  endpoint: "http://127.0.0.1:{model.server_port}"
+  bucket: fixture-bucket
+  timeout: 2s
+  access_key_id: "${{APP_R2_ACCESS_KEY_ID}}"
+  secret_access_key: "${{APP_R2_SECRET_ACCESS_KEY}}"
 """, encoding="utf-8")
             binary = str(args.binary.resolve())
+            verify_startup_validation(binary, dsn, config)
             verify(binary, dsn, config)
             verify_web(binary, dsn, config)
     finally:

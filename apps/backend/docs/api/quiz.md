@@ -1,13 +1,16 @@
 # 第一批 · 核心答题 API
 
-业务响应沿用 Echo 模板的 `{"code":0,"data":...,"message":"ok"}`。错误响应的 `data` 为 `null`。所有答题接口需要微信登录后取得的 Bearer 令牌，任务和作答只对创建者可见。身份、历史和重试契约见[用户与学习记录 API](users.md)。
+业务响应沿用 Echo 模板的 `{"code":0,"data":...,"message":"ok"}`。错误响应的 `data` 为 `null`。所有答题接口需要微信登录后取得的 Bearer 令牌，任务和作答只对创建者可见。所有测验路由统一使用 `/api/quizzes` 前缀。登录、个人档案和重试契约见 [用户与学习记录 API](users.md)。
 
 | 请求 | 成功状态 | 响应内容 |
 | --- | --- | --- |
-| `POST /api/quiz-tasks` | `202` | `taskId`，`Location` 指向任务查询地址 |
-| `GET /api/quiz-tasks/{taskId}` | `200` | `taskId`、`status`，以及完成时的 `result` 或失败时的 `error` |
+| `POST /api/quizzes/tasks` | `202` | `taskId`，`Location` 指向任务查询地址 |
+| `GET /api/quizzes/tasks/{taskId}` | `200` | `taskId`、`status`，以及完成时的 `result` 或失败时的 `error` |
+| `GET /api/quizzes/{quizId}/images/{questionId}` | `200` | 已生成的私有配图字节和图片类型 |
 | `POST /api/quizzes/{quizId}/submissions` | 首次 `201`，重试 `200` | `submissionId`、`quizId`、`correctCount`、`questionCount`、`results`、`experienceGained` 和 `createdAt`，`Location` 指向复盘地址 |
-| `GET /api/submissions/{submissionId}/report` | `200` | 评分字段和复盘 `status`，以及完成时的 `feedback` 或失败时的 `error` |
+| `GET /api/quizzes/submissions?page=1&pageSize=10` | `200` | 当前用户的作答历史，包含 `items`、`total`、`page` 和 `pageSize` |
+| `GET /api/quizzes/submissions/{submissionId}` | `200` | 作答详情，包含 `topic`、`quiz`、`report` 和可选的 `averageDurationMs` |
+| `GET /api/quizzes/submissions/{submissionId}/report` | `200` | 评分字段和复盘 `status`，以及完成时的 `feedback` 或失败时的 `error` |
 
 ## 出题
 
@@ -17,7 +20,7 @@
 
 `topic` 在去除首尾空白后须包含 1 至 2000 个字符。必填的 `questionCount` 为 3 至 10 的整数。`difficulty` 支持 `easy`、`medium`、`hard` 和 `mixed`，省略时采用 `mixed`。使用 `webSearch` 或 `sourceUrls` 可启用[联网增强出题](web-quiz.md)。使用 `documentId` 或 `generateImages` 可启用[私有文档出题或配图](knowledge-images.md)。
 
-查询以 `pending`、`running` 表示进行中，以 `completed`、`failed` 表示终态。完成后的 `result` 有 `quizId`、`title`、`summary` 和 `questions`。本批的任务 ID 同时作为完成后的测验 ID。作答前的题目包含 `id`、`type`、`stem`、`options`、`difficulty` 和 `knowledgePoint`。选项字段为 `id` 和 `text`。
+查询以 `pending`、`running` 表示进行中，以 `completed`、`failed` 表示终态。完成后的 `result` 有 `quizId`、`title`、`summary` 和 `questions`。出题时用 `taskId` 轮询任务。完成后，从 `result.quizId` 取得提交作答和读取配图使用的测验 ID。当前两个 ID 的值相同。作答前的题目包含 `id`、`type`、`stem`、`options`、`difficulty` 和 `knowledgePoint`。选项字段为 `id` 和 `text`。
 
 已有任务因模型超时、上游失败或无效输出进入 `failed` 后，任务查询仍返回 HTTP `200` 和业务码 `0`，在 `data.error` 给出原因。
 
@@ -45,6 +48,12 @@
 | 任务或作答不存在，或测验尚未生成 | `404` | `40001` |
 | 模型超时、输出无效或复盘生成失败 | `200`（查询） | `0`，`data.status` 为 `failed` |
 | 未分类的服务端错误 | `500` | `50000` |
+
+## 作答历史
+
+历史按创建时间倒序排列。省略 `page` 或 `pageSize` 时分别使用 1 和 10。`page` 须为 1 至 1000000 的整数，`pageSize` 须为 1 至 50 的整数，传空值或超出范围返回 `400 / 40000`。每条包含 `submissionId`、`quizId`、`title`、`correctCount`、`questionCount`、`experienceGained`、`reportStatus` 和 `createdAt`。
+
+历史详情按作答 ID 区分同一测验的不同尝试。`quiz` 包含题干和选项，`report` 包含逐题结果与复盘。`averageDurationMs` 只统计提供了耗时的题目，未提供耗时时省略该字段。
 
 ## HTTP 验收
 

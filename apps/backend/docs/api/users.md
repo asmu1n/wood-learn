@@ -7,15 +7,10 @@
 | `POST /api/auth/wechat/login` | `200` | 输入 `{"code":"wx.login() 返回的一次性凭证"}`，取得 `userId`、`token`、`expiresAt` |
 | `GET /api/me` | `200` | `id`、`nickname`、`avatarUrl`、`totalXp`、`submissionCount`、`correctCount`、`questionCount`、`averageAccuracy` |
 | `PATCH /api/me` 或 `POST /api/me` | `200` | 修改当前用户的 `nickname` 和/或 `avatarUrl`，返回完整档案。小程序使用 `POST`。 |
-| `GET /api/me/submissions?page=1&pageSize=10` | `200` | `items`、`total`、`page`、`pageSize`；默认每页 10 条，最多 50 条 |
-| `GET /api/me/submissions/{submissionId}` | `200` | 原始 `topic`、含题干和选项的 `quiz`、含逐题结果与反馈的 `report`，有耗时时返回 `averageDurationMs` |
-| `GET /api/submissions/{submissionId}/report` | `200` | 对应作答的评分、逐题结果和复盘状态 |
 
-历史条目包含 `submissionId`、`quizId`、`title`、`correctCount`、`questionCount`、`experienceGained`、`reportStatus`、`createdAt`，按创建时间倒序排列。
+作答历史、详情和复盘统一在 [测验 API](quiz.md#作答历史) 中说明。
 
 资料编辑可只提供一个字段。昵称最多 100 个字符，头像须是最多 500 字节的 HTTP(S) URL。传空字符串清空对应字段。`averageAccuracy` 为每次作答正确率的平均值，四舍五入为整数百分比。
-
-历史详情使用作答 ID 区分同一测验的不同尝试。逐题结果包含保存的 `durationMs`，`averageDurationMs` 只对已提交耗时的题目取平均。旧记录和未提供耗时的题目省略耗时字段。
 
 微信登录通过 `code2Session` 换取身份，同一小程序下的同一微信账号始终对应同一个用户 ID。后端签发有时效的随机令牌，PostgreSQL 只保存令牌哈希。无效、已使用的微信凭证以及无效、过期或缺失的令牌返回 `401 / 40100`。微信服务不可用时，登录返回 `503 / 50300`。
 

@@ -23,6 +23,7 @@ import (
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"github.com/google/uuid"
 )
 
 // Client is the client that holds all ent builders.
@@ -317,7 +318,7 @@ func (c *DocumentEmbeddingClient) UpdateOne(_m *DocumentEmbedding) *DocumentEmbe
 }
 
 // UpdateOneID returns an update builder for the given id.
-func (c *DocumentEmbeddingClient) UpdateOneID(id int) *DocumentEmbeddingUpdateOne {
+func (c *DocumentEmbeddingClient) UpdateOneID(id uuid.UUID) *DocumentEmbeddingUpdateOne {
 	mutation := newDocumentEmbeddingMutation(c.config, OpUpdateOne, withDocumentEmbeddingID(id))
 	return &DocumentEmbeddingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
 }
@@ -334,7 +335,7 @@ func (c *DocumentEmbeddingClient) DeleteOne(_m *DocumentEmbedding) *DocumentEmbe
 }
 
 // DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *DocumentEmbeddingClient) DeleteOneID(id int) *DocumentEmbeddingDeleteOne {
+func (c *DocumentEmbeddingClient) DeleteOneID(id uuid.UUID) *DocumentEmbeddingDeleteOne {
 	builder := c.Delete().Where(documentembedding.ID(id))
 	builder.mutation.id = &id
 	builder.mutation.op = OpDeleteOne
@@ -351,12 +352,12 @@ func (c *DocumentEmbeddingClient) Query() *DocumentEmbeddingQuery {
 }
 
 // Get returns a DocumentEmbedding entity by its id.
-func (c *DocumentEmbeddingClient) Get(ctx context.Context, id int) (*DocumentEmbedding, error) {
+func (c *DocumentEmbeddingClient) Get(ctx context.Context, id uuid.UUID) (*DocumentEmbedding, error) {
 	return c.Query().Where(documentembedding.ID(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
-func (c *DocumentEmbeddingClient) GetX(ctx context.Context, id int) *DocumentEmbedding {
+func (c *DocumentEmbeddingClient) GetX(ctx context.Context, id uuid.UUID) *DocumentEmbedding {
 	obj, err := c.Get(ctx, id)
 	if err != nil {
 		panic(err)

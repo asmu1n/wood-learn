@@ -14,28 +14,23 @@ import (
 
 	knowledgedomain "wood-learn/backend/internal/module/knowledge"
 	domain "wood-learn/backend/internal/module/quiz"
-	userdomain "wood-learn/backend/internal/module/user"
 	"wood-learn/backend/internal/pkg/response"
 	"wood-learn/backend/internal/port"
 )
 
-type DocumentReadiness interface {
-	RequireReadyDocument(ctx context.Context, ownerID, id string) error
-}
+const MaxSourceURLs = 3
 
 type Service struct {
-	repo      domain.Repository
-	storage   port.ImageStore
-	tx        port.TxManager
-	owners    userdomain.OwnerLocker
-	documents DocumentReadiness
-	wake      func(context.Context)
+	repo         domain.Repository
+	storage      port.ImageStore
+	tx           port.TxManager
+	documentrepo knowledgedomain.Repository
 }
 
-func NewService(repo domain.Repository, storage port.ImageStore, tx port.TxManager, owners userdomain.OwnerLocker,
-	documents DocumentReadiness, wake func(context.Context),
+func NewService(repo domain.Repository, storage port.ImageStore, tx port.TxManager,
+	documentrepo knowledgedomain.Repository,
 ) *Service {
-	return &Service{repo: repo, storage: storage, tx: tx, owners: owners, documents: documents, wake: wake}
+	return &Service{repo: repo, storage: storage, tx: tx, documentrepo: documentrepo}
 }
 
 type PublicQuestion struct {
@@ -83,8 +78,12 @@ type SubmissionDetail struct {
 	AverageDurationMS *int64        `json:"averageDurationMs,omitempty"`
 }
 
+// CreateTask 保存待出题任务，提交后唤醒后台 worker。
+// 引用文档时持有文档行锁，直到索引就绪检查和任务保存完成。
 func (s *Service) CreateTask(ctx context.Context, ownerID string, req domain.Request) (string, error) {
 	req.Topic = strings.TrimSpace(req.Topic)
+
+	// 校验各个参数
 	if req.Topic == "" || utf8.RuneCountInString(req.Topic) > 2000 {
 		return "", invalid("topic 必须包含 1 至 2000 个字符")
 	}
@@ -97,7 +96,7 @@ func (s *Service) CreateTask(ctx context.Context, ownerID string, req domain.Req
 	if req.Difficulty != "mixed" && !validDifficulty(req.Difficulty) {
 		return "", invalid("difficulty 必须为 easy、medium、hard 或 mixed")
 	}
-	if len(req.SourceURLs) > domain.MaxSourceURLs {
+	if len(req.SourceURLs) > MaxSourceURLs {
 		return "", invalid("sourceUrls 最多支持 3 个链接")
 	}
 	urls := make([]string, 0, len(req.SourceURLs))
@@ -121,20 +120,14 @@ func (s *Service) CreateTask(ctx context.Context, ownerID string, req domain.Req
 	var id string
 	err := s.tx.WithinTx(ctx, port.WriteTx, func(ctx context.Context) error {
 		if req.DocumentID != "" {
-			if err := s.owners.LockOwner(ctx, ownerID); err != nil {
-				return err
-			}
-			if err := s.documents.RequireReadyDocument(ctx, ownerID, req.DocumentID); err != nil {
+			// 先锁住当前引用的文档，免得创建任务的时候目标文档被删除
+			if err := s.documentrepo.LockReadyDocument(ctx, ownerID, req.DocumentID); err != nil {
 				return err
 			}
 		}
 		var err error
 		id, err = s.repo.CreateTask(ctx, ownerID, req)
-		if err != nil {
-			return err
-		}
-		s.tx.AfterCommit(ctx, s.wake)
-		return nil
+		return err
 	})
 	switch {
 	case errors.Is(err, knowledgedomain.ErrDocumentMissing):
@@ -163,12 +156,13 @@ func (s *Service) Task(ctx context.Context, ownerID, id string) (*TaskStatus, er
 	return result, nil
 }
 
+// publicQuiz 构造作答前的题目与配图视图，隐藏正确答案和讲解。
 func publicQuiz(task *domain.Task) *PublicQuiz {
 	questions := make([]PublicQuestion, 0, len(task.Quiz.Questions))
 	for _, item := range task.Quiz.Questions {
 		question := PublicQuestion{Question: item.Question}
 		if task.Quiz.ImageKeys[item.ID] != "" {
-			question.ImageURL = "/api/quiz-tasks/" + task.ID + "/images/" + item.ID
+			question.ImageURL = "/api/quizzes/" + task.ID + "/images/" + item.ID
 		}
 		questions = append(questions, question)
 	}
@@ -179,16 +173,13 @@ func publicQuiz(task *domain.Task) *PublicQuiz {
 	}
 }
 
-func (s *Service) Image(ctx context.Context, ownerID, taskID, questionID string) (io.ReadCloser, string, error) {
-	task, err := s.repo.OwnedTask(ctx, ownerID, taskID)
+func (s *Service) Image(ctx context.Context, ownerID, quizID, questionID string) (io.ReadCloser, string, error) {
+	task, err := s.repo.OwnedTask(ctx, ownerID, quizID)
 	if err != nil {
 		return nil, "", err
 	}
 	if task == nil || task.Status != domain.Completed || task.Quiz.ImageKeys[questionID] == "" {
 		return nil, "", response.NewBizError(response.NotFound)
-	}
-	if s.storage == nil {
-		return nil, "", response.NewBizError(response.Unavailable)
 	}
 	body, contentType, err := s.storage.OpenImage(ctx, task.Quiz.ImageKeys[questionID])
 	if err != nil {
@@ -197,6 +188,7 @@ func (s *Service) Image(ctx context.Context, ownerID, taskID, questionID string)
 	return body, contentType, nil
 }
 
+// Submit 根据已保存的测验判分，同一幂等键只发放一次经验值。
 func (s *Service) Submit(ctx context.Context, ownerID, quizID, key string, answers []domain.Answer) (*ScoreResult, bool, error) {
 	task, err := s.repo.OwnedTask(ctx, ownerID, quizID)
 	if err != nil {
@@ -310,6 +302,7 @@ func averageDuration(results []domain.AnswerResult) *int64 {
 	return &average
 }
 
+// History 在同一个只读快照中读取总数和当前页。
 func (s *Service) History(ctx context.Context, ownerID string, page, pageSize int) (domain.HistoryPage, error) {
 	if page < 1 || page > 1000000 || pageSize < 1 || pageSize > 50 {
 		return domain.HistoryPage{}, invalid("page 必须介于 1 和 1000000 之间，pageSize 必须介于 1 和 50 之间")
@@ -333,6 +326,7 @@ func scoreResult(submission *domain.Submission) ScoreResult {
 	}
 }
 
+// grade 校验每题只提交一份答案，多选题按选项集合判分。
 func grade(questions []domain.GradedQuestion, answers []domain.Answer) (domain.Score, error) {
 	score := domain.Score{
 		QuestionCount: len(questions),
@@ -387,6 +381,6 @@ func invalid(detail string) error {
 	return response.NewBizErrorWithDetail(response.ParamsError, detail)
 }
 
-func validDifficulty(difficulty string) bool {
-	return difficulty == "easy" || difficulty == "medium" || difficulty == "hard"
+func validDifficulty(difficulty domain.Level) bool {
+	return difficulty == domain.EASY || difficulty == domain.MEDIUM || difficulty == domain.HARD
 }

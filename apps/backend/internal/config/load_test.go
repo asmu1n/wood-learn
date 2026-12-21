@@ -13,74 +13,116 @@ func TestLoadBindsOnlyReferencedEnvironmentVariables(t *testing.T) {
 	t.Setenv("APP_HTTP_ADDRESS", "127.0.0.1:9666")
 	t.Setenv("POSTGRES_DSN", "unreferenced-dsn")
 	t.Setenv("SILICONFLOW_API_KEY", "unreferenced-model-key")
-	for _, name := range []string{"WOOD_TEST_DATABASE_DSN", "WOOD_TEST_MODEL_KEY"} {
-		t.Setenv(name, "")
-		if err := os.Unsetenv(name); err != nil {
-			t.Fatal(err)
-		}
-	}
-
+	setTestCredentials(t)
+	const dsn = "host=localhost dbname=learn user=learn password='p#q:$R'"
+	t.Setenv("WOOD_TEST_DATABASE_DSN", dsn)
 	path := writeConfig(t, baseTestConfig)
 	cfg, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.HTTP.Address != "127.0.0.1:8080" || cfg.Database.DSN != "" || cfg.LLM.APIKey != "" {
-		t.Fatal("an unreferenced environment variable overrode the YAML")
+	if cfg.HTTP.Address != "127.0.0.1:8080" || cfg.Database.DSN != dsn || cfg.LLM.APIKey != "fixture-model-key" {
+		t.Fatal("an unreferenced environment value overrode the YAML")
 	}
 
-	dsn := "learn:p#q:\"u@(localhost)/learn\n"
-	t.Setenv("WOOD_TEST_DATABASE_DSN", dsn)
-	t.Setenv("WOOD_TEST_MODEL_KEY", "fixture-key")
-	t.Setenv("WOOD_TEST_STORAGE_ID", "fixture-storage-id")
-	t.Setenv("WOOD_TEST_STORAGE_KEY", "fixture-storage-key")
 	t.Setenv("WOOD_TEST_DOC_COUNT", "25")
 	text := strings.Replace(baseTestConfig, "127.0.0.1:8080", "${HTTP_ADDR}", 1)
 	text = strings.Replace(text, "max_documents_per_user: 10", "max_documents_per_user: \"${WOOD_TEST_DOC_COUNT}\"", 1)
-	cfg, err = Load(writeConfig(t, text+storageTestConfig))
+	cfg, err = Load(writeConfig(t, text))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.HTTP.Address != "127.0.0.1:9555" || cfg.Database.DSN != dsn || cfg.LLM.APIKey != "fixture-key" {
+	if cfg.HTTP.Address != "127.0.0.1:9555" || cfg.Database.DSN != dsn || cfg.LLM.APIKey != "fixture-model-key" {
 		t.Fatal("the declared environment fields were not injected verbatim")
 	}
 	if cfg.Knowledge.MaxDocuments != 25 || cfg.LLM.Timeout != 2*time.Second {
 		t.Fatal("the integer environment reference or YAML duration was not decoded")
 	}
-	if !cfg.R2.Configured() || cfg.R2.AccessKeyID != "fixture-storage-id" || cfg.R2.SecretAccessKey != "fixture-storage-key" {
+	if cfg.R2.AccessKeyID != "fixture-storage-id" || cfg.R2.SecretAccessKey != "fixture-storage-key" {
 		t.Fatal("R2 credentials were not injected")
 	}
 }
 
-func TestLoadValidatesResolvedCredentials(t *testing.T) {
-	t.Setenv("WOOD_TEST_DATABASE_DSN", "")
-	t.Setenv("WOOD_TEST_MODEL_KEY", "fixture-key-never-in-error")
-	t.Setenv("WOOD_TEST_STORAGE_ID", "")
-	t.Setenv("WOOD_TEST_STORAGE_KEY", "")
-	_, err := Load(writeConfig(t, baseTestConfig))
-	if err == nil || !strings.Contains(err.Error(), "database.dsn (${WOOD_TEST_DATABASE_DSN}) is required") ||
-		strings.Contains(err.Error(), "fixture-key-never-in-error") {
-		t.Fatalf("unexpected missing DSN error: %v", err)
+func TestLoadRequiresCredentialsForEveryModule(t *testing.T) {
+	for _, tc := range []struct{ field, name string }{
+		{"database.dsn", "WOOD_TEST_DATABASE_DSN"}, {"llm.api_key", "WOOD_TEST_MODEL_KEY"},
+		{"wechat.app_secret", "WOOD_TEST_WECHAT_SECRET"}, {"tavily.api_key", "WOOD_TEST_TAVILY_KEY"},
+		{"rag.embedding.api_key", "WOOD_TEST_EMBEDDING_KEY"}, {"images.api_key", "WOOD_TEST_IMAGES_KEY"},
+		{"r2.access_key_id", "WOOD_TEST_STORAGE_ID"}, {"r2.secret_access_key", "WOOD_TEST_STORAGE_KEY"},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			setTestCredentials(t)
+			t.Setenv(tc.name, "  ")
+			_, err := Load(writeConfig(t, baseTestConfig))
+			want := tc.field + " (${" + tc.name + "}) is required"
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("got %v, want %s", err, want)
+			}
+		})
 	}
+}
 
-	t.Setenv("WOOD_TEST_MODEL_KEY", "")
-	cfg, err := Load(writeConfig(t, baseTestConfig+storageTestConfig))
-	if err != nil {
+func TestLoadRejectsInvalidModuleSettings(t *testing.T) {
+	setTestCredentials(t)
+	for _, tc := range []struct{ old, new, want string }{
+		{"dimensions: 1024", "dimensions: 3", "rag.embedding"},
+		{"parse_timeout: 15s", "parse_timeout: 0s", "knowledge.parse_timeout"},
+		{"concurrency: 3", "concurrency: 0", "images.concurrency"},
+		{"fixture-bucket", " ", "r2.bucket"},
+		{"endpoint: \"https://example.com\"", "endpoint: \"\"", "r2.account_id or r2.endpoint"},
+		{"tavily:\n  timeout: 5s", "tavily:\n  timeout: 0s", "tavily.timeout"},
+		{"app_id: fixture-app", "app_id: \"\"", "wechat.app_id"},
+		{"tavily:", "tavily:\n  enabled: false", "enabled"},
+		{"images:", "images:\n  enabled: false", "enabled"},
+	} {
+		t.Run(tc.want, func(t *testing.T) {
+			_, err := Load(writeConfig(t, strings.Replace(baseTestConfig, tc.old, tc.new, 1)))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want %s", err, tc.want)
+			}
+		})
+	}
+	t.Setenv("WOOD_TEST_DATABASE_DSN", "postgres://fixture:private-credential@localhost:bad/learn")
+	if _, err := Load(writeConfig(t, baseTestConfig)); err == nil || !strings.Contains(err.Error(), "database.dsn") || strings.Contains(err.Error(), "private-credential") {
+		t.Fatalf("unexpected error for invalid DSN: %v", err)
+	}
+}
+
+func TestLoadListenAddressDefaultsToLoopback(t *testing.T) {
+	setTestCredentials(t)
+	const key = "WOOD_TEST_LAN_LISTEN"
+	t.Setenv(key, "")
+	if err := os.Unsetenv(key); err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Database.DSN != "" || cfg.LLM.APIKey != "" || cfg.R2.Configured() {
-		t.Fatal("empty environment variables did not keep credentials unset")
-	}
-
-	t.Setenv("WOOD_TEST_DATABASE_DSN", "fixture-dsn-never-in-error")
-	_, err = Load(writeConfig(t, baseTestConfig))
-	if err == nil || !strings.Contains(err.Error(), "llm.api_key (${WOOD_TEST_MODEL_KEY}) is required") ||
-		strings.Contains(err.Error(), "fixture-dsn-never-in-error") {
-		t.Fatalf("unexpected missing model key error: %v", err)
+	path := writeConfig(t, strings.Replace(baseTestConfig, "127.0.0.1:8080", "${WOOD_TEST_LAN_LISTEN:-127.0.0.1:8080}", 1))
+	for _, step := range []struct {
+		address, dotenv, process string
+	}{
+		{address: "127.0.0.1:8080"},
+		{address: "0.0.0.0:8080", dotenv: "0.0.0.0:8080"},
+		{address: "127.0.0.1:9000", dotenv: "0.0.0.0:8080", process: "127.0.0.1:9000"},
+	} {
+		if step.dotenv != "" {
+			if err := os.WriteFile(filepath.Join(filepath.Dir(path), ".env"), []byte(key+"="+step.dotenv+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if step.process != "" {
+			t.Setenv(key, step.process)
+		}
+		cfg, err := Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.HTTP.Address != step.address {
+			t.Fatalf("listen address = %q, want %q", cfg.HTTP.Address, step.address)
+		}
 	}
 }
 
 func TestLoadUsesDotEnvOnlyForReferencedVariables(t *testing.T) {
+	setTestCredentials(t)
 	for _, name := range []string{"WOOD_TEST_DATABASE_DSN", "WOOD_TEST_MODEL_KEY", "WOOD_TEST_DOTENV_ADDR", "WOOD_TEST_DOTENV_UNUSED"} {
 		t.Setenv(name, "")
 		if err := os.Unsetenv(name); err != nil {
@@ -90,7 +132,7 @@ func TestLoadUsesDotEnvOnlyForReferencedVariables(t *testing.T) {
 	yaml := strings.Replace(baseTestConfig, "127.0.0.1:8080", "${WOOD_TEST_DOTENV_ADDR}", 1)
 	path := writeConfig(t, yaml)
 	dotenv := filepath.Join(filepath.Dir(path), ".env")
-	if err := os.WriteFile(dotenv, []byte("WOOD_TEST_DATABASE_DSN='dev:p#q$R@(localhost)/learn'\nWOOD_TEST_MODEL_KEY=local-model\nWOOD_TEST_DOTENV_ADDR=127.0.0.1:9090\nWOOD_TEST_DOTENV_UNUSED=ignored\n"), 0600); err != nil {
+	if err := os.WriteFile(dotenv, []byte("WOOD_TEST_DATABASE_DSN='postgres://dev:p%23q$R@localhost/learn'\nWOOD_TEST_MODEL_KEY=local-model\nWOOD_TEST_DOTENV_ADDR=127.0.0.1:9090\nWOOD_TEST_DOTENV_UNUSED=ignored\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -98,7 +140,7 @@ func TestLoadUsesDotEnvOnlyForReferencedVariables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Database.DSN != "dev:p#q$R@(localhost)/learn" || cfg.LLM.APIKey != "local-model" || cfg.HTTP.Address != "127.0.0.1:9090" {
+	if cfg.Database.DSN != "postgres://dev:p%23q$R@localhost/learn" || cfg.LLM.APIKey != "local-model" || cfg.HTTP.Address != "127.0.0.1:9090" {
 		t.Fatal(".env values did not resolve through the YAML references")
 	}
 	if _, set := os.LookupEnv("WOOD_TEST_DOTENV_ADDR"); set {
@@ -106,14 +148,14 @@ func TestLoadUsesDotEnvOnlyForReferencedVariables(t *testing.T) {
 	}
 
 	t.Setenv("WOOD_TEST_DOTENV_ADDR", "127.0.0.1:9191")
-	t.Setenv("WOOD_TEST_DATABASE_DSN", "")
-	t.Setenv("WOOD_TEST_MODEL_KEY", "")
+	t.Setenv("WOOD_TEST_MODEL_KEY", "override-model")
 	cfg, err = Load(path)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || cfg.HTTP.Address != "127.0.0.1:9191" || cfg.LLM.APIKey != "override-model" {
+		t.Fatalf("process environment did not override .env: %v", err)
 	}
-	if cfg.HTTP.Address != "127.0.0.1:9191" || cfg.Database.DSN != "" || cfg.LLM.APIKey != "" {
-		t.Fatal("process environment did not override .env")
+	t.Setenv("WOOD_TEST_MODEL_KEY", "")
+	if _, err := Load(path); err == nil || !strings.Contains(err.Error(), "llm.api_key") {
+		t.Fatalf("empty process environment did not override .env: %v", err)
 	}
 }
 
@@ -130,8 +172,7 @@ func TestLoadDoesNotExposeInvalidDotEnvContents(t *testing.T) {
 
 func TestLoadLoggingConfig(t *testing.T) {
 	t.Setenv("WOOD_TEST_LOG_LEVEL", " WARN ")
-	t.Setenv("WOOD_TEST_DATABASE_DSN", "")
-	t.Setenv("WOOD_TEST_MODEL_KEY", "")
+	setTestCredentials(t)
 	cfg, err := Load(writeConfig(t, baseTestConfig+"\napp:\n  name: fixture\n  log_level: \"${WOOD_TEST_LOG_LEVEL}\"\n  log_format: JSON\n"))
 	if err != nil {
 		t.Fatal(err)
@@ -147,38 +188,8 @@ func TestLoadLoggingConfig(t *testing.T) {
 	}
 }
 
-func TestLoadWeChatAppIDWithoutSecretInHealthMode(t *testing.T) {
-	t.Setenv("WOOD_TEST_DATABASE_DSN", "")
-	t.Setenv("WOOD_TEST_MODEL_KEY", "")
-	t.Setenv("WOOD_TEST_WECHAT_SECRET", "")
-	path := writeConfig(t, baseTestConfig+`
-wechat:
-  app_id: fixture-app
-  app_secret: "${WOOD_TEST_WECHAT_SECRET}"
-  code_to_session_url: "https://api.weixin.qq.com/sns/jscode2session"
-  timeout: 10s
-  session_ttl: 720h
-`)
-	cfg, err := Load(path)
-	if err != nil || cfg.WeChat.AppID != "fixture-app" || cfg.WeChat.AppSecret != "" {
-		t.Fatalf("expected health-only config with AppID and no secret, got error %v", err)
-	}
-
-	t.Setenv("WOOD_TEST_DATABASE_DSN", "fixture-dsn")
-	t.Setenv("WOOD_TEST_MODEL_KEY", "fixture-model-key")
-	_, err = Load(path)
-	if err == nil || !strings.Contains(err.Error(), "wechat.app_secret (${WOOD_TEST_WECHAT_SECRET})") {
-		t.Fatalf("expected missing AppSecret for quiz service, got %v", err)
-	}
-
-	t.Setenv("WOOD_TEST_WECHAT_SECRET", "fixture-wechat-secret")
-	cfg, err = Load(path)
-	if err != nil || cfg.WeChat.AppSecret != "fixture-wechat-secret" {
-		t.Fatalf("expected AppSecret to be injected, got error %v", err)
-	}
-}
-
 func TestLoadRejectsInvalidYAMLAndSecretReferences(t *testing.T) {
+	setTestCredentials(t)
 	const cleartext = "fixture-cleartext-never-in-error"
 	for _, tc := range []struct {
 		name string
@@ -210,7 +221,9 @@ func writeConfig(t *testing.T, content string) string {
 	return path
 }
 
-const baseTestConfig = `
+const baseTestConfig = coreTestConfig + storageTestConfig + ragTestConfig + providerTestConfig
+
+const coreTestConfig = `
 http:
   address: "127.0.0.1:8080"
 database:
@@ -224,7 +237,6 @@ llm:
 knowledge:
   max_documents_per_user: 10
   parse_timeout: 15s
-  pdf_command: pdftotext
 `
 
 const storageTestConfig = `
@@ -235,3 +247,77 @@ r2:
   access_key_id: "${WOOD_TEST_STORAGE_ID}"
   secret_access_key: "${WOOD_TEST_STORAGE_KEY}"
 `
+
+const ragTestConfig = `
+rag:
+  timeout: 2s
+  embedding:
+    base_url: "https://example.com/embeddings"
+    model: fixture-embedding
+    dimensions: 1024
+    api_key: "${WOOD_TEST_EMBEDDING_KEY}"
+`
+
+const providerTestConfig = `
+wechat:
+  app_id: fixture-app
+  app_secret: "${WOOD_TEST_WECHAT_SECRET}"
+  code_to_session_url: "https://example.com/wechat"
+  timeout: 5s
+  session_ttl: 24h
+tavily:
+  timeout: 5s
+  base_url: "https://example.com/tavily"
+  api_key: "${WOOD_TEST_TAVILY_KEY}"
+images:
+  timeout: 5s
+  endpoint: "https://example.com/images"
+  model: fixture-image
+  size: "1024*1024"
+  concurrency: 3
+  daily_limit: 20
+  download_hosts: ["example.com"]
+  api_key: "${WOOD_TEST_IMAGES_KEY}"
+`
+
+func setTestCredentials(t *testing.T) {
+	t.Helper()
+	t.Setenv("WOOD_TEST_DATABASE_DSN", "postgres://fixture@localhost/learn")
+	t.Setenv("WOOD_TEST_MODEL_KEY", "fixture-model-key")
+	t.Setenv("WOOD_TEST_WECHAT_SECRET", "fixture-wechat-secret")
+	t.Setenv("WOOD_TEST_TAVILY_KEY", "fixture-tavily-key")
+	t.Setenv("WOOD_TEST_EMBEDDING_KEY", "fixture-embedding-key")
+	t.Setenv("WOOD_TEST_IMAGES_KEY", "fixture-images-key")
+	t.Setenv("WOOD_TEST_STORAGE_ID", "fixture-storage-id")
+	t.Setenv("WOOD_TEST_STORAGE_KEY", "fixture-storage-key")
+}
+
+func TestQuizConcurrency(t *testing.T) {
+	setTestCredentials(t)
+	cfg, err := Load(writeConfig(t, baseTestConfig))
+	if err != nil || cfg.Quiz != (Quiz{TaskConcurrency: 3, ReportConcurrency: 3}) {
+		t.Fatalf("defaults: %+v, %v", cfg.Quiz, err)
+	}
+	path := writeConfig(t, baseTestConfig+`
+quiz:
+  task_concurrency: "${WOOD_TEST_TASKS:-5}"
+  report_concurrency: "${WOOD_TEST_REPORTS:-2}"
+`)
+	cfg, err = Load(path)
+	if err != nil || cfg.Quiz != (Quiz{TaskConcurrency: 5, ReportConcurrency: 2}) {
+		t.Fatalf("fallbacks: %+v, %v", cfg.Quiz, err)
+	}
+	t.Setenv("WOOD_TEST_TASKS", "2")
+	t.Setenv("WOOD_TEST_REPORTS", "4")
+	cfg, err = Load(path)
+	if err != nil || cfg.Quiz != (Quiz{TaskConcurrency: 2, ReportConcurrency: 4}) {
+		t.Fatalf("overrides: %+v, %v", cfg.Quiz, err)
+	}
+	for _, field := range []string{"task_concurrency", "report_concurrency"} {
+		for _, value := range []string{"0", "-1", "invalid"} {
+			if _, err := Load(writeConfig(t, baseTestConfig+"\nquiz:\n  "+field+": "+value+"\n")); err == nil {
+				t.Errorf("accepted %s=%s", field, value)
+			}
+		}
+	}
+}

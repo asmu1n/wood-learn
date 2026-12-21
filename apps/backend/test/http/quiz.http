@@ -6,14 +6,14 @@
 @submissionId = 00000000-0000-4000-8000-000000000000
 
 ### 受理出题，预期 202 / code 0。将返回的 taskId 填入上方。
-POST {{baseUrl}}/api/quiz-tasks
+POST {{baseUrl}}/api/quizzes/tasks
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"topic":"Go 基础","questionCount":3,"difficulty":"easy"}
 
 ### 轮询到 completed，预期 200 / code 0。将 result.quizId 填入上方。
-GET {{baseUrl}}/api/quiz-tasks/{{taskId}}
+GET {{baseUrl}}/api/quizzes/tasks/{{taskId}}
 Authorization: Bearer {{token}}
 
 ### 根据题目修改所选选项。首次预期 201，保持相同请求和 Idempotency-Key 重发预期 200。将 submissionId 填入上方。
@@ -31,18 +31,18 @@ Content-Type: application/json
 }
 
 ### 轮询复盘，预期 200 / code 0。核对评分始终与上一步一致。
-GET {{baseUrl}}/api/submissions/{{submissionId}}/report
+GET {{baseUrl}}/api/quizzes/submissions/{{submissionId}}/report
 Authorization: Bearer {{token}}
 
 ### 空主题，预期 400 / code 40000
-POST {{baseUrl}}/api/quiz-tasks
+POST {{baseUrl}}/api/quizzes/tasks
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"topic":" ","questionCount":3}
 
 ### 不存在的任务，预期 404 / code 40001
-GET {{baseUrl}}/api/quiz-tasks/00000000-0000-4000-8000-000000000000
+GET {{baseUrl}}/api/quizzes/tasks/00000000-0000-4000-8000-000000000000
 Authorization: Bearer {{token}}
 
 ### 无效选项，预期 400 / code 40000

@@ -6,6 +6,7 @@ import (
 )
 
 type Repository interface {
+	HasActiveDocumentTask(ctx context.Context, ownerID, documentID string) (bool, error)
 	CreateTask(ctx context.Context, ownerID string, request Request) (string, error)
 	Task(context.Context, string) (*Task, error)
 	OwnedTask(ctx context.Context, ownerID, id string) (*Task, error)

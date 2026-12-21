@@ -3,37 +3,42 @@
 package migrate
 
 import (
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/dialect/sql/schema"
 	"entgo.io/ent/schema/field"
 )
 
 var (
-	// DocumentEmbeddingsColumns holds the columns for the "document_embeddings" table.
-	DocumentEmbeddingsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt, Increment: true},
+	// DocumentChunkVectorsColumns holds the columns for the "document_chunk_vectors" table.
+	DocumentChunkVectorsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "owner_id", Type: field.TypeString, Size: 36},
+		{Name: "index_run_id", Type: field.TypeString, Size: 36},
+		{Name: "metadata", Type: field.TypeJSON},
 		{Name: "fingerprint", Type: field.TypeString, Size: 64},
 		{Name: "position", Type: field.TypeInt},
+		{Name: "content", Type: field.TypeString, Size: 2147483647},
 		{Name: "embedding", Type: field.TypeOther, SchemaType: map[string]string{"postgres": "vector(1024)"}},
 		{Name: "document_id", Type: field.TypeString, Size: 36},
 	}
-	// DocumentEmbeddingsTable holds the schema information for the "document_embeddings" table.
-	DocumentEmbeddingsTable = &schema.Table{
-		Name:       "document_embeddings",
-		Columns:    DocumentEmbeddingsColumns,
-		PrimaryKey: []*schema.Column{DocumentEmbeddingsColumns[0]},
+	// DocumentChunkVectorsTable holds the schema information for the "document_chunk_vectors" table.
+	DocumentChunkVectorsTable = &schema.Table{
+		Name:       "document_chunk_vectors",
+		Columns:    DocumentChunkVectorsColumns,
+		PrimaryKey: []*schema.Column{DocumentChunkVectorsColumns[0]},
 		ForeignKeys: []*schema.ForeignKey{
 			{
-				Symbol:     "document_embeddings_knowledge_documents_embeddings",
-				Columns:    []*schema.Column{DocumentEmbeddingsColumns[4]},
+				Symbol:     "document_chunk_vectors_knowledge_documents_embeddings",
+				Columns:    []*schema.Column{DocumentChunkVectorsColumns[8]},
 				RefColumns: []*schema.Column{KnowledgeDocumentsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "documentembedding_document_id_fingerprint_position",
+				Name:    "documentembedding_document_id_index_run_id_position",
 				Unique:  true,
-				Columns: []*schema.Column{DocumentEmbeddingsColumns[4], DocumentEmbeddingsColumns[1], DocumentEmbeddingsColumns[2]},
+				Columns: []*schema.Column{DocumentChunkVectorsColumns[8], DocumentChunkVectorsColumns[2], DocumentChunkVectorsColumns[5]},
 			},
 		},
 	}
@@ -71,12 +76,14 @@ var (
 		{Name: "file_name", Type: field.TypeString, Size: 255},
 		{Name: "file_type", Type: field.TypeEnum, Enums: []string{"txt", "md", "docx", "pdf"}},
 		{Name: "size", Type: field.TypeInt},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "processing", "ready", "failed"}, Default: "pending"},
-		{Name: "payload", Type: field.TypeBytes, Nullable: true},
-		{Name: "chunks", Type: field.TypeJSON, Nullable: true},
-		{Name: "chunk_count", Type: field.TypeInt, Default: 0},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "ready"}, Default: "pending"},
+		{Name: "chunks", Type: field.TypeJSON},
+		{Name: "chunk_count", Type: field.TypeInt},
 		{Name: "lease_until", Type: field.TypeInt64, Default: 0},
 		{Name: "error_message", Type: field.TypeString, Default: ""},
+		{Name: "index_run_id", Type: field.TypeString, Size: 36, Default: ""},
+		{Name: "embedding_fingerprint", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "embedding_failures", Type: field.TypeInt, Default: 0},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "owner_id", Type: field.TypeString, Size: 36},
 	}
@@ -88,7 +95,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "knowledge_documents_users_documents",
-				Columns:    []*schema.Column{KnowledgeDocumentsColumns[11]},
+				Columns:    []*schema.Column{KnowledgeDocumentsColumns[13]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -97,12 +104,12 @@ var (
 			{
 				Name:    "knowledgedocument_owner_id_created_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{KnowledgeDocumentsColumns[11], KnowledgeDocumentsColumns[10], KnowledgeDocumentsColumns[0]},
+				Columns: []*schema.Column{KnowledgeDocumentsColumns[13], KnowledgeDocumentsColumns[12], KnowledgeDocumentsColumns[0]},
 			},
 			{
 				Name:    "knowledgedocument_status_lease_until_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{KnowledgeDocumentsColumns[4], KnowledgeDocumentsColumns[8], KnowledgeDocumentsColumns[10]},
+				Columns: []*schema.Column{KnowledgeDocumentsColumns[4], KnowledgeDocumentsColumns[7], KnowledgeDocumentsColumns[12]},
 			},
 		},
 	}
@@ -235,7 +242,7 @@ var (
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
-		DocumentEmbeddingsTable,
+		DocumentChunkVectorsTable,
 		ImageGrantsTable,
 		KnowledgeDocumentsTable,
 		QuizSubmissionsTable,
@@ -246,9 +253,17 @@ var (
 )
 
 func init() {
-	DocumentEmbeddingsTable.ForeignKeys[0].RefTable = KnowledgeDocumentsTable
+	DocumentChunkVectorsTable.ForeignKeys[0].RefTable = KnowledgeDocumentsTable
+	DocumentChunkVectorsTable.Annotation = &entsql.Annotation{
+		Table: "document_chunk_vectors",
+	}
 	ImageGrantsTable.ForeignKeys[0].RefTable = UsersTable
 	KnowledgeDocumentsTable.ForeignKeys[0].RefTable = UsersTable
+	KnowledgeDocumentsTable.Annotation = &entsql.Annotation{}
+	KnowledgeDocumentsTable.Annotation.Checks = map[string]string{
+		"knowledge_document_chunks": "chunk_count > 0 AND jsonb_array_length(chunks) = chunk_count",
+		"knowledge_document_status": "status = 'pending' OR (status = 'ready' AND index_run_id <> '')",
+	}
 	QuizSubmissionsTable.ForeignKeys[0].RefTable = QuizTasksTable
 	QuizSubmissionsTable.ForeignKeys[1].RefTable = UsersTable
 	QuizTasksTable.ForeignKeys[0].RefTable = UsersTable

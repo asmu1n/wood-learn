@@ -16,7 +16,8 @@ import (
 	"wood-learn/backend/internal/module/knowledge"
 )
 
-type DashScope struct {
+// DashScopeEmbedder 调用百炼文本向量模型。
+type DashScopeEmbedder struct {
 	client      *http.Client
 	url         string
 	model       string
@@ -24,10 +25,26 @@ type DashScope struct {
 	fingerprint string
 }
 
-func NewDashScope(cfg config.RAG) *DashScope {
+type embeddingRequest struct {
+	Model      string   `json:"model"`
+	Input      []string `json:"input"`
+	Dimensions int      `json:"dimensions"`
+	Format     string   `json:"encoding_format"`
+}
+
+type embeddingResponse struct {
+	Data []embeddingResult `json:"data"`
+}
+
+type embeddingResult struct {
+	Index     *int      `json:"index"`
+	Embedding []float32 `json:"embedding"`
+}
+
+func NewEmbedder(cfg config.RAG) *DashScopeEmbedder {
 	base := strings.TrimRight(cfg.Embedding.BaseURL, "/")
 	sum := sha256.Sum256(fmt.Appendf(nil, "%s\n%s\n%d", base, cfg.Embedding.Model, knowledge.EmbeddingDimensions))
-	return &DashScope{
+	return &DashScopeEmbedder{
 		client: &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		}},
@@ -38,15 +55,17 @@ func NewDashScope(cfg config.RAG) *DashScope {
 	}
 }
 
-func (d *DashScope) Fingerprint() string { return d.fingerprint }
+func (d *DashScopeEmbedder) Fingerprint() string {
+	return d.fingerprint
+}
 
-func (d *DashScope) Embed(ctx context.Context, inputs []string) ([][]float32, error) {
-	payload, err := json.Marshal(struct {
-		Model      string   `json:"model"`
-		Input      []string `json:"input"`
-		Dimensions int      `json:"dimensions"`
-		Format     string   `json:"encoding_format"`
-	}{d.model, inputs, knowledge.EmbeddingDimensions, "float"})
+func (d *DashScopeEmbedder) Embed(ctx context.Context, inputs []string) ([][]float32, error) {
+	payload, err := json.Marshal(embeddingRequest{
+		Model:      d.model,
+		Input:      inputs,
+		Dimensions: knowledge.EmbeddingDimensions,
+		Format:     "float",
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -67,12 +86,7 @@ func (d *DashScope) Embed(ctx context.Context, inputs []string) ([][]float32, er
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return nil, fmt.Errorf("DashScope embeddings returned HTTP %d", res.StatusCode)
 	}
-	var result struct {
-		Data []struct {
-			Index     *int      `json:"index"`
-			Embedding []float32 `json:"embedding"`
-		} `json:"data"`
-	}
+	var result embeddingResponse
 	if err := json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(&result); err != nil {
 		return nil, errors.New("invalid DashScope embedding response")
 	}
