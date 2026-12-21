@@ -17,7 +17,7 @@
 | 测验应用 | [测验模块](internal/app/quiz/README.md) 说明出题、作答、复盘、配图与额度 |
 | 知识库应用 | [知识库模块](internal/app/knowledge/README.md) 说明上传、解析、向量检索与删除 |
 | 用户应用 | [用户模块](internal/app/user/README.md) 说明登录、会话、鉴权与资料 |
-| 领域与仓储 | [领域模块](internal/module/README.md) 说明模型、仓储、数据库约束和事务边界 |
+| 领域与仓储 | [领域模块](internal/module/README.md) 说明模型、仓储接口、数据库约束和事务边界，[仓储实现](internal/repo/) 按领域组织 |
 | HTTP | [接口文档与验收](#http-验收) 提供请求契约和可运行的验收示例 |
 
 [cmd/server](cmd/server/main.go) 负责组装客户端、仓储、应用服务与 HTTP 路由，并管理后台 worker 生命周期。

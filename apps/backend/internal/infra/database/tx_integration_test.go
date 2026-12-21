@@ -25,13 +25,13 @@ import (
 	quizapp "wood-learn/backend/internal/app/quiz"
 	"wood-learn/backend/internal/infra/database"
 	knowledgedomain "wood-learn/backend/internal/module/knowledge"
-	knowledgerepo "wood-learn/backend/internal/module/knowledge/repo"
 	quizdomain "wood-learn/backend/internal/module/quiz"
-	quizrepo "wood-learn/backend/internal/module/quiz/repo"
 	"wood-learn/backend/internal/module/user"
-	userrepo "wood-learn/backend/internal/module/user/repo"
 	"wood-learn/backend/internal/pkg/response"
 	"wood-learn/backend/internal/port"
+	knowledgerepo "wood-learn/backend/internal/repo/knowledge"
+	quizrepo "wood-learn/backend/internal/repo/quiz"
+	userrepo "wood-learn/backend/internal/repo/user"
 )
 
 type documentTaskCheck struct {

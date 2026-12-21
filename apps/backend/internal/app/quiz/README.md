@@ -1,6 +1,6 @@
 # 测验应用模块
 
-该模块处理出题、作答、复盘和学习记录。HTTP 请求进入 [测验 handler](../../httpapi/api/quiz/handler.go)，由应用服务编排，[测验仓储](../../module/quiz/repo/) 保存任务、作答和配图授权。接口字段见 [测验 API](../../../docs/api/quiz.md) 和 [联网出题 API](../../../docs/api/web-quiz.md)。
+该模块处理出题、作答、复盘和学习记录。HTTP 请求进入 [测验 handler](../../httpapi/api/quiz/handler.go)，由应用服务编排，[测验仓储](../../repo/quiz/) 保存任务、作答和配图授权。接口字段见 [测验 API](../../../docs/api/quiz.md) 和 [联网出题 API](../../../docs/api/web-quiz.md)。
 
 ## 出题
 
@@ -10,7 +10,7 @@
 
 ## 工作流与参考资料
 
-[flows.go](workflow/flows.go) 注册 Genkit 出题和复盘 flow，[tools.go](workflow/tools.go) 注册 Tavily 搜索和网页提取工具，[prompts](workflow/prompts/) 保存出题、复盘和配图模板。模板随二进制构建嵌入，由类型化输入注入业务数据。
+[flows.go](workflow/flows.go) 注册 Genkit 出题和复盘 flow，[web_tools.go](workflow/web_tools.go) 注册 Tavily 搜索和网页提取工具，[prompts](workflow/prompts/) 保存出题、复盘和配图模板。模板随二进制构建嵌入，由类型化输入注入业务数据。
 
 联网检索由服务端按请求执行，搜索与网页提取各至多一次，并共享 Tavily 超时。联网耗时计入出题模型调用预算，文档检索和配图各有独立预算。查询来自主题，提取链接来自用户指定的来源。私有文档片段进入出题模板，Tavily 请求仍只使用主题或链接。工具失败时，流程继续出题并在结果中提供降级提示。
 

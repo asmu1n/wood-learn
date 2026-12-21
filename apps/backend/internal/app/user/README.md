@@ -5,7 +5,7 @@
 ## 登录和鉴权
 
 1. `Service.Login` 校验小程序传入的一次性 code，通过 [微信客户端](../../infra/wechat/client.go) 调用 `code2Session`。
-2. [用户仓储](../../module/user/repo/user.go) 用 AppID 与 OpenID 的组合确认账号。同一小程序内的同一微信身份复用已有用户，首次登录时创建用户。
+2. [用户仓储](../../repo/user/user.go) 用 AppID 与 OpenID 的组合确认账号。同一小程序内的同一微信身份复用已有用户，首次登录时创建用户。
 3. 应用服务签发随机令牌，将令牌哈希及过期时间写入会话表，向客户端返回原始令牌。默认有效期由 `wechat.session_ttl` 配置。
 4. 需要登录的路由由各模块在注册时挂载鉴权。[鉴权中间件](../../httpapi/middleware/auth.go) 读取 Bearer 令牌。`Service.Authenticate` 查找未过期会话，中间件把用户 ID 交给后续 handler，用于限定测验、资料和文档的访问范围。
 

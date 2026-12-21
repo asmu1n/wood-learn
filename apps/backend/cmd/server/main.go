@@ -36,10 +36,10 @@ import (
 	"wood-learn/backend/internal/infra/objectstore"
 	"wood-learn/backend/internal/infra/websearch"
 	"wood-learn/backend/internal/infra/wechat"
-	knowledgerepo "wood-learn/backend/internal/module/knowledge/repo"
-	quizrepo "wood-learn/backend/internal/module/quiz/repo"
-	userrepo "wood-learn/backend/internal/module/user/repo"
 	"wood-learn/backend/internal/pkg/logger"
+	knowledgerepo "wood-learn/backend/internal/repo/knowledge"
+	quizrepo "wood-learn/backend/internal/repo/quiz"
+	userrepo "wood-learn/backend/internal/repo/user"
 )
 
 func main() {

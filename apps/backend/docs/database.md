@@ -23,7 +23,7 @@ erDiagram
 
 ## `users` 用户
 
-一行代表一个应用用户。微信登录用身份摘要查找或创建对应用户。[用户 schema](../ent/schema/user.go) · [登录与档案仓储](../internal/module/user/repo/user.go)
+一行代表一个应用用户。微信登录用身份摘要查找或创建对应用户。[用户 schema](../ent/schema/user.go) · [登录与档案仓储](../internal/repo/user/user.go)
 
 | 字段 | PostgreSQL 类型与约束 | 用途 |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ erDiagram
 | `avatar_url` | `varchar`，默认空字符串 | 用户设置的头像地址，档案接口接受 HTTP 或 HTTPS URL。 |
 | `created_at` | `timestamptz` | 用户首次建档的时间，由 Ent 写入。 |
 
-用户总经验、累计答对题数、累计题数和作答次数从 `quiz_submissions` 实时汇总。平均正确率取每次作答正确率的算术平均后取整。文档额度检查时按归属统计 `knowledge_documents`。[档案聚合](../internal/module/user/repo/user.go) · [文档额度检查](../internal/app/knowledge/service.go)
+用户总经验、累计答对题数、累计题数和作答次数从 `quiz_submissions` 实时汇总。平均正确率取每次作答正确率的算术平均后取整。文档额度检查时按归属统计 `knowledge_documents`。[档案聚合](../internal/repo/user/user.go) · [文档额度检查](../internal/app/knowledge/service.go)
 
 ## `user_sessions` 登录会话
 
@@ -48,7 +48,7 @@ erDiagram
 
 ## `knowledge_documents` 知识库文档
 
-一行对应一次上传形成的私有文档。上传完成时已经保存全部切片，随后使用本行调度索引。[文档 schema](../ent/schema/knowledgedocument.go) · [文档仓储](../internal/module/knowledge/repo/document.go) · [索引任务仓储](../internal/module/knowledge/repo/embedding_job.go)
+一行对应一次上传形成的私有文档。上传完成时已经保存全部切片，随后使用本行调度索引。[文档 schema](../ent/schema/knowledgedocument.go) · [文档仓储](../internal/repo/knowledge/document.go) · [索引任务仓储](../internal/repo/knowledge/embedding_job.go)
 
 | 字段 | PostgreSQL 类型与约束 | 用途 |
 | --- | --- | --- |
@@ -89,7 +89,7 @@ erDiagram
 
 ## `quiz_tasks` 测验生成任务
 
-一行既记录一次创建测验的异步任务，也保存在任务完成后可重复读取的题目快照。测验成功后，任务 ID 同时作为对外的 `quizId`。[测验任务 schema](../ent/schema/quiztask.go) · [测验请求与结果结构](../internal/module/quiz/model.go) · [测验任务仓储](../internal/module/quiz/repo/quiz_task.go)
+一行既记录一次创建测验的异步任务，也保存在任务完成后可重复读取的题目快照。测验成功后，任务 ID 同时作为对外的 `quizId`。[测验任务 schema](../ent/schema/quiztask.go) · [测验请求与结果结构](../internal/module/quiz/model.go) · [测验任务仓储](../internal/repo/quiz/quiz_task.go)
 
 | 字段 | PostgreSQL 类型与约束 | 用途 |
 | --- | --- | --- |
@@ -106,7 +106,7 @@ erDiagram
 
 ## `quiz_submissions` 作答与复盘
 
-一行对应用户的一次提交。同步判分结果先保存，worker 再生成复盘建议。回看答题详情和用户档案统计都使用这张表。[作答 schema](../ent/schema/quizsubmission.go) · [判分与复盘结构](../internal/module/quiz/submission.go) · [作答仓储](../internal/module/quiz/repo/quiz_submission.go)
+一行对应用户的一次提交。同步判分结果先保存，worker 再生成复盘建议。回看答题详情和用户档案统计都使用这张表。[作答 schema](../ent/schema/quizsubmission.go) · [判分与复盘结构](../internal/module/quiz/submission.go) · [作答仓储](../internal/repo/quiz/quiz_submission.go)
 
 | 字段 | PostgreSQL 类型与约束 | 用途 |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ erDiagram
 
 ## `image_grants` 配图额度预留
 
-一行记录一次测验获得的配图额度。应用在同一事务中锁定用户行，按用户和日期汇总用量，再保存授权。[配图授权 schema](../ent/schema/imagegrant.go) · [额度事务](../internal/app/quiz/image_quota.go) · [额度仓储](../internal/module/quiz/repo/quiz_image_quota.go)
+一行记录一次测验获得的配图额度。应用在同一事务中锁定用户行，按用户和日期汇总用量，再保存授权。[配图授权 schema](../ent/schema/imagegrant.go) · [额度事务](../internal/app/quiz/image_quota.go) · [额度仓储](../internal/repo/quiz/quiz_image_quota.go)
 
 | 字段 | PostgreSQL 类型与约束 | 用途 |
 | --- | --- | --- |

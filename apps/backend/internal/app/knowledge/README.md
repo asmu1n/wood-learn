@@ -1,6 +1,6 @@
 # 知识库应用模块
 
-知识库负责私有文档的上传、同步切片、异步索引、检索和删除。HTTP 契约见 [知识库与配图 API](../../../docs/api/knowledge-images.md)，[文档仓储](../../module/knowledge/repo/document.go) 通过 Ent 管理文档和任务状态。[rag.go](rag.go) 在应用层接入 Genkit，负责向量化、索引写入和语义检索。
+知识库负责私有文档的上传、同步切片、异步索引、检索和删除。HTTP 契约见 [知识库与配图 API](../../../docs/api/knowledge-images.md)，[文档仓储](../../repo/knowledge/document.go) 通过 Ent 管理文档和任务状态。[rag.go](rag.go) 在应用层接入 Genkit，负责向量化、索引写入和语义检索。
 
 ## 检索组件
 

@@ -24,7 +24,7 @@
 
 1. 小程序调用 [withSession → getSession](../../frontend/src/features/auth/session-manager.ts)。可用会话直接复用，缺少有效会话时并发请求共享一次登录。框架调用 [loginWithWeChat → Taro.login](../../frontend/src/features/auth/session.ts)，取得临时 code 并发送 `POST /api/auth/wechat/login`。
 2. [user.Handler.login](../internal/httpapi/api/user/handler.go) → [user.Service.Login](../internal/app/user/service.go) → [wechat.Client.ExchangeCode](../internal/infra/wechat/client.go)。后端用 code 向微信换取身份。凭证无效时返回登录错误，微信服务不可用时返回服务错误。
-3. [UserRepository.FindOrCreateUser](../internal/module/user/repo/user.go) 计算微信身份摘要，查询 users。并发首次登录时，wechat_subject 唯一约束阻止重复建号，插入冲突的一方重新查询用户 ID。
+3. [UserRepository.FindOrCreateUser](../internal/repo/user/user.go) 计算微信身份摘要，查询 users。并发首次登录时，wechat_subject 唯一约束阻止重复建号，插入冲突的一方重新查询用户 ID。
 4. Login 生成 32 字节随机令牌，调用 tokenHash → CreateSession 保存摘要、用户 ID 和过期时间。客户端收到 token、userId、expiresAt，缓存在内存和本地存储。
 5. 后续知识库、测验请求携带 Bearer token。[AuthRequired → Authenticate → SessionUser](../internal/httpapi/middleware/auth.go) 每次查库校验有效期，handler 经 GetLoginUserID 取出用户 ID 作为 ownerID。前端收到 401 后重新登录，核对用户一致才重放一次原请求。
 
@@ -35,12 +35,12 @@
 [DocumentPage.add](../../frontend/src/features/knowledge/document-library.tsx) → chooseDocument → validateDocument → [uploadDocument](../../frontend/src/features/knowledge/api.ts) → `POST /api/knowledge/documents` → [Handler.upload](../internal/httpapi/api/knowledge/handler.go) → [bindUploadParams](../internal/httpapi/api/knowledge/params.go) → [knowledge.Service.Upload](../internal/app/knowledge/service.go)。
 
 1. Upload 校验文件名、类型和原件大小。支持 TXT、Markdown、DOCX，最大 10 MiB。[Parser.Text](../internal/infra/document/parser.go) 提取最多 512 KiB 文本，DOCX 正文 XML 的读取上限为 8 MiB。split 归一化空白，每段最多 800 个字符，相邻重叠 120 个字符。解析失败或空文本在开始事务之前返回。
-2. WithinTx → UserRepository.LockOwner → [CountDocuments → CreateDocument](../internal/module/knowledge/repo/document.go)。同一用户只剩一个名额时，第二个上传会等待第一个提交，再统计文档数。达到上限返回 409。每条文档占一个名额，插入回滚就不占名额，删除后释放。
+2. WithinTx → UserRepository.LockOwner → [CountDocuments → CreateDocument](../internal/repo/knowledge/document.go)。同一用户只剩一个名额时，第二个上传会等待第一个提交，再统计文档数。达到上限返回 409。每条文档占一个名额，插入回滚就不占名额，删除后释放。
 3. 创建时一次写入元数据、chunks、chunk_count 和 pending。原件不入库。接口返回 202、documentId、实际片段数及 Location。此时索引仍待建立。
 
 ### 后台向量化，成功后发布
 
-[claimEmbedding](../internal/app/knowledge/worker.go) → [ClaimEmbedding](../internal/module/knowledge/repo/embedding_job.go) → processEmbedding → [Indexer.IndexDocument → DocStore.Index → defineEmbedder 注册的动作](../internal/app/knowledge/rag.go) → FinishEmbedding。
+[claimEmbedding](../internal/app/knowledge/worker.go) → [ClaimEmbedding](../internal/repo/knowledge/embedding_job.go) → processEmbedding → [Indexer.IndexDocument → DocStore.Index → defineEmbedder 注册的动作](../internal/app/knowledge/rag.go) → FinishEmbedding。
 
 - 领取时检查租约、状态、失败次数和模型指纹。多个实例同时读到同一文档时，以旧状态、旧 runID、租约等作为更新条件，只有更新成功的实例拿到任务。每次领取分配新的 runID。切换模型指纹也可以触发重建。
 - 每篇文档调用一次 DocStore.Index。23 个片段拆成 10、10、3，最多 3 批并发。[DashScope Embed](../internal/infra/embedding/dashscope.go) 用响应 index 恢复批内顺序，[Pool.CollectResults](../internal/pkg/pool/result.go) 按提交顺序返回各批。应用校验数量和维度，保证第 i 个向量对应第 i 段原文。
@@ -65,7 +65,7 @@
 ```
 
 1. CreateTask 校验主题、题数 3 至 10、难度和文档 UUID，规范化并去重最多 3 个网址。
-2. WithinTx → LockReadyDocument → [QuizRepository.CreateTask](../internal/module/quiz/repo/quiz_task.go)。锁定当前用户的目标文档行并检查 ready 和 runID。归属不符或文档缺失返回 404，尚未就绪返回 409。任务行保存请求及文档 ID。
+2. WithinTx → LockReadyDocument → [QuizRepository.CreateTask](../internal/repo/quiz/quiz_task.go)。锁定当前用户的目标文档行并检查 ready 和 runID。归属不符或文档缺失返回 404，尚未就绪返回 409。任务行保存请求及文档 ID。
 3. [knowledge.Service.Delete](../internal/app/knowledge/service.go) 也先锁同一文档，再由 HasActiveDocumentTask 检查待处理或运行中的任务。创建先提交时，删除看见活跃引用并返回 409。删除先提交时，创建找不到文档。锁在事务结束时释放，生成期间靠任务记录阻止删除。
 4. 事务提交后 HTTP 返回 202 和 taskId，openQuiz 打开答题页。出题轮询器从数据库领取已提交的任务。
 
@@ -79,7 +79,7 @@
 
 ### 4.2 公开资料和题目生成
 
-[Flows.GenerateQuiz → f.quiz.Run](../internal/app/quiz/workflow/flows.go) → [webTools.collect](../internal/app/quiz/workflow/web.go) → [runWebTool](../internal/app/quiz/workflow/tools.go)。
+[Flows.GenerateQuiz → f.quiz.Run](../internal/app/quiz/workflow/flows.go) → [webTools.collect](../internal/app/quiz/workflow/web_tools.go) → [runWebTool](../internal/app/quiz/workflow/web_tools.go)。
 
 1. 有指定 URL 时先调用 tavily_extract → [Client.Extract](../internal/infra/websearch/client.go)。开启联网搜索时再调用 tavily_search → Client.Search，查询使用主题。工具由业务流程显式调用，私有片段直接交给出题模型。
 2. 按网址去重并截断参考资料，来源记入 sources。工具失败或返回空内容时记录 webNotices，继续使用可用材料。联网步骤与模型生成共享本次出题超时预算。
@@ -88,7 +88,7 @@
 
 ### 4.3 额度和配图
 
-[Worker.generateImages](../internal/app/quiz/worker_images.go) → [ImageQuota.ReserveImages](../internal/app/quiz/image_quota.go) → WithinTx → LockOwner → [FindImageGrant → UsedImageGrants → CreateImageGrant](../internal/module/quiz/repo/quiz_image_quota.go)。
+[Worker.generateImages](../internal/app/quiz/worker_images.go) → [ImageQuota.ReserveImages](../internal/app/quiz/image_quota.go) → WithinTx → LockOwner → [FindImageGrant → UsedImageGrants → CreateImageGrant](../internal/repo/quiz/quiz_image_quota.go)。
 
 - 按 UTC 自然日统计。已有同一 taskID 的授权时复用。首次授权取题数和剩余额度的较小值。假设 5 道题只剩 2 张额度，就仅尝试前两题，并附 image_quota_partial。用户行锁覆盖额度检查和授权写入，提交后再请求外部服务。
 - Worker.generateImages → [Flows.GenerateImage](../internal/app/quiz/workflow/image.go) → [quiz-image.prompt](../internal/app/quiz/workflow/prompts/quiz-image.prompt) → ImageGenerator.GenerateImage → PutImage。输入由知识点和题干组成。百炼生成图片，R2 保存私有对象，试卷用 ImageKeys 记录题号对应的对象键。
@@ -101,7 +101,7 @@
 2. [QuestionImage](../../frontend/src/features/quiz/question-image.tsx) → downloadQuizImage → `GET /api/quizzes/:quizId/images/:questionId` → Handler.image → Service.Image → OwnedTask → OpenImage。后端核对用户、试卷状态和题号后读取私有图片。
 3. [QuizAttempt.choose → move → submit](../../frontend/src/features/quiz/quiz-attempt.tsx) 收集选项和用时。首次交卷调用 newAttemptKey → saveAttempt，将答案与幂等键一起保存。网络中断时重试同一份作答。
 4. submitQuiz → `POST /api/quizzes/:quizId/submissions` → Handler.submit → bindSubmissionKey → [Service.Submit → OwnedTask → grade](../internal/app/quiz/service.go)。后端读取已完成试卷，逐题校验答案数量、选项归属、重复项和耗时。多选题需要选项集合完全一致。经验值为 10 加上答对题数的两倍，5 题答对 4 题获得 18 点。
-5. [SaveSubmission](../internal/module/quiz/repo/quiz_submission.go) 一次插入保存成绩、经验和历史记录，复盘初始状态 pending。唯一键为 owner_id 与 idempotency_key。首次成功返回 201。重放时读取原记录，sameAnswers 校验选项及耗时，内容相同返回 200 和原 submissionId，换试卷、答案或耗时返回 409。新幂等键代表另一次作答。
+5. [SaveSubmission](../internal/repo/quiz/quiz_submission.go) 一次插入保存成绩、经验和历史记录，复盘初始状态 pending。唯一键为 owner_id 与 idempotency_key。首次成功返回 201。重放时读取原记录，sameAnswers 校验选项及耗时，内容相同返回 200 和原 submissionId，换试卷、答案或耗时返回 409。新幂等键代表另一次作答。
 
 ## 6. 即时成绩、异步复盘和历史回看
 
