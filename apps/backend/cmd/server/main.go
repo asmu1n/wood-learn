@@ -122,8 +122,13 @@ func run(ctx context.Context, configPath string) error {
 		DailyLimit:  cfg.Images.DailyLimit,
 		Concurrency: cfg.Images.Concurrency,
 	}
+	workerOpts := quizapp.WorkerOptions{
+		Timeout:           cfg.LLM.Timeout,
+		TaskConcurrency:   cfg.Quiz.TaskConcurrency,
+		ReportConcurrency: cfg.Quiz.ReportConcurrency,
+	}
 	quizWorker := quizapp.NewWorker(quizRepo, flows, knowledge, quota, imageOpts,
-		cfg.LLM.Timeout, logger.Module(log, "quiz", "job"))
+		workerOpts, logger.Module(log, "quiz", "job"))
 	workerCtx, stopWorker := context.WithCancel(ctx)
 	var workers sync.WaitGroup
 	workers.Go(func() { quizWorker.Run(workerCtx) })

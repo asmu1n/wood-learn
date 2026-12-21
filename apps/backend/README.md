@@ -4,6 +4,8 @@
 
 手机与开发机在同一局域网时，可在后端 `.env` 设置 `HTTP_ADDR=0.0.0.0:8080` 并启动服务。通过 `http://<开发机局域网 IP>:8080/health` 检查手机到后端的连接。`config.yml` 的 `${HTTP_ADDR:-127.0.0.1:8080}` 在变量未设置时使用本机监听地址。
 
+出题和复盘的单实例并发上限默认各为 3。可在环境变量或 `.env` 中分别设置 `QUIZ_TASK_CONCURRENCY` 和 `QUIZ_REPORT_CONCURRENCY`，也可直接将 `config.yml` 的 `quiz.task_concurrency` 和 `quiz.report_concurrency` 写成正整数。重启后生效。配图并发按每份试卷计算，调整出题并发时请同时考虑生图服务的限额。
+
 ## 模块文档
 
 从 [微信登录到查看闯关结果](docs/core-flow.md) 按执行顺序追踪前端、HTTP 接口、后台任务与数据库之间的调用。

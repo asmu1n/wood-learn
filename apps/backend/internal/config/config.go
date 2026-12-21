@@ -18,6 +18,7 @@ type Config struct {
 	HTTP struct {
 		Address string `mapstructure:"address"`
 	} `mapstructure:"http"`
+	Quiz      Quiz      `mapstructure:"quiz"`
 	Knowledge Knowledge `mapstructure:"knowledge"`
 	RAG       RAG       `mapstructure:"rag"`
 	Images    Images    `mapstructure:"images"`
@@ -26,6 +27,11 @@ type Config struct {
 	WeChat    WeChat    `mapstructure:"wechat"`
 	LLM       LLM       `mapstructure:"llm"`
 	Database  Database  `mapstructure:"database"`
+}
+
+type Quiz struct {
+	TaskConcurrency   int `mapstructure:"task_concurrency"`
+	ReportConcurrency int `mapstructure:"report_concurrency"`
 }
 
 type AppConfig struct {
@@ -139,6 +145,12 @@ var (
 )
 
 func (cfg *Config) validate(refs envReferences) error {
+	if cfg.Quiz.TaskConcurrency < 1 {
+		return fmt.Errorf("%s must be positive", refs.describe("quiz.task_concurrency"))
+	}
+	if cfg.Quiz.ReportConcurrency < 1 {
+		return fmt.Errorf("%s must be positive", refs.describe("quiz.report_concurrency"))
+	}
 	if err := cfg.App.validate(); err != nil {
 		return err
 	}

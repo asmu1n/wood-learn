@@ -17,7 +17,7 @@
 [main.go](../cmd/server/main.go) 把 Echo 路由、应用服务、仓储、事务管理器和外部客户端连接起来。两个后台循环随进程启动，共享停机信号，退出后释放数据库连接。
 
 - [knowledge.WorkerPool.Run](../internal/app/knowledge/worker.go) 调用 [pool.RunPolling](../internal/pkg/pool/polling.go)，一个调度器串行领取，最多同时处理两篇文档。有空位才领，完成立即补位，无任务等 500 ms。
-- [quiz.Worker.Run](../internal/app/quiz/worker.go) 分别用 pool.RunPolling 调度出题和复盘。每个实例中两条队列各自串行执行，完成后立即补位，空闲时等待 500 ms。
+- [quiz.Worker.Run](../internal/app/quiz/worker.go) 分别用 pool.RunPolling 调度出题和复盘。每个实例中两条队列独立限制并发，默认各 3，完成后立即补位，空闲时等待 500 ms。
 - [database.Manager.WithinTx](../internal/infra/database/tx.go) 把事务放进 context。应用层把回调收到的 ctx 传给不同仓储，仓储通过 Cli 或 WriteClient 使用同一事务。AfterCommit 在最外层提交成功后执行。外部模型请求在持锁事务之外执行。
 
 ## 1. 微信登录与后续鉴权

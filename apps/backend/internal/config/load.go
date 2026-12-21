@@ -17,7 +17,7 @@ import (
 )
 
 var envReference = regexp.MustCompile(`^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$`)
-var addressReference = regexp.MustCompile(`^\$\{([A-Za-z_][A-Za-z0-9_]*):-([^{}]+)\}$`)
+var referenceWithDefault = regexp.MustCompile(`^\$\{([A-Za-z_][A-Za-z0-9_]*):-([^{}]+)\}$`)
 
 var sensitiveFields = map[string]struct{}{
 	"database.dsn":          {},
@@ -50,6 +50,8 @@ func Load(path string) (Config, error) {
 
 	v := viper.New()
 	v.SetConfigType("yaml")
+	v.SetDefault("quiz.task_concurrency", 3)
+	v.SetDefault("quiz.report_concurrency", 3)
 	v.AllowEmptyEnv(true)
 	if err := v.ReadConfig(bytes.NewReader(content)); err != nil {
 		return Config{}, fmt.Errorf("decode config: YAML must use string keys without duplicates")
@@ -105,11 +107,11 @@ func bindEnvironment(v *viper.Viper, localEnv gotenv.Env) (envReferences, error)
 		_, sensitive := sensitiveFields[field]
 		raw, _ := v.Get(field).(string)
 		match := envReference.FindStringSubmatch(raw)
-		var defaultAddress string
-		if field == "http.address" && match == nil {
-			match = addressReference.FindStringSubmatch(raw)
+		var fallback string
+		if match == nil && (field == "http.address" || field == "quiz.task_concurrency" || field == "quiz.report_concurrency") {
+			match = referenceWithDefault.FindStringSubmatch(raw)
 			if match != nil {
-				defaultAddress = match[2]
+				fallback = match[2]
 			}
 		}
 		if match == nil {
@@ -128,8 +130,8 @@ func bindEnvironment(v *viper.Viper, localEnv gotenv.Env) (envReferences, error)
 			continue
 		}
 		value, set := localEnv[name]
-		if !set && defaultAddress != "" {
-			value = defaultAddress
+		if !set && fallback != "" {
+			value = fallback
 		} else if !set && !sensitive {
 			return nil, fmt.Errorf("%s references an unset environment variable", refs.describe(field))
 		}

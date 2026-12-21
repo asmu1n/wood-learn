@@ -291,3 +291,33 @@ func setTestCredentials(t *testing.T) {
 	t.Setenv("WOOD_TEST_STORAGE_ID", "fixture-storage-id")
 	t.Setenv("WOOD_TEST_STORAGE_KEY", "fixture-storage-key")
 }
+
+func TestQuizConcurrency(t *testing.T) {
+	setTestCredentials(t)
+	cfg, err := Load(writeConfig(t, baseTestConfig))
+	if err != nil || cfg.Quiz != (Quiz{TaskConcurrency: 3, ReportConcurrency: 3}) {
+		t.Fatalf("defaults: %+v, %v", cfg.Quiz, err)
+	}
+	path := writeConfig(t, baseTestConfig+`
+quiz:
+  task_concurrency: "${WOOD_TEST_TASKS:-5}"
+  report_concurrency: "${WOOD_TEST_REPORTS:-2}"
+`)
+	cfg, err = Load(path)
+	if err != nil || cfg.Quiz != (Quiz{TaskConcurrency: 5, ReportConcurrency: 2}) {
+		t.Fatalf("fallbacks: %+v, %v", cfg.Quiz, err)
+	}
+	t.Setenv("WOOD_TEST_TASKS", "2")
+	t.Setenv("WOOD_TEST_REPORTS", "4")
+	cfg, err = Load(path)
+	if err != nil || cfg.Quiz != (Quiz{TaskConcurrency: 2, ReportConcurrency: 4}) {
+		t.Fatalf("overrides: %+v, %v", cfg.Quiz, err)
+	}
+	for _, field := range []string{"task_concurrency", "report_concurrency"} {
+		for _, value := range []string{"0", "-1", "invalid"} {
+			if _, err := Load(writeConfig(t, baseTestConfig+"\nquiz:\n  "+field+": "+value+"\n")); err == nil {
+				t.Errorf("accepted %s=%s", field, value)
+			}
+		}
+	}
+}

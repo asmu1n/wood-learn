@@ -113,7 +113,8 @@ func TestWorkerIndependentPolling(t *testing.T) {
 		repo := &pollingRepo{}
 		log := slog.New(slog.DiscardHandler)
 		documents := knowledgeapp.NewService(blockingDocuments{}, nil, nil, nil, nil, 0, 0, nil, 0, log)
-		w := &Worker{repo: repo, knowledge: documents, log: log}
+		opts := WorkerOptions{TaskConcurrency: 2, ReportConcurrency: 3}
+		w := NewWorker(repo, nil, documents, nil, ImageOptions{}, opts, log)
 		done := make(chan struct{})
 		go func() { w.Run(ctx); close(done) }()
 		synctest.Wait()
@@ -127,7 +128,7 @@ func TestWorkerIndependentPolling(t *testing.T) {
 		// 出题和复盘均阻塞在读取资料时，各自都不能领取下一项。
 		time.Sleep(time.Second)
 		synctest.Wait()
-		if repo.tasks != 2 || repo.reports != 2 {
+		if repo.tasks != 1+opts.TaskConcurrency || repo.reports != 1+opts.ReportConcurrency {
 			t.Fatalf("second poll: tasks=%d reports=%d", repo.tasks, repo.reports)
 		}
 		cancel()

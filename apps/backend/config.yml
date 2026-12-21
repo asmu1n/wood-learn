@@ -40,6 +40,10 @@ rag:
         dimensions: 1024
         api_key: "${DASHSCOPE_API_KEY}"
 
+quiz:
+    task_concurrency: "${QUIZ_TASK_CONCURRENCY:-3}"
+    report_concurrency: "${QUIZ_REPORT_CONCURRENCY:-3}"
+
 images:
     endpoint: "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
     model: "qwen-image-3.0"

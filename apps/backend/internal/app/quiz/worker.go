@@ -15,10 +15,16 @@ import (
 	"wood-learn/backend/internal/pkg/pool"
 )
 
+type WorkerOptions struct {
+	Timeout           time.Duration
+	TaskConcurrency   int
+	ReportConcurrency int
+}
+
 type Worker struct {
 	repo       domain.Repository
 	flow       *workflow.Flows
-	timeout    time.Duration
+	opts       WorkerOptions
 	log        *slog.Logger
 	knowledge  *knowledgeapp.Service
 	imageQuota *ImageQuota
@@ -31,30 +37,30 @@ const (
 	leaseBuffer         = 20 * time.Second
 )
 
-func NewWorker(repo domain.Repository, flow *workflow.Flows, knowledge *knowledgeapp.Service, imageQuota *ImageQuota, imageOpts ImageOptions, timeout time.Duration, log *slog.Logger) *Worker {
+func NewWorker(repo domain.Repository, flow *workflow.Flows, knowledge *knowledgeapp.Service, imageQuota *ImageQuota, imageOpts ImageOptions, opts WorkerOptions, log *slog.Logger) *Worker {
 	return &Worker{
 		repo: repo, flow: flow, knowledge: knowledge,
 		imageQuota: imageQuota, imageOpts: imageOpts,
-		timeout: timeout, log: log,
+		opts: opts, log: log,
 	}
 }
 
 func (w *Worker) taskLease() time.Duration {
-	return w.timeout + w.knowledge.RetrievalTimeout() + w.imageOpts.Timeout + documentLoadTimeout + leaseBuffer
+	return w.opts.Timeout + w.knowledge.RetrievalTimeout() + w.imageOpts.Timeout + documentLoadTimeout + leaseBuffer
 }
 
-// Run 独立轮询出题和复盘，每个队列在本实例内串行处理。
+// Run 独立轮询出题和复盘，按各自的实例并发上限领取任务。
 func (w *Worker) Run(ctx context.Context) {
 	var workers sync.WaitGroup
 	workers.Go(func() {
-		pool.RunPolling(ctx, 1, quizPollDelay, w.claimTask, w.processTask, func(ctx context.Context, err error) {
+		pool.RunPolling(ctx, w.opts.TaskConcurrency, quizPollDelay, w.claimTask, w.processTask, func(ctx context.Context, err error) {
 			if ctx.Err() == nil {
 				w.log.ErrorContext(ctx, "quiz worker failed", "event", "quiz.task_worker_failed", "error_type", fmt.Sprintf("%T", err))
 			}
 		})
 	})
 	workers.Go(func() {
-		pool.RunPolling(ctx, 1, quizPollDelay, w.claimReport, w.processReport, func(ctx context.Context, err error) {
+		pool.RunPolling(ctx, w.opts.ReportConcurrency, quizPollDelay, w.claimReport, w.processReport, func(ctx context.Context, err error) {
 			if ctx.Err() == nil {
 				w.log.ErrorContext(ctx, "quiz report worker failed", "event", "quiz.report_worker_failed", "error_type", fmt.Sprintf("%T", err))
 			}
@@ -68,7 +74,7 @@ func (w *Worker) claimTask(ctx context.Context) (*domain.Task, error) {
 }
 
 func (w *Worker) claimReport(ctx context.Context) (*domain.Submission, error) {
-	return w.repo.ClaimSubmission(ctx, w.timeout+30*time.Second)
+	return w.repo.ClaimSubmission(ctx, w.opts.Timeout+30*time.Second)
 }
 
 // generateQuiz 生成试卷，校验内容并分配题目 ID。
@@ -80,7 +86,7 @@ func (w *Worker) generateQuiz(
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	modelCtx, cancel := context.WithTimeout(ctx, w.timeout)
+	modelCtx, cancel := context.WithTimeout(ctx, w.opts.Timeout)
 	defer cancel()
 	generated, err := w.flow.GenerateQuiz(modelCtx, req, references)
 	if ctxErr := modelCtx.Err(); ctxErr != nil {
@@ -169,7 +175,7 @@ func (w *Worker) generateFeedback(ctx context.Context, quiz domain.Quiz, score d
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	modelCtx, cancel := context.WithTimeout(ctx, w.timeout)
+	modelCtx, cancel := context.WithTimeout(ctx, w.opts.Timeout)
 	defer cancel()
 	feedback, err := w.flow.GenerateFeedback(modelCtx, quiz, score)
 	if ctxErr := modelCtx.Err(); ctxErr != nil {
