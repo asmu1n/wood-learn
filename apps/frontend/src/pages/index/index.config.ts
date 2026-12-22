@@ -1,3 +1,1 @@
-export default definePageConfig({
-    navigationBarTitleText: '闯关'
-});
+export default definePageConfig({ navigationBarTitleText: '闯关' });

@@ -2,10 +2,12 @@ import { Button, Text, View } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { useRef, useState } from 'react';
 
-import { PageLayout } from '@/components/page-layout';
-import { HistoryList } from '@/features/history/history-list';
+import { PageLayout } from '@/components/page_layout';
+import { HistoryList } from '@/features/history/history_list';
 import { getProfile, type Profile } from '@/features/profile/api';
-import { ProfileCard } from '@/features/profile/profile-card';
+import { ProfileCard } from '@/features/profile/profile_card';
+
+import './index.css';
 
 export default function ProfilePage() {
     const [profile, setProfile] = useState<Profile>();
@@ -49,32 +51,41 @@ export default function ProfilePage() {
     useDidShow(() => void loadProfile());
 
     return (
-        <PageLayout>
-            {profile ? (
-                <ProfileCard key={profile.id} profile={profile} onSaved={saveProfile} />
-            ) : (
-                <View className="mb-3 rounded-2xl border border-solid border-line bg-white px-4 py-4 shadow-paper">
-                    <Text className="block text-sm text-ink">{loading ? '正在加载账号' : error || '登录后可查看闯关进度'}</Text>
-                    {loading ? null : (
-                        <Button
-                            className="m-0 mt-3 flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-solid border-transparent bg-accent bg-action-gradient px-4 py-2 text-center text-sm leading-normal font-extrabold text-white shadow-action"
-                            onClick={() => void loadProfile()}
-                        >
-                            微信登录
-                        </Button>
+        <PageLayout header="PROFILE / 个人中心">
+            <View className="mt-6 grid grid-cols-1 gap-8 wide:mt-12 wide:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)] wide:gap-12">
+                <View>
+                    {profile ? (
+                        <ProfileCard key={profile.id} profile={profile} onSaved={saveProfile} />
+                    ) : (
+                        <View>
+                            <Text className="block text-2xl leading-[var(--leading-heading)] font-black">学习档案</Text>
+                            <Text className="my-4 block text-sm" aria-live="polite">
+                                {loading ? '正在加载账号…' : error || '登录后可查看闯关进度'}
+                            </Text>
+                            {!loading ? (
+                                <Button
+                                    className="sleeve-button w-full rule-strong bg-sleeve-ink text-sleeve-paper"
+                                    onClick={() => void loadProfile()}
+                                >
+                                    {error ? '重新登录' : '微信登录'}
+                                </Button>
+                            ) : null}
+                        </View>
                     )}
+                    <Button
+                        className="sleeve-button sleeve-action justify-between rule-strong px-4"
+                        onClick={() => Taro.navigateTo({ url: '/pages/knowledge/index' })}
+                    >
+                        <Text>我的知识库</Text>
+                        <Text aria-hidden>↗</Text>
+                    </Button>
                 </View>
-            )}
-            <Button
-                className="m-0 flex w-full items-center justify-between gap-3 rounded-2xl border border-solid border-line bg-white px-4 py-4 text-left text-base leading-normal font-bold shadow-paper"
-                onClick={() => Taro.navigateTo({ url: '/pages/knowledge/index' })}
-            >
-                <Text>📚 我的知识库</Text>
-                <Text aria-hidden className="text-lg text-accent-ink">
-                    ›
-                </Text>
-            </Button>
-            {profile ? <HistoryList key={profile.id} userId={profile.id} revision={historyRevision} /> : null}
+                {profile ? (
+                    <HistoryList key={profile.id} userId={profile.id} revision={historyRevision} />
+                ) : (
+                    <View className="profile-cover m-auto aspect-10/7 w-[75%] max-w-88 wide:w-full wide:max-w-136" aria-hidden />
+                )}
+            </View>
         </PageLayout>
     );
 }

@@ -41,6 +41,8 @@ export default defineConfig<'webpack5'>((merge) => {
         chain.plugin('weapp-tailwindcss').use(WeappTailwindcss, [
             {
                 cssEntries: [resolve(projectRoot, 'src/app.css')],
+                // Only the app entry needs the generated utilities. Keep route CSS independent.
+                ...(isH5 ? { cssMatcher: (name: string) => /(^|\/)app\.css$/.test(name) } : {}),
                 cssOptions: { rem2rpx: true }
             }
         ]);
@@ -52,7 +54,7 @@ export default defineConfig<'webpack5'>((merge) => {
         deviceRatio: { 640: 2.34 / 2, 750: 1, 375: 2, 828: 1.81 / 2 },
         sourceRoot: 'src',
         outputRoot: isH5 ? 'dist/h5' : 'dist/weapp',
-        framework: 'react',
+        framework: isH5 ? 'preact' : 'react',
         compiler: {
             type: 'webpack5',
             // Taro 4.1.11 的预编译会使当前锁定版本的 Webpack watch 启动失败。
@@ -70,7 +72,20 @@ export default defineConfig<'webpack5'>((merge) => {
             postcss: {
                 pxtransform: { enable: true, config: { baseFontSize: 16, minRootSize: 16, maxRootSize: 16 } }
             },
-            webpackChain: registerTailwind,
+            webpackChain(chain) {
+                registerTailwind(chain);
+                if (process.env.NODE_ENV === 'production') {
+                    // Taro 默认仅拆入口。将按路由加载的页面一起分析，避免重复打包公共模块。
+                    chain.optimization.splitChunks({
+                        chunks: 'all',
+                        minSize: 10000,
+                        cacheGroups: {
+                            defaultVendors: false,
+                            default: { minChunks: 2, reuseExistingChunk: true }
+                        }
+                    });
+                }
+            },
             devServer: {
                 port: 10086,
                 proxy: {

@@ -44,9 +44,9 @@ export function QuestionImage({ url, userId }: { url: string; userId: string }) 
     if (image.failed) {
         return (
             <View className="mt-2 flex items-center gap-2">
-                <Text className="text-sm text-muted">配图加载失败</Text>
+                <Text className="text-sm">配图加载失败</Text>
                 <Button
-                    className="m-0 flex min-h-8 w-fit max-w-full items-center justify-center gap-2 rounded-full border border-solid border-line bg-paper px-3 py-1 text-center text-xs leading-tight font-extrabold text-muted"
+                    className="sleeve-button rule border-rule"
                     onClick={() => {
                         setImage({});
                         setAttempt((value) => value + 1);
@@ -60,12 +60,12 @@ export function QuestionImage({ url, userId }: { url: string; userId: string }) 
     return image.path ? (
         <Image
             aria-label="题目配图"
-            className="mt-3 block h-48 w-full overflow-hidden rounded-2xl border border-solid border-line bg-paper"
+            className="mt-3 block h-48 w-full rule border-rule"
             mode="aspectFit"
             src={image.path}
             onError={() => setImage({ failed: true })}
         />
     ) : (
-        <Text className="mt-2 block text-sm text-muted">正在加载配图</Text>
+        <Text className="mt-2 block text-sm">正在加载配图</Text>
     );
 }

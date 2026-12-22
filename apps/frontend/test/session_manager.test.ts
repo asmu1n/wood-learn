@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { createSessionManager, type Session } from '../src/features/auth/session-manager.ts';
+import { createSessionManager, type Session } from '../src/features/auth/session_manager.ts';
 import { formatUUID } from '../src/features/quiz/uuid.ts';
 import { ApiError } from '../src/lib/api/response.ts';
 

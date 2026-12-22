@@ -1,0 +1,24 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" fill="#161510" color="#161510" viewBox="0 0 720 504" aria-label="WOOD 木刻飞鸟与黑胶唱片" role="img">
+<style>.paper{fill:#f6edcf}.spot{fill:#ff5026}</style><defs>
+<g id="rings" fill="none" stroke="#f6edcf" stroke-width="1">
+<circle r="219"/><circle r="213"/><circle r="207"/><circle r="201"/><circle r="195"/><circle r="189"/><circle r="183"/>
+</g>
+<clipPath id="cover"><path d="M4 4H500V500H4Z"/></clipPath>
+</defs>
+<g transform="translate(485 252)">
+<circle r="234"/><use xlink:href="#rings"/><use xlink:href="#rings" transform="scale(.8)"/><use xlink:href="#rings" transform="scale(.63)"/>
+<circle r="94" class="spot"/><text x="33" y="9" font-family="Arial" font-weight="900" font-size="32">A</text>
+</g>
+<rect x="4" y="4" width="496" height="496" class="paper" stroke="currentColor" stroke-width="4"/>
+<g clip-path="url(#cover)">
+<path d="M-8 0H34L45 97 59 0H92L106 97 117 0H154L129 176H87L74 95 62 176H18Z"/>
+<g fill-rule="evenodd"><path id="o" d="M211 -9Q272 -9 272 84T211 179 150 84 211 -9M211 30Q197 30 197 84T211 140 225 84 211 30"/>
+<use xlink:href="#o" x="124"/>
+<path d="M399 -4H448Q510 -4 510 85T448 176H399ZM444 36V136Q463 136 463 85T444 36"/></g>
+<path class="spot" d="M-10 512V197Q208 189 350 506Z"/>
+<path d="M-10 473L188 366 56 222 250 306 167 187 325 303Q362 238 424 275L499 258 424 310Q378 422 222 401L93 505 120 434Z"/>
+<path class="paper" d="M188 366L72 280 256 362ZM252 307L127 214 289 311Z"/>
+<circle class="paper" cx="387" cy="285" r="10"/><circle cx="390" cy="284" r="5"/>
+<path d="M450 430v42m-21-21h42" stroke="currentColor" stroke-width="3"/>
+<text x="261" y="459" font-size="19" font-weight="bold" font-family="Courier New,monospace">LEARN / 01</text>
+</g></svg>

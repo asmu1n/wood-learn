@@ -3,7 +3,7 @@ import Taro from '@tarojs/taro';
 import { request } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/response';
 
-import { createSessionManager, type Session } from './session-manager';
+import { createSessionManager, type Session } from './session_manager';
 
 const storageKey = `wood-learn:session:v1:${API_ORIGIN}`;
 

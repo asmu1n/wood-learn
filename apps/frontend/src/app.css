@@ -1,55 +1,116 @@
 @import 'tailwindcss';
 @source './';
 
-@theme {
-    --color-ink: #1f2d37;
-    --color-muted: #606f7b;
-    --color-warm-ink: #7f6347;
-    --color-surface: #f6f4ef;
-    --color-paper: #fffdfb;
-    --color-line: #ecdccc;
-    --color-accent: #ff7a2f;
-    --color-accent-ink: #a84414;
-    --color-accent-soft: #fff1e6;
-    --color-success: #217858;
-    --color-success-soft: #eff9f3;
-    --color-danger: #ad3d32;
-    --color-danger-soft: #ffefec;
-    --shadow-paper: 0 2px 12px #3022180a;
-    --shadow-action: 0 8px 18px #ff7a2f42;
-    --shadow-choice: 0 2px 0 #d8c5b38c;
+@theme inline {
+    --breakpoint-wide: 52rem;
+    --breakpoint-poster: 68rem;
+    --color-sleeve-ink: var(--color-ink);
+    --color-sleeve-paper: var(--color-paper);
+    --color-spot: var(--color-accent);
+    --color-contrast: var(--color-on-accent);
+    --color-rule: var(--color-line);
+    --text-xs: var(--text-label);
+    --text-xs--line-height: inherit;
+    --text-sm: var(--text-data);
+    --text-sm--line-height: inherit;
+    --text-base: var(--text-body);
+    --text-base--line-height: inherit;
+    --text-xl: var(--text-subheading);
+    --text-xl--line-height: inherit;
+    --text-2xl: var(--text-heading);
+    --text-2xl--line-height: inherit;
+    --text-6xl: var(--text-display-small);
+    --text-6xl--line-height: inherit;
+    --text-8xl: var(--text-display);
+    --text-8xl--line-height: inherit;
+}
+
+@utility sleeve-data {
+    @apply font-mono text-sm font-bold;
+    line-height: var(--leading-data);
+}
+
+@utility sleeve-caption {
+    @apply font-mono text-xs font-bold;
+    line-height: var(--leading-label);
+    letter-spacing: var(--tracking-label);
+}
+
+@custom-variant compact (@media (max-height: 48rem));
+@custom-variant narrow (@media (max-width: 22rem));
+
+@utility sleeve-button {
+    @apply m-0 flex w-auto items-center justify-center gap-2 rounded-none border-0 bg-sleeve-paper px-3 py-2 font-sans text-sm font-bold whitespace-normal text-sleeve-ink;
+    min-height: var(--control-min-height);
+    line-height: var(--leading-data);
+    overflow-wrap: anywhere;
+    text-underline-offset: var(--spacing-4);
+}
+
+@utility home-button {
+    @apply justify-between bg-transparent p-0;
+}
+@utility sleeve-action {
+    @apply w-full bg-sleeve-ink p-3 text-base text-sleeve-paper;
+}
+@utility quiz-button {
+    @apply w-full gap-0 p-2 text-base;
+}
+@utility disc-rim {
+    border: var(--spacing-8) double var(--color-paper);
+    outline: var(--rule-strong) solid var(--color-ink);
+}
+@utility rule-l {
+    border-left: var(--rule) solid;
+}
+@utility rule-l-strong {
+    border-left: var(--rule-strong) solid;
+}
+
+/* Use rem tokens so Taro's px conversion preserves the separator weights. */
+@utility rule {
+    border-width: var(--rule);
+    border-style: solid;
+}
+@utility rule-strong {
+    border-width: var(--rule-strong);
+    border-style: solid;
+}
+@utility rule-t {
+    border-top-width: var(--rule);
+    border-top-style: solid;
+}
+@utility rule-t-strong {
+    border-top-width: var(--rule-strong);
+    border-top-style: solid;
+}
+@utility rule-b {
+    border-bottom-width: var(--rule);
+    border-bottom-style: solid;
+}
+@utility rule-b-strong {
+    border-bottom-width: var(--rule-strong);
+    border-bottom-style: solid;
+}
+@utility rule-y {
+    border-block-width: var(--rule);
+    border-block-style: solid;
+}
+@utility rule-y-strong {
+    border-block-width: var(--rule-strong);
+    border-block-style: solid;
 }
 
 page,
 body {
     background-color: var(--color-surface);
     color: var(--color-ink);
-    font-family: 'PingFang SC', 'Noto Sans SC', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: var(--font-sans);
 }
 
 button::after,
 taro-button-core::after {
     border: 0 !important;
-}
-
-@utility bg-paper-gradient {
-    background-image: linear-gradient(180deg, #fcfaf6, #f5f1ea);
-}
-
-@utility bg-quiz-gradient {
-    background-image: radial-gradient(circle at 100% 0%, #ff9a6033, transparent 30%), linear-gradient(180deg, #fffdfa, #fff6ef);
-}
-
-@utility bg-action-gradient {
-    background-image: linear-gradient(180deg, #ff944f, #ff6f27);
-}
-
-@utility bg-accent-gradient {
-    background-image: linear-gradient(90deg, #ff8a45, #ff6f27);
-}
-
-@utility bg-progress-gradient {
-    background-image: linear-gradient(90deg, #ff9f60, #ffd7b7);
 }
 
 /* Match the sizing of the native controls rendered inside Taro's H5 fields. */
@@ -61,4 +122,41 @@ taro-input-core input {
     background: transparent;
     color: inherit;
     font: inherit;
+}
+
+/* H5 由 Taro 渲染导航，保留容器原有的安全区与显示逻辑。 */
+taro-tabbar .weui-tabbar {
+    align-items: stretch;
+}
+taro-tabbar .weui-tabbar::before {
+    border-top: var(--rule-strong) solid var(--color-line);
+    transform: none;
+    z-index: 1;
+    pointer-events: none;
+}
+taro-tabbar .weui-tabbar__item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-8);
+    min-height: calc(3.125rem + env(safe-area-inset-bottom, 0px));
+    padding-top: 0;
+}
+taro-tabbar .weui-tabbar__item + .weui-tabbar__item {
+    border-left: var(--rule) solid var(--color-line);
+}
+taro-tabbar .weui-tabbar__label {
+    font: var(--font-weight-bold) var(--text-data)/var(--leading-data) var(--font-sans);
+}
+taro-tabbar .weui-bar__item_on {
+    background: var(--color-selected);
+}
+taro-tabbar .weui-bar__item_on .weui-tabbar__label,
+taro-tabbar .weui-tabbar__item:hover .weui-tabbar__label {
+    text-decoration: underline;
+    text-underline-offset: var(--spacing-4);
+}
+taro-tabbar .weui-tabbar__item:focus-visible {
+    outline: var(--rule-strong) solid var(--color-focus);
+    outline-offset: calc(-1 * var(--spacing-4));
 }

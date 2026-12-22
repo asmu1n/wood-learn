@@ -36,8 +36,8 @@ export function getRecentScore(submissionId: string): Score | undefined {
     }
 }
 
-export function getReport(submissionId: string) {
-    return withSession(({ token }) => request<Report>(`/api/quizzes/submissions/${encodeURIComponent(submissionId)}/report`, { token }));
+export function getReport(submissionId: string, userId?: string) {
+    return withSession(({ token }) => request<Report>(`/api/quizzes/submissions/${encodeURIComponent(submissionId)}/report`, { token }), userId);
 }
 
 export function downloadQuizImage(path: string, userId: string) {

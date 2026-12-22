@@ -1,0 +1,28 @@
+/* Taro renders native buttons on WeChat and custom elements on H5. */
+.record-sleeve button[disabled],
+.record-sleeve taro-button-core[disabled] {
+    cursor: default;
+    background: transparent;
+    color: var(--color-ink);
+    text-decoration: none;
+    border: var(--rule) dashed;
+}
+.record-sleeve .home-button[disabled] {
+    border: 0;
+    outline: var(--rule) dashed;
+    outline-offset: calc(-1 * var(--rule));
+}
+@media (hover: hover) {
+    .record-sleeve button:not([disabled]):hover,
+    .record-sleeve taro-button-core:not([disabled]):hover {
+        text-decoration: underline;
+    }
+}
+.record-sleeve button:focus-visible,
+.record-sleeve taro-button-core:focus-visible,
+.sleeve-field:focus-within {
+    outline: var(--rule-strong) solid var(--color-focus);
+    outline-offset: var(--focus-offset);
+    position: relative;
+    z-index: 1;
+}

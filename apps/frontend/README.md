@@ -1,6 +1,6 @@
 # Wood Learn 前端
 
-使用 Taro 4、React 18、Webpack 5 和 Tailwind CSS 4。使用 Node.js 22.18+ 的 22.x 版本，或 Node.js 24.11+。从本目录运行。
+使用 Taro 4、Webpack 5 和 Tailwind CSS 4。微信小程序使用 React 18，H5 使用 Taro 的 Preact 10 兼容模式，业务组件共用 React API。使用 Node.js 22.18+ 的 22.x 版本，或 Node.js 24.11+。从本目录运行。
 
 ```sh
 npm ci
@@ -16,6 +16,14 @@ npm run build:h5
 `config/`、`src/app.config.ts`、`src/pages/` 和 `project.config.json` 遵循 Taro 约定。页面负责路由和组装，业务逻辑放在 `src/features/`，共享界面放在 `src/components/`，跨业务 Hooks 放在 `src/hooks/`，请求基础放在 `src/lib/api/`。
 
 Tailwind 通过 `mini.webpackChain` 和 `h5.webpackChain` 接入，入口是 `src/app.css`。两端共用主题和类名，小程序构建转换为 WXSS。
+
+## H5 构建与体积检查
+
+H5 开发和生产构建都使用 Preact。修改渲染框架时需同步检查 `config/index.ts` 和 `babel.config.cjs`，开发热更新依赖 Prefresh。引入依赖 React DOM 内部实现的组件时，需分别验证 H5 和小程序。
+
+生产构建会提取至少两个分包共用的模块，分包最小体积设为 10,000 字节。首页会并行请求多个公共文件。部署时应一起发布 `dist/h5` 下的 HTML、JS、CSS 和异步分包。文件名未包含内容哈希，请避免对同名文件设置不可变缓存。
+
+运行 `npm run build:h5` 后，查看 Webpack 的 `Entrypoint app` 合计。首页还有异步资源，可在浏览器 Network 面板禁用缓存后重新加载首页，分别统计 JS 和 CSS 的资源大小与传输大小。检查跨页复用时再打开缓存并切换「闯关」与「我的」。
 
 ## 本地联调
 

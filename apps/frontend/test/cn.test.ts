@@ -3,11 +3,11 @@ import { test } from 'node:test';
 
 import { cn } from '../src/lib/cn.ts';
 
-test('merges gradient utilities independently of background colors', () => {
-    assert.equal(cn('bg-paper-gradient bg-surface', 'bg-quiz-gradient bg-accent-soft'), 'bg-quiz-gradient bg-accent-soft');
-    assert.equal(cn('bg-accent bg-action-gradient', false), 'bg-accent bg-action-gradient');
+test('keeps component classes and skips inactive states', () => {
+    assert.equal(cn('quiz-btn quiz-choice', false), 'quiz-btn quiz-choice');
+    assert.equal(cn('review-btn review-row', 'review-selected'), 'review-btn review-row review-selected');
 });
 
-test('merges component overrides and keeps state-specific utilities', () => {
-    assert.equal(cn('px-3 text-sm text-muted', false, 'px-4 text-danger disabled:opacity-55'), 'text-sm px-4 text-danger disabled:opacity-55');
+test('merges conflicting utilities without removing focus styles', () => {
+    assert.equal(cn('px-3 font-bold', false, 'px-4 focus:underline'), 'font-bold px-4 focus:underline');
 });

@@ -1,3 +1,1 @@
-export default definePageConfig({
-    navigationBarTitleText: '知识库'
-});
+export default definePageConfig({ navigationBarTitleText: '知识库' });

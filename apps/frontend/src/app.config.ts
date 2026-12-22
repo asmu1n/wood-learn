@@ -5,31 +5,31 @@ export default defineAppConfig({
         'pages/knowledge/index',
         'pages/quiz/index',
         'pages/report/index',
-        'pages/history-detail/index'
+        'pages/history_detail/index'
     ],
     window: {
         navigationBarTitleText: 'Wood Learn',
         navigationBarTextStyle: 'black',
-        navigationBarBackgroundColor: '#ffffff',
-        backgroundColor: '#f6f4ef'
+        navigationBarBackgroundColor: '#f6edcf',
+        backgroundColor: '#f6edcf'
     },
     tabBar: {
-        color: '#9b7d60',
-        selectedColor: '#df5f1f',
-        backgroundColor: '#fffbf8',
-        borderStyle: 'white',
+        color: '#161510',
+        selectedColor: '#161510',
+        backgroundColor: '#f6edcf',
+        borderStyle: 'black',
         list: [
             {
                 pagePath: 'pages/index/index',
                 text: '闯关',
-                iconPath: 'assets/tab-home.png',
-                selectedIconPath: 'assets/tab-home-active.png'
+                iconPath: 'assets/tab_home.png',
+                selectedIconPath: 'assets/tab_home_active.png'
             },
             {
                 pagePath: 'pages/profile/index',
                 text: '我的',
-                iconPath: 'assets/tab-me.png',
-                selectedIconPath: 'assets/tab-me-active.png'
+                iconPath: 'assets/tab_me.png',
+                selectedIconPath: 'assets/tab_me_active.png'
             }
         ]
     }

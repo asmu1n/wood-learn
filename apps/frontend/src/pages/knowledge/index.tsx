@@ -1,9 +1,11 @@
-import { PageLayout } from '@/components/page-layout';
-import { DocumentLibrary } from '@/features/knowledge/document-library';
+import { PageLayout } from '@/components/page_layout';
+import { DocumentLibrary } from '@/features/knowledge/document_library';
+
+import './index.css';
 
 export default function KnowledgePage() {
     return (
-        <PageLayout>
+        <PageLayout header="LIBRARY / 知识库">
             <DocumentLibrary />
         </PageLayout>
     );
