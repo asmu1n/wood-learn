@@ -1,14 +1,3 @@
-# Local reference copy of yu-ai-learn
-/.github/
-/backend/
-/doc/
-/docs/
-/frontend/
-/openspec/
-/prototypes/
-/LICENSE
-/README.md
-
 # Local configuration and secrets
 .env
 .env.*
