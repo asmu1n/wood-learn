@@ -1,6 +1,6 @@
+/* 避免与 class 选择器混写，防止 weapp-tailwindcss 在小程序去重阶段将整块主题变量裁剪。 */
 page,
 body,
-.record-sleeve,
 taro-tabbar {
     --sleeve-ink: #161510;
     --sleeve-stock: #f6edcf;
