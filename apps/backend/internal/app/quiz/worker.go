@@ -171,6 +171,7 @@ func (w *Worker) processReport(ctx context.Context, submission *domain.Submissio
 	return w.finishReport(ctx, submission)
 }
 
+// 生成复盘内容
 func (w *Worker) generateFeedback(ctx context.Context, quiz domain.Quiz, score domain.Score) (*domain.Feedback, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
